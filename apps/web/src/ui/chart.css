@@ -1,0 +1,73 @@
+/* The map that opens with M. */
+.panel:has(> .chart) { width: min(1240px, calc(100vw - 48px)); height: calc(100vh - 56px); }
+.chart { display: grid; grid-template-columns: minmax(0, 1fr) 264px; gap: 14px; min-height: 0; position: relative; }
+.chart-side { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 12px; min-height: 0; }
+.chart-sea { --dark: 0; position: relative; overflow: hidden; border-radius: 16px; background: color-mix(in srgb, #06122c calc(var(--dark) * 100%), #0a4f93); touch-action: none; cursor: grab; }
+.chart-sea:active { cursor: grabbing; }
+.chart-land { position: absolute; left: 0; top: 0; }
+.chart-land > * { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.chart-photo > img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.chart-photo { mask: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent), linear-gradient(transparent, #000 5%, #000 95%, transparent); mask-composite: intersect; }
+.chart-svg { opacity: .85; }
+.chart-svg svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.chart-pins { position: absolute; inset: 0; pointer-events: none; isolation: isolate; }
+#ui .chart-pin { position: absolute; left: 0; top: 0; width: 0; height: 0; padding: 0; min-height: 0; border: 0; background: none; box-shadow: none; pointer-events: auto; color: #fff; }
+.chart-pin > :not(span) { position: absolute; left: -13px; top: -13px; width: 26px; height: 26px; }
+.chart-pin > span { position: absolute; left: 0; top: 13px; transform: translateX(-50%); white-space: nowrap; font-size: 12.5px; line-height: 17px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: rgb(17 19 44 / .78); }
+.chart-pin.mute > span { visibility: hidden; }
+.chart-pin > .chart-ico { padding: 3px; border-radius: 50%; background: rgb(17 19 44 / .82); object-fit: contain; }
+.chart-bean { border: 2px solid #fff; border-radius: 50%; position: relative; box-shadow: 0 2px 5px rgb(6 7 22 / .45); }
+.chart-bean i { position: absolute; top: 32%; left: 27%; width: 3.5px; height: 6.5px; border-radius: 4px; background: #1b1430; }
+.chart-bean i + i { left: 57%; }
+.chart-pin > i { border-radius: 50% 50% 50% 0; rotate: -45deg; translate: 0 -9px; background: var(--lamp); border: 3px solid #fff; box-shadow: 0 2px 6px rgb(6 7 22 / .5); }
+.chart-pin.k-from > i { background: var(--jade); }
+.chart-pin.k-goal > span { background: var(--lamp); color: var(--deep); }
+.chart-pin.k-from > span { background: var(--jade); color: var(--deep); }
+.chart-pin.k-ask > span { background: #fff; color: var(--deep); }
+.chart-pin.k-flag > span { background: #ff7fc0; color: var(--deep); }
+.chart-pin.k-flag > .chart-ico { background: #ff7fc0; }
+.chart-pin.k-place > span { top: -10px; background: none; font-size: 15px; text-shadow: 0 1px 3px rgb(6 7 22 / .9), 0 0 8px rgb(6 7 22 / .7); }
+.chart-pin.on > :not(span) { outline: 3px solid #fff; outline-offset: 1px; border-radius: 50%; }
+.chart-pin.k-place.on > span { background: #fff; color: var(--deep); text-shadow: none; }
+.chart-pin:hover { z-index: 999 !important; }
+.chart-pin:hover > span { visibility: visible; }
+.chart-me { filter: drop-shadow(0 2px 4px rgb(6 7 22 / .6)); }
+#ui .chart-pin > .chart-me { left: -16px; top: -16px; width: 32px; height: 32px; }
+.chart-me svg { display: block; width: 100%; height: 100%; }
+.chart-card { padding: 12px 15px 14px; border-radius: 14px; background: #272b5c; display: grid; gap: 7px; font-size: 14px; }
+.chart-card.idle { background: none; padding: 0 4px; font-size: 13px; color: var(--soft); }
+.chart-card .line { display: grid; gap: 1px; }
+.chart-card .line .soft { font-size: 13px; }
+.chart-card p { text-wrap: pretty; }
+.acts-row { display: flex; flex-wrap: wrap; gap: 7px; }
+.chart-zoom { position: absolute; right: 12px; bottom: 12px; display: flex; gap: 6px; }
+#ui .chart-zoom button { background: rgb(17 19 44 / .86); min-width: 38px; }
+.chart-list { display: grid; align-content: start; gap: 4px; padding-right: 4px; }
+.chart-list h3 { margin-top: 9px; }
+#ui .chart-list h3 { font-size: 13.5px; color: var(--soft); }
+.chart-list h3:first-child { margin-top: 0; }
+#ui .chart-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 9px; text-align: left; padding: 5px 10px; font-size: 14px; background: none; }
+#ui .chart-row.k-place { grid-template-columns: minmax(0, 1fr) auto; }
+#ui .chart-row:hover { background: #2a2e60; }
+#ui .chart-row.on { background: #353a74; }
+.chart-row > :first-child:not(span) { width: 22px; height: 22px; }
+.chart-row > span:first-of-type { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chart-row > i { border-radius: 50% 50% 50% 0; rotate: -45deg; background: var(--lamp); border: 3px solid #fff; scale: .8; }
+.chart-row.k-from > i { background: var(--jade); }
+.tag.flag > span { background: #ff7fc0; color: var(--deep); text-shadow: none; font-weight: 700; }
+
+/* A phone on its side: the list is narrow, and gives way to what is chosen. */
+.touch .panel:has(> .chart) { height: calc(100dvh - 12px); }
+.touch .chart { grid-template-columns: minmax(0, 1fr) 190px; gap: 9px; }
+.touch .chart-side { gap: 0; }
+.touch .chart-side.picked { grid-template-rows: minmax(0, 1fr); }
+.touch .chart-side.picked > .chart-list { display: none; }
+.touch .chart-card { align-content: start; overflow-y: auto; padding: 9px 11px 10px; gap: 6px; font-size: 13px; }
+.touch .chart-card.idle { display: none; }
+/* What can be done comes before what lies there: a long list would push it out of sight. */
+.touch .chart-card .cost { order: 1; }
+.touch .chart-zoom { right: 7px; bottom: auto; top: 7px; gap: 5px; }
+#ui.touch .chart-row { padding: 7px 8px; font-size: 13px; }
+@media (max-width: 720px) { .touch .chart { grid-template-columns: minmax(0, 1fr) 158px; } }
+@media (max-width: 1000px) { .chart { grid-template-columns: minmax(0, 1fr) 216px; } }
+@media (orientation: portrait) { .chart, .touch .chart { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 3fr) minmax(0, 2fr); } }
