@@ -1,6 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { Host, Mirror, type ClientMsg, type ServerMsg } from '@starlight/net';
-import { Builder, gridCentre, idleInput, resourceNodes, Terrain, type Player, type PlayerInput, type World } from '@starlight/sim';
+import { Builder, buildPreset, gridCentre, idleInput, resourceNodes, Terrain, type Player, type PlayerInput, type World } from '@starlight/sim';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { Ahead } from './ahead';
 import type { Link } from './link';
@@ -31,7 +31,7 @@ interface Seen {
 const goes = (i: PlayerInput, yaw: number): void => void Object.assign(i, { mx: Math.sin(yaw), mz: Math.cos(yaw), yaw, run: true });
 
 /** A shared town on a line that takes its time, and 60 pictures a second of the own bean in it. */
-function play(at: { x: number; z: number }, secs: number, keys: (t: number, i: PlayerInput) => void, set?: (w: World, p: Player) => void): Seen[] {
+function play(at: { x: number; z: number }, secs: number, keys: (t: number, i: PlayerInput) => void, set?: (w: World, p: Player, host: Host) => (() => void) | void): Seen[] {
   let seed = 7;
   const late = (): number => LINE + ((seed = (seed * 16807) % 2147483647) / 2147483647) * MORE;
   const down: { at: number; m: ServerMsg }[] = [];
@@ -47,7 +47,7 @@ function play(at: { x: number; z: number }, secs: number, keys: (t: number, i: P
   const p = w.players.get(peer.id)!;
   w.wish = { season: 1, kind: 'clear' };
   p.body.setTranslation({ x: at.x, y: terrain.ground(at.x, 60, at.z) + 0.7, z: at.z }, true);
-  set?.(w, p);
+  const each = set?.(w, p, host);
   const link = { online: true, send: (m: ClientMsg) => up.push({ at: Math.max(up.at(-1)?.at ?? 0, real + late()), m }) } as unknown as Link;
   const town: [number, { x: number; y: number; z: number }][] = [];
   const seen: Omit<Seen, 'town'>[] = [];
@@ -56,6 +56,7 @@ function play(at: { x: number; z: number }, secs: number, keys: (t: number, i: P
     real += 1 / 60;
     const input = idleInput();
     if (real > LEAD) keys(real - LEAD, input);
+    each?.();
     ahead.say(link, input, real);
     for (; clock < real; clock += 1 / 120) {
       while (up.length && up[0].at <= clock) host.receive(peer.id, up.shift()!.m);
@@ -186,6 +187,43 @@ describe('the own bean in a shared town', () => {
       expect(w.sit(p, b.con.id, seat.id)).toBe(true);
     });
     expect(seen.every((s) => s.x === s.news.x && s.y === s.news.y && s.z === s.news.z)).toBe(true);
+  });
+  it('goes on evenly on the cart of a friend, and off it', () => {
+    /** A friend drives off with the bean on the floor of the cart. */
+    const cart = (w: World, p: Player, host: Host): (() => void) => {
+      const c = buildPreset('cart');
+      c.id = w.id();
+      c.pos = gridCentre(-160, 8, 80);
+      w.rebuild(c);
+      w.setLive(c, true);
+      const friend = host.join(() => {}, 'Bình', 5);
+      if (typeof friend === 'string') throw new Error(friend);
+      let n = 0;
+      return () => {
+        if (++n === 30) {
+          const posOf = (q: (typeof c.parts)[number]) => w.machines.get(c.id)!.posOf(q);
+          w.sit(w.players.get(friend.id)!, c.id, c.parts.find((q) => q.kind === 'seat')!.id);
+          const floor = posOf(c.parts.find((q) => q.kind === 'wood' && q.x === c.parts[0].x + 2 && q.z === c.parts[0].z + 1)!);
+          p.body.setTranslation({ x: floor.x, y: floor.y + 1, z: floor.z }, true);
+        }
+        const input = idleInput();
+        if (n > 90) input.drive.fwd = 1;
+        host.receive(friend.id, { t: 'input', input });
+      };
+    };
+    const ways: Record<string, (t: number, i: PlayerInput) => void> = {
+      'walks on it': (t, i) => void (t > 1.5 && t < 1.75 && Object.assign(i, { mx: 1 })),
+      'hops on it': (t, i) => void (i.jump = t > 1.5 && t < 1.6),
+      'hops off': (t, i) => void Object.assign(i, { mz: t > 1.45 && t < 2.2 ? -1 : 0, jump: t > 1.5 && t < 1.6 }),
+      'walks off and on': (t, i) => void Object.assign(i, { mz: t > 1.5 && t < 3 ? -1 : 0 }),
+    };
+    for (const [name, keys] of Object.entries(ways)) {
+      const seen = play({ x: -78, z: 40 }, 3.4, keys, cart);
+      // It really goes along, and the last speed of all is that of the news.
+      expect(Math.max(...seen.map((s, i) => (i ? (s.x - seen[i - 1].x) * 60 : 0))), name).toBeGreaterThan(5);
+      const jolts = seen.slice(2).map((c, i) => Math.hypot(c.x - 2 * seen[i + 1].x + seen[i].x, c.z - 2 * seen[i + 1].z + seen[i].z) * 60);
+      expect(Math.max(...jolts), name).toBeLessThan(3);
+    }
   });
 });
 
