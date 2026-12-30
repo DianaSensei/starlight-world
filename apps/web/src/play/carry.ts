@@ -34,13 +34,13 @@ function under(m: Mirror, terrain: Terrain, x: number, z: number, top: number, s
 }
 
 /** Room on the bed of the vehicle somebody points at, or at whose load they point. */
-function onBed(m: Mirror, terrain: Terrain, me: Vec, hit: Hit, it: ItemView, r: number): Landing | null {
+function onBed(m: Mirror, terrain: Terrain, me: Vec, hit: Hit, it: ItemView, r: number, sure = true): Landing | null {
   const h = hit.t === 'item' ? pick(m, terrain, [], m.items.get(hit.id)?.track.p ?? hit.at, DOWN, { max: 1.6 }) : hit;
   if (h?.t !== 'part' || h.con.anchored) return null;
   const pose = h.con.bodies.get(h.part.g);
   if (!pose) return null;
   const goods = [...m.items.entries()].filter(([id]) => id !== it.id).map(([, i]) => ({ p: i.track.p, r: sizeOf(i) }));
-  const s = bedSlot(h.con.parts, h.part.g, pose, goods, hit.at, me, r);
+  const s = bedSlot(h.con.parts, h.part.g, pose, goods, hit.at, me, r, sure);
   return s && { at: s.at, foot: v3(s.foot.x, s.foot.y + 0.02, s.foot.z), q: qYaw(s.yaw), r, yaw: s.yaw, home: false };
 }
 
@@ -57,7 +57,7 @@ function glance(m: Mirror, terrain: Terrain, me: Vec, yaw: number, it: ItemView,
   for (const turn of GLANCE)
     for (const down of [0.5, 0.85]) {
       const h = pick(m, terrain, [], v3(me.x, me.y + 0.6, me.z), v3(Math.sin(yaw + turn) * Math.cos(down), -Math.sin(down), Math.cos(yaw + turn) * Math.cos(down)), { max: 2.4 });
-      const bed = h && onBed(m, terrain, me, h, it, r);
+      const bed = h && onBed(m, terrain, me, h, it, r, false);
       if (bed) return bed;
     }
   return null;

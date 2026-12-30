@@ -51,9 +51,9 @@ export function bedRoom(parts: readonly Part[], g: number, pose: Pose, goods: re
 
 /**
  * Finds room on the bed of a vehicle for goods in hand: the free cell nearest to `aim`, with walls round it rather than at an open edge.
- * When the floor is full they go on top of other goods.
+ * When the floor is full they go on top of other goods. `sure`: somebody points at `aim`, and has not only looked that way.
  */
-export function bedSlot(parts: readonly Part[], g: number, pose: Pose, goods: Iterable<{ p: Vec; r: number }>, aim: Vec, me: Vec, r: number): Slot | null {
+export function bedSlot(parts: readonly Part[], g: number, pose: Pose, goods: Iterable<{ p: Vec; r: number }>, aim: Vec, me: Vec, r: number, sure = true): Slot | null {
   if (r > FITS) return null;
   const at = new Set(parts.map((p) => cellKey(p.x, p.y, p.z)));
   const near = [...goods].filter((i) => dist(i.p, me) < BED_REACH + 1);
@@ -65,7 +65,8 @@ export function bedSlot(parts: readonly Part[], g: number, pose: Pose, goods: It
     let foot = add(pose.p, rotate(pose.q, v3(p.x * CELL, (p.y + 0.5) * CELL, p.z * CELL)));
     const off = Math.hypot(foot.x - aim.x, foot.z - aim.z);
     // The post of a propeller beside the deck is no place for goods, unless somebody points right at it.
-    if (off > (deck && open > 2 ? CELL * 0.8 : STRAY)) continue;
+    const post = deck && open > 2;
+    if ((post && !sure) || off > (post ? CELL * 0.8 : STRAY)) continue;
     let cost = off + 0.35 * open;
     // Goods in the way: once on top of them, but no higher.
     const over = (y: number): { p: Vec; r: number } | undefined => near.find((i) => Math.hypot(i.p.x - foot.x, i.p.z - foot.z) < i.r + r - 0.05 && i.p.y + i.r > y + 0.03 && i.p.y - i.r < y + 2 * r - 0.03);
