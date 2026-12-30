@@ -63,3 +63,10 @@ export function onward({ road, past }: Pick<Trip, 'road' | 'past'>, p: Vec): Vec
   while (at < road.length - 1 && Math.hypot(road[at].x - p.x, road[at].z - p.z) < past) at++;
   return road[at];
 }
+/** The way back to the goods that are still in store: the same road the other way round, then to where a machine can stand by them. */
+export function homeward({ road, past, afloat, yard, stock }: Pick<Trip, 'road' | 'past' | 'afloat' | 'yard' | 'stock'>, p: Vec): { to: Vec; end: boolean } {
+  const by = afloat ? yard : v3(stock.x + 5, stock.y, stock.z + 4);
+  const far = (q: Vec): number => Math.hypot(q.x - by.x, q.z - by.z);
+  const to = road.length && far(p) > far(road[0]) + past ? onward({ road: [...road].reverse(), past }, p) : null;
+  return to ? { to, end: false } : { to: by, end: true };
+}

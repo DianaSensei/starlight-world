@@ -7,7 +7,7 @@ import type { Aid } from './bridge';
 import { Carting, type Hold } from './carting';
 import { hoisting } from './hoisting';
 import { lighting } from './lighting';
-import { onward, TRIPS } from './trips';
+import { homeward, onward, TRIPS } from './trips';
 
 beforeAll(() => RAPIER.init());
 
@@ -156,6 +156,20 @@ test('the next place to drive at lies ahead, never behind', () => {
   expect(onward({ road: [], past: 0 }, v3())).toBeNull();
 });
 
+test('with goods left in store the way back goes along the road, not down the slope beside it', () => {
+  const [pho, boat] = ['pho', 'boat'].map((id) => TRIPS.find((t) => t.order === id)!);
+  const top = homeward(pho, v3(20.4, 24, -57));
+  expect(top).toEqual({ to: pho.road.at(-2), end: false });
+  expect(homeward(pho, v3(20, 16, -30))).toEqual({ to: pho.road[3], end: false });
+  expect(homeward(pho, v3(20.8, 3, 0))).toEqual({ to: pho.road[1], end: false });
+  const home = homeward(pho, v3(21, 3, 20));
+  expect(home.end).toBe(true);
+  expect(Math.hypot(home.to.x - pho.stock.x, home.to.z - pho.stock.z)).toBeLessThan(8);
+  // A boat turns late, and stays on the water.
+  expect(homeward(boat, v3(104, 0, 71))).toEqual({ to: boat.road.at(-3), end: false });
+  expect(homeward(boat, v3(60, 0, 50))).toEqual({ to: boat.yard, end: true });
+});
+
 test('lamps: the signs lead from an empty square to five lamps that follow the day', () => {
   const { h, game, m, cmd, go, wait } = town('lamps');
   const say = (): Aid | null => lighting(m, { me: m.players.get(m.you)!.track.p, key: () => 'Q', touch: false }, { tool: { t: 'none' }, pulls: false });
@@ -212,4 +226,39 @@ test('bell: the signs lead to a mast on the right spot, its hook, its seat, and 
     return game.done.includes('bell');
   })).toBe(true);
   expect(me.id).toBe(m.you);
+}, 30000);
+
+test('bell: under the arm of a mast that stands askew it ends outside the roof, and the sign says what to do about it', () => {
+  const { w, m, bean, cmd, go, wait, game } = town('bell');
+  const hold: Hold = { tool: { t: 'none' }, pulls: false };
+  const say = (): Aid => hoisting(m, w.terrain, { me: m.players.get(m.you)!.track.p, key: () => 'Q', touch: false }, hold)!;
+  const { foot } = say();
+  expect(foot!.exact).toBe(true);
+  go(-53, 33);
+  cmd({ c: 'stamp', plan: presetPlan('mast'), x: Math.floor(foot!.x * 2) - 2, y: 5, z: Math.floor(foot!.z * 2), yaw: 0 });
+  wait(60);
+  const hook = say().sign!.p;
+  bean.body.setTranslation({ x: hook.x, y: w.terrain.ground(hook.x, 4, hook.z) + 0.8, z: hook.z + 1 }, true);
+  wait(10);
+  const [rope] = m.ropes.values();
+  cmd({ c: 'rope', id: rope.id, s: rope.len });
+  cmd({ c: 'tie', to: { k: 'item', id: m.town!.orders.find((o) => o.id === 'bell')!.items[0], at: v3(0, 0.23, 0) } });
+  const mast = [...m.cons.values()].find((c) => c.parts.some((x) => x.kind === 'winch'))!;
+  const seat = mast.parts.find((x) => x.kind === 'seat')!;
+  const { x, y, z } = partPose(mast, seat).p;
+  bean.body.setTranslation({ x, y, z }, true);
+  wait(5);
+  cmd({ c: 'use', con: mast.id, part: seat.id });
+  hold.ride = m.cons.get(mast.id);
+  expect(say().line.flat().join('')).toContain('Giữ Space để cuốn');
+  wait(900, () => {
+    bean.input.drive = { fwd: 0, turn: 0, act: 1, down: 0 };
+    return false;
+  });
+  expect(game.done).not.toContain('bell');
+  expect(say().line.flat().join('')).toMatch(/đứng lệch.*Tháo cả máy/);
+  cmd({ c: 'scrap', con: mast.id });
+  hold.ride = undefined;
+  wait(30);
+  expect(say().sign!.text).toBe('Dựng cột tời ở đây');
 }, 30000);

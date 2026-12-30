@@ -28,7 +28,7 @@ interface Aimed {
   ghosts: Ghost[];
 }
 
-/** A drawing in the hands. It goes up where it is pointed at, or as near to that as there is room for it. */
+/** A drawing in the hands. It goes up where it is pointed at, or as near to that as there is room for it; where only the very place will do, it waits until that is free. */
 export class Planning {
   private turned: { plan: Blueprint; yaw: number; out: Blueprint; r: number } | null = null;
   private readonly room = new Slowly<Cell | null>();
@@ -39,9 +39,9 @@ export class Planning {
 
   constructor(private readonly m: Mirror, private readonly nodes: () => readonly ResourceNode[], private readonly terrain: Terrain) {}
 
-  aim(plan: Blueprint, yaw: number, hit: Hit | null, lift: number): Aimed {
+  aim(plan: Blueprint, yaw: number, hit: Hit | null, lift: number, exact = false): Aimed {
     const { m, terrain } = this;
-    const tip: Tip = { title: plan.name, lines: [], keys: [['Chuột trái', 'Dựng'], ['R', 'Xoay'], ['Lăn chuột', 'Nâng, hạ'], ['Chuột phải', 'Thôi']] };
+    const tip: Tip = { title: plan.name, lines: [], keys: [['Chuột trái', 'Dựng'], ...(exact ? [] : [['R', 'Xoay'] as [string, string]]), ['Lăn chuột', 'Nâng, hạ'], ['Chuột phải', 'Thôi']] };
     if (!hit) {
       tip.lines.push('Nhìn xuống chỗ trống để dựng.');
       return { tip, cmd: null, ghosts: [] };
@@ -59,7 +59,7 @@ export class Planning {
     const here = this.site(b, hit, lift, gx, gz);
     let at: Cell = here;
     if (!stops(here)) this.last = here;
-    else {
+    else if (!exact) {
       const key = `${gx},${Math.round(hit.at.y / CELL)},${gz}:${hit.t}:${lift}:${m.cons.size}:${this.round}`;
       const found = this.room.ask(key, () => this.look(b, clutter, hit, lift, here));
       const free = (c: Cell | null | undefined): c is Cell => !!c && Math.hypot(c.x - gx, c.z - gz) <= ASIDE + 1 && !stops(c);

@@ -78,3 +78,28 @@ test('with no room anywhere near it says why', () => {
   expect(got.cmd).toBeNull();
   expect(got.tip.bad).toMatch(/chìm vào đất/);
 });
+
+test('where only the very place will do it waits until that is free, and says who is in the way', () => {
+  const { h, m, me, wait, plans } = town(-60, 53);
+  const { world } = h.game;
+  const spot = onGround(v3(-60, world.terrain.ground(-60, 99, 53), 53));
+  const aim = (): ReturnType<Planning['aim']> => {
+    let got = plans.aim(cart, 0, spot, 0, true);
+    for (let i = 0; i < 100 && !got.cmd; i++) got = plans.aim(cart, 0, spot, 0, true);
+    return got;
+  };
+  expect(aim().cmd).toBeNull();
+  expect(aim().tip.bad).toBe('Bạn đang đứng ở đây');
+  const bean = world.players.get(me.id)!.body;
+  bean.setTranslation({ ...bean.translation(), x: -66 }, true);
+  const pig = world.spawnItem('pig', aim().ghosts[0].p);
+  wait(4);
+  expect(m.items.size).toBeGreaterThan(0);
+  expect(aim().cmd).toBeNull();
+  expect(aim().tip.bad).toBe('Có con vật đang đứng ở đây');
+  world.removeItem(pig.id);
+  wait(4);
+  const { cmd, tip } = aim();
+  expect(cmd).toMatchObject({ c: 'stamp', x: -120, z: 106, yaw: 0 });
+  expect(tip.lines).toEqual([]);
+});
