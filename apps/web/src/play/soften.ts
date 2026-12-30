@@ -23,14 +23,15 @@ export class Soften {
   private readonly off = v3();
   private readonly pull = v3();
   /** How fast the guess went from the picture before to the last one, m/s: pictures do not all take as long. */
-  private went = v3();
+  went = v3();
   /** Speed upwards of the last picture, m/s. */
   rises = 0;
 
-  forget(): void {
+  /** `goes`, `rises`: how fast it goes already, over the ground and upwards, m/s. */
+  forget(goes: Vec = v3(), rises = 0): void {
     this.goal = null;
-    this.rises = 0;
-    this.went = v3();
+    this.rises = rises;
+    this.went = { ...goes };
     Object.assign(this.off, v3());
     Object.assign(this.pull, v3());
   }

@@ -272,6 +272,16 @@ describe('the own bean in a shared town', () => {
       expect(Math.max(...jolts), name).toBeLessThan(3);
     }
   });
+  it('is at once where the town puts it, and stays there', () => {
+    for (const to of [{ x: -78, z: 40 }, { x: 22, z: -8 }]) {
+      const seen = play(SQUARE, 3, (t, i) => t < 1 && goes(i, Math.PI), (_, p) => {
+        let n = 0;
+        return () => void (++n === 150 && p.body.setTranslation({ x: to.x, y: terrain.ground(to.x, 60, to.z) + 0.7, z: to.z }, true));
+      });
+      for (const s of seen.filter((s) => Math.hypot(s.news.x - to.x, s.news.z - to.z) < 1)) expect(Math.hypot(s.x - to.x, s.z - to.z), `at ${s.t}`).toBeLessThan(1);
+      expect(seen.at(-1)!.news.x).toBeCloseTo(to.x, 0);
+    }
+  });
   it('takes its first step at once on a cart at full speed, too', () => {
     const at = 2;
     const across = (s: Seen, seen: Seen[]): number => s.z - s.deck!.z - (seen[0].z - seen[0].deck!.z);
@@ -292,6 +302,24 @@ describe('the own bean in a shared town', () => {
       }, cart(undefined, 'hawker'));
       expect(jerk(seen), `towards ${yaw}`).toBeLessThan(3);
     }
+  });
+  it('walks on off one as fast as its legs, no faster', () => {
+    for (const yaw of [0, Math.PI]) {
+      const seen = play({ x: -78, z: 40 }, 3.2, (t, i) => void (t > 1.4 && Object.assign(i, { mx: Math.sin(yaw), mz: Math.cos(yaw), yaw })), cart());
+      const pace = seen.slice(1).map((s, k) => Math.hypot(s.x - seen[k].x, s.z - seen[k].z) * 60);
+      expect(Math.max(...pace), `towards ${yaw}`).toBeLessThan(8.5);
+      expect(jerk(seen), `towards ${yaw}`).toBeLessThan(1.5);
+    }
+  });
+  it('tiptoes to the edge of one and stays there', () => {
+    const seen = play({ x: -78, z: 40 }, 3.5, (t, i) => void (t > 1 && t < 3 && Object.assign(i, { mx: -1, yaw: -Math.PI / 2, slow: true })), cart());
+    const out = seen.map((s) => s.deck!.x - s.x);
+    expect(Math.max(...out) - out.at(-1)!).toBeLessThan(0.05);
+    expect(out.at(-1)! - out[60]).toBeGreaterThan(1);
+  });
+  it('stands still when something on one holds it up, and when the key comes up', () => {
+    const seen = play({ x: -78, z: 40 }, 4, (t, i) => void (t > 1 && t < 3.2 && Object.assign(i, { mx: 1, yaw: Math.PI / 2, slow: true })), cart(undefined, 'hawker')).filter((s) => s.t > 2.3);
+    for (const l of [seen.map((s) => s.y), seen.map((s) => s.x - s.deck!.x)]) expect(Math.max(...l) - Math.min(...l)).toBeLessThan(0.05);
   });
   it('falls from a coast into the sea in one go', () => {
     for (const [x, z, yaw] of [[-20, 20, -1.95], [55, 22, 2.6]]) {
@@ -322,7 +350,7 @@ describe('the own bean in a shared town', () => {
   it('nor by one that rolls past under a hop, when a friend drives into the bean', () => {
     for (const [kind, x, z] of [['cart', -77, 41.5], ['cart', -76.5, 41.5], ['hawker', -79, 39.5], ['hawker', -76.5, 41]] as const) {
       const seen = play({ x, z }, 4, (t, i) => void (i.jump = t % 0.7 < 0.1), cart({ x, y: terrain.ground(x, 6, z) + 0.7, z }, kind));
-      expect(jerk(seen), `${kind} at ${x} ${z}`).toBeLessThan(6);
+      expect(jerk(seen), `${kind} at ${x} ${z}`).toBeLessThan(2.5);
     }
   });
 });
