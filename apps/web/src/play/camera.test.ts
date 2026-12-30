@@ -1,7 +1,8 @@
 import type { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
-import type { Mirror } from '@starlight/net';
-import { BUILDINGS, Terrain, v3, type Building, type Vec } from '@starlight/sim';
-import { describe, expect, test } from 'vitest';
+import RAPIER from '@dimforge/rapier3d-compat';
+import { Host, Mirror, type Peer } from '@starlight/net';
+import { BUILDINGS, Builder, gridCentre, idleInput, Terrain, v3, type Building, type Vec } from '@starlight/sim';
+import { beforeAll, describe, expect, test } from 'vitest';
 import { Eye } from './camera';
 import { duck, WALLS } from './lane';
 
@@ -275,4 +276,84 @@ test('the view follows the hand at once, or softly for those who like it: as far
   e.soft = 0;
   e.update(nobody, terrain, [], at, STEP, 0, 0, 0, false);
   expect(yaw - e.yaw).toBeCloseTo(0.92, 3);
+});
+
+/** Follows a bean along a path; the most that the lens gets faster or slower from one picture to the next, m/s, and where it ends. */
+function follow(path: (t: number) => Vec, secs: number, yaw: number): { jolt: number; e: Eye } {
+  const e = lens();
+  e.yaw = yaw;
+  let [was, v] = [v3(), v3()];
+  let jolt = 0;
+  for (let i = -90; i < secs / STEP; i++) {
+    e.update(nobody, terrain, [], path(Math.max(0, i * STEP)), STEP, 0, 0, 0, false);
+    const go = v3((e.pos.x - was.x) / STEP, (e.pos.y - was.y) / STEP, (e.pos.z - was.z) / STEP);
+    if (i > -30) jolt = Math.max(jolt, Math.hypot(go.x - v.x, go.y - v.y, go.z - v.z));
+    [was, v] = [{ ...e.pos }, go];
+  }
+  return { jolt, e };
+}
+describe('nothing that happens to the bean takes the lens along with a leap', () => {
+  test('a seat that it slides into in no time', () => {
+    for (const takes of [0.001, 0.05]) {
+      const { jolt, e } = follow((t) => {
+        const k = Math.min(1, Math.max(0, t - 0.5) / takes);
+        return v3(-85 + 0.3 * k, 3.6 + 0.5 * k, 32 - 1.8 * k);
+      }, 2.5, Math.PI);
+      expect(jolt, `${takes}`).toBeLessThan(9);
+      expect(e.pos.z - 30.2).toBeGreaterThan(4);
+      expect(e.pos.z - 30.2).toBeLessThan(4.7);
+    }
+  });
+  test('a machine that sets off keeps the lens where it was', () => {
+    let z = 0;
+    const { e } = follow((t) => v3(-90, 3.6, (z = 6 * t * t - 20)), 1.5, 0);
+    expect(z - e.pos.z).toBeGreaterThan(4);
+    expect(z - e.pos.z).toBeLessThan(4.7);
+  });
+  test('water that it jumps into from the quay', () => {
+    // Off the edge, under the surface and up again.
+    const path = (t: number): Vec => v3(-26 - 3 * t, t < 0.2 ? 3.6 : t < 0.86 ? Math.max(-1.9, 3.6 - 13 * (t - 0.2) ** 2) : -1.9 + 1.6 * Math.min(1, (t - 0.86) / 0.6), 24);
+    const { jolt, e } = follow(path, 3, -Math.PI / 2);
+    expect(jolt).toBeLessThan(14);
+    expect(e.pos.y).toBeGreaterThan(0.3);
+  });
+});
+describe('with walls that somebody has built', () => {
+  beforeAll(() => RAPIER.init());
+  test('the lens has come in before a bean that jumps off one is behind it', () => {
+    for (const steps of [5, 9]) for (const pitch of [-0.05, -0.25]) {
+      const m = new Mirror();
+      const host = new Host(RAPIER, 1, false);
+      const { id } = host.join((x) => m.take(JSON.parse(JSON.stringify(x))), 'a', 1) as Peer;
+      const w = host.game.world;
+      for (let k = 0; k < steps; k++) {
+        const b = new Builder();
+        b.box('wood', 0, 0, -3, 1, k, 3);
+        b.con.id = w.id();
+        b.con.pos = gridCentre((k - 3) * 2, 6, 80);
+        w.rebuild(b.con);
+        w.setLive(b.con, false);
+      }
+      w.players.get(id)!.body.setTranslation({ x: -8, y: 3.8, z: 40 }, true);
+      const e = lens();
+      [e.yaw, e.pitch] = [Math.PI / 2, pitch];
+      let [was, v] = [v3(), v3()];
+      let [jolt, near] = [0, 9];
+      for (let i = 0; i < 330; i++) {
+        host.receive(id, { t: 'input', input: { ...idleInput(), mx: i > 60 ? 1 : 0, yaw: Math.PI / 2 } });
+        host.advance(STEP);
+        m.frame(STEP, STEP * (1 - host.rest), 1e9);
+        const me = m.players.get(m.you)?.track.p;
+        if (!me) continue;
+        e.update(m, terrain, [], me, STEP, 0, 0, 0, false);
+        const go = v3((e.pos.x - was.x) / STEP, (e.pos.y - was.y) / STEP, (e.pos.z - was.z) / STEP);
+        if (i > 60) jolt = Math.max(jolt, Math.hypot(go.x - v.x, go.y - v.y, go.z - v.z));
+        if (i > 60) near = Math.min(near, Math.hypot(e.pos.x - me.x, e.pos.z - me.z));
+        [was, v] = [{ ...e.pos }, go];
+      }
+      expect(m.players.get(m.you)!.track.p.x, 'over it').toBeGreaterThan(steps - 1);
+      expect(jolt, `${steps} ${pitch}`).toBeLessThan(16);
+      expect(near).toBeLessThan(3);
+    }
+  });
 });
