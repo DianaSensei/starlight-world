@@ -91,7 +91,13 @@ test('a mesh takes the lighter list once that is there, and the whole one as soo
   levels.fit(thinner, dot(5.5));
   answer(shape.idx.slice(0, 57));
   levels.fit(thinner, dot(5.5));
-  expect(drawn()).toEqual(whole);
+  expect(drawn()).toEqual([6, 7, 8]);
+  // Nor one that is longer than what does from nearer by: that one stays.
+  levels.fit(thinner, dot(4.5));
+  answer(shape.idx.slice(0, 30));
+  levels.fit(thinner, dot(1.2));
+  levels.fit(thinner, dot(4.5));
+  expect(drawn()).toEqual([6, 7, 8]);
   // Every other mesh of the same model finds the answers.
   const n = asks.length;
   expect(thinner.get(shape, 1)).toEqual(Uint16Array.from([6, 7, 8]));

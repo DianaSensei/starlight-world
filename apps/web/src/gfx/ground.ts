@@ -247,7 +247,9 @@ if(gP>.01){vec3 pv=normalize(vPositionW-vEyePosition.xyz);vec3 pr=reflect(pv,nor
 finalEmissive+=pc*pf*gP;}
 // Each lantern draws a long streak towards the eye on wet stone, and a clear picture of itself in a puddle.
 if(gF>.02&&landEnv.y>.5){vec3 pv=normalize(vPositionW-vEyePosition.xyz);vec3 pr=reflect(pv,normalize(vec3(gS.x*.3,1.,gS.z*.3)));vec2 ph=normalize(pr.xz+1e-4);float pe=pr.y/max(length(pr.xz),.05);float still=sst(.75,1.,gF);float ps=mix(34.,130.,still);float pt=mix(1.3,9.,still);vec3 glim=vec3(0.);
-for(int i=0;i<${GLEAMS};i++){if(float(i)>=landEnv.y)break;vec3 l=gleamAt[i].xyz-vPositionW;float d=max(length(l.xz),.3);vec2 lh=l.xz/d;float side=ph.x*lh.y-ph.y*lh.x;if(dot(ph,lh)<0.||l.y<0.)continue;float de=(l.y/d-pe)/(.35+pe);glim+=gleamC[i].rgb*exp(-side*side*ps-de*de*pt)/(1.+d*d*.006);}
+for(int i=0;i<${GLEAMS};i++){if(float(i)>=landEnv.y)break;vec3 l=gleamAt[i].xyz-vPositionW;if(l.y<0.||dot(ph,l.xz)<0.)continue;float dd=max(dot(l.xz,l.xz),.09);float side=ph.x*l.z-ph.y*l.x;side*=side*ps/dd;
+// Most of them hang too far to the side for this spot.
+if(side>8.)continue;float de=(l.y*inversesqrt(dd)-pe)/(.35+pe);glim+=gleamC[i].rgb*exp(-side-de*de*pt)/(1.+dd*.006);}
 finalEmissive+=glim*(.17+.9*pow(1.-max(-pv.y,0.),4.))*gF;}
 // Grains of ice flash one by one as the eye goes past.
 if(gI>.1&&landEnv.z>.5){vec3 iv=normalize(vEyePosition.xyz-vPositionW);vec3 ih=normalize(iv+airDir.xyz);float fw=length(dFdx(vW.xz))+length(dFdy(vW.xz));float glint=0.;for(int k=0;k<2;k++){float ic=k==0?55.:19.;float seen=1.-sst(.35,1.1,fw*ic);if(seen<.01)continue;vec2 iq=vW.xz*ic;vec2 ii=floor(iq);vec3 h=vec3(kh(vec3(ii,21.)),kh(vec3(ii,22.)),kh(vec3(ii,23.)));vec3 n=normalize(vec3(h.x-.5,.75,h.y-.5));glint+=seen*pow(max(dot(n,ih),0.),900.)*step(.55,h.z)*sst(.42,.1,length(iq-ii-.5-.4*(h.xy-.5)));}
