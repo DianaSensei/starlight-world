@@ -3,7 +3,7 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Mirror } from '@starlight/net';
 import { add, addScaled, BUILDINGS, clamp, dist, dot, norm, scale, smoothstep, sub, v3, type ResourceNode, type Terrain, type Vec, type WorldEvent } from '@starlight/sim';
 import { Feet, Follow, Hang, Height, Spring } from './calm';
-import { along, around, beside, floorUnder, free, groundOf, halt, indoors, lane } from './lane';
+import { along, around, beside, floorUnder, free, groundOf, halt, indoors, lane, slides } from './lane';
 import { pick } from './pick';
 
 /** Heads of leaves: middle, half width and half height. */
@@ -96,6 +96,8 @@ const TURNING = 0.3;
 /** A bean that is faster than that, m/s, takes the lens past walls just as well; it is slower than the hand, and the lens has time to arrive more softly. */
 const PASSING = 1;
 const GENTLY = 2;
+/** Legs that push so much harder than the bean goes, m/s, are held up by something. */
+const HELD_UP = 1.5;
 /** Leaves come behind the bean all of a sudden and stop nobody: the lens leaves them in about this time, s. */
 const RUSTLES = 0.3;
 
@@ -133,6 +135,8 @@ export class Eye {
   self = false;
   /** Something else worth seeing, such as the hook of a crane for its driver: the view moves over to have both in it. */
   heed: Vec | null = null;
+  /** How fast the legs push the bean, and which way, m/s. */
+  legs: Vec = v3();
   /** From the bean to what stands still while it goes round in circles, m. */
   hub: Vec = v3();
   /** What the hand has turned and the view has not yet, rad. */
@@ -335,17 +339,21 @@ export class Eye {
         by.y = Math.min(0, Math.max(at.y + this.goes.y * s - (FALLS * s * s) / 2, lands) + 0.42 - this.focus.y);
         haste = Math.max(haste, (this.dist - l.ahead(by, along((d) => add(at0(d), by), into, goal))) / t);
       }
-      // Only walls count here, too: over ground that rises the lens goes up.
+      // Legs that are held up by a wall push the bean round the corner of it, faster than it goes now.
+      const { legs, goes } = this;
+      const pace = Math.hypot(goes.x, goes.z);
+      const hard = carrier ? 0 : Math.hypot(legs.x, legs.z);
+      const held = hard > PASSING && Math.hypot(legs.x - goes.x, legs.z - goes.z) > HELD_UP;
       const spins = Math.abs(this.turns);
-      if (spins > TURNING || Math.hypot(this.goes.x, this.goes.z) > PASSING) {
+      if (spins > TURNING || pace > PASSING || held) {
         const arrives = spins > TURNING ? ARRIVES : GENTLY;
         const most = Math.min(SEES, ROUND / spins);
         const n = Math.max(4, Math.ceil((most * spins) / EVERY));
-        for (let i = 1; i <= n; i++) {
-          const t = most * (i / n) ** (n > 5 ? 1 : 1.5);
-          const by = v3(this.goes.x * Math.min(t, halts), 0, this.goes.z * Math.min(t, halts));
-          haste = Math.max(haste, (arrives * (this.dist - l.ahead(by, goal, this.turns * t))) / t);
-        }
+        const times = Array.from({ length: n }, (_, i) => most * ((i + 1) / n) ** (n > 5 ? 1 : 1.5));
+        // Only walls count here, too: over ground that rises the lens goes up.
+        slides(near, head, held ? scale(legs, (hard + pace) / 2 / hard) : goes, times).forEach((by, i) => {
+          haste = Math.max(haste, (arrives * (this.dist - l.ahead(by, goal, this.turns * times[i]))) / times[i]);
+        });
       }
       const crown = leaves(nodes, head, scale(dir, -1), back);
       // Only walls stop it at once: where the ground rises all of a sudden it goes up over that first.
@@ -359,8 +367,10 @@ export class Eye {
     const was = this.dist;
     // What only the sides feel is no reason to set off with a jerk either: the wall itself is not there yet.
     const wants = (soon - was) * (1 - Math.exp(-dt * (soon < was ? 1 / LAGS : 4.5)));
-    this.dist += Math.min(-this.hasty * dt, clamp(wants, (Math.min(0, this.outs) - STARTS * dt) * dt, (Math.max(0, this.outs) + LEAVES * dt) * dt));
-    this.dist = Math.min(this.dist, now);
+    // On its way in it does not stop with a jerk, either, when nothing comes after all.
+    const most = this.outs < 0 ? Math.min(LEAVES * dt, this.outs + STARTS * dt) : this.outs + LEAVES * dt;
+    this.dist += Math.min(-this.hasty * dt, clamp(wants, (Math.min(0, this.outs) - STARTS * dt) * dt, most * dt));
+    this.dist = Math.max(0, Math.min(this.dist, now));
     this.outs = (this.dist - was) / Math.max(dt, 0.004);
     const p = at0(this.dist);
     const need = floor(p) - p.y;

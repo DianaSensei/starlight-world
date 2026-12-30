@@ -1,7 +1,7 @@
 import type { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { Host, Mirror, type Peer } from '@starlight/net';
-import { BUILDINGS, Builder, gridCentre, idleInput, resourceNodes, Terrain, v3, type Building, type Vec } from '@starlight/sim';
+import { BUILDINGS, Builder, gridCentre, idleInput, PLAYER_RADIUS, resourceNodes, Terrain, v3, type Building, type Vec } from '@starlight/sim';
 import { beforeAll, describe, expect, test } from 'vitest';
 import { Eye } from './camera';
 import { WALLS } from './lane';
@@ -40,6 +40,7 @@ const inside = (b: Building, p: Vec): number => {
   const [cs, sn] = [Math.cos(b.yaw), Math.sin(b.yaw)];
   const [dx, dz] = [p.x - b.x, p.z - b.z];
   const [hx, hy, hz] = b.half!;
+  if (b.round) return Math.min(hx - Math.hypot(dx, dz), hy * 2 - (p.y - b.y));
   return Math.min(hx - Math.abs(dx * cs - dz * sn), hy * 2 - (p.y - b.y), hz - Math.abs(dx * sn + dz * cs));
 };
 
@@ -438,6 +439,60 @@ test('past a wall that the lens has behind it, it comes in and goes out again, a
     }
     expect(jolt, `${b.kind} ${off} ${look.toFixed(1)} ${pace}`).toBeLessThan(16);
   }
+});
+
+test('round a trunk or an igloo the lens has as much room on every side, as they are no boxes', () => {
+  let n = 0;
+  for (const b of WALLS.filter((w) => w.round)) for (const look of [1, -1]) {
+    const far: number[] = [];
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * 2 * Math.PI;
+      const r = b.half![0] + PLAYER_RADIUS + 0.02;
+      const at = v3(b.x + Math.sin(a) * r, b.y + 0.61, b.z + Math.cos(a) * r);
+      if (Math.abs(terrain.ground(at.x, at.y + 1, at.z) - b.y) > 0.2 || WALLS.some((w) => w !== b && Math.hypot(w.x - at.x, w.z - at.z) < 6 + Math.hypot(w.half![0], w.half![2]))) continue;
+      // It looks past it.
+      const e = lens();
+      [e.yaw, e.pitch] = [a + (look * Math.PI) / 2, -0.2];
+      for (let k = 0; k < 90; k++) e.update(nobody, terrain, [], at, 1 / 60, 0, 0, 0, false);
+      far.push(Math.hypot(e.pos.x - at.x, e.pos.z - at.z));
+    }
+    if (far.length < 8) continue;
+    n++;
+    expect(Math.max(...far) - Math.min(...far), `${b.kind} ${look}`).toBeLessThan(0.3);
+  }
+  expect(n).toBeGreaterThan(1);
+});
+
+test('when the keys push a bean round the corner of a wall, the lens has come in before the wall is in between', () => {
+  const seen = new Set<string>();
+  let n = 0;
+  for (const b of WALLS.filter((w) => !w.round && !seen.has(w.kind) && seen.add(w.kind))) for (const side of [1, -1]) for (const look of [0.8, -0.8]) {
+    // It has run into the narrow end, stands there for a moment, slides to the edge and off along the side, faster and faster.
+    const [w, , d] = b.half!;
+    const out = PLAYER_RADIUS + 0.02;
+    const [cs, sn] = [Math.cos(b.yaw), Math.sin(b.yaw)];
+    const place = (u: number, v: number): Vec => v3(b.x + u * cs + v * sn, b.y + 0.61, b.z - u * sn + v * cs);
+    const path = (s: number): Vec => (s < 0.1 ? place(w - 0.1 + s, side * (d + out)) : s < 0.1 + out * 1.57 ? place(w + Math.sin((s - 0.1) / out) * out, side * (d + Math.cos((s - 0.1) / out) * out)) : place(w + out, side * (d - (s - 0.1 - out * 1.57))));
+    if ([0, 1, 2].some((s) => Math.abs(terrain.ground(path(s).x, b.y + 1.6, path(s).z) - b.y) > 0.2 || WALLS.some((o) => o !== b && Math.hypot(o.x - path(s).x, o.z - path(s).z) < 6 + Math.hypot(o.half![0], o.half![2])))) continue;
+    const e = lens();
+    const to = b.yaw + (side > 0 ? Math.PI : 0);
+    [e.yaw, e.pitch] = [to + look, -0.2];
+    let [was, v, jolt, least] = [v3(), v3(), 0, 9];
+    for (let i = -120; i < 40; i++) {
+      const t = Math.max(0, i) / 60;
+      if (i > -20) e.legs = v3(Math.sin(to) * 7.2, 0, Math.cos(to) * 7.2);
+      const s = Math.min(9 * t * t, 7.2 * t);
+      e.update(nobody, terrain, [], path(s), 1 / 60, 0, 0, 0, false);
+      const go = v3((e.pos.x - was.x) * 60, (e.pos.y - was.y) * 60, (e.pos.z - was.z) * 60);
+      if (i > -100) jolt = Math.max(jolt, Math.hypot(go.x - v.x, go.y - v.y, go.z - v.z));
+      if (i > 0) least = Math.min(least, Math.hypot(e.pos.x - path(s).x, e.pos.z - path(s).z));
+      [was, v] = [{ ...e.pos }, go];
+    }
+    // The wall does come in between.
+    if (least < 1.5) n++;
+    expect(jolt, `${b.kind} ${side} ${look}`).toBeLessThan(16);
+  }
+  expect(n).toBeGreaterThan(4);
 });
 
 describe('with walls that somebody has built', () => {
