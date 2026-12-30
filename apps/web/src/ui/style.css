@@ -491,6 +491,9 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 #ui.film::after { bottom: 0; content: 'Bấm phím bất kỳ để bỏ qua'; display: grid; place-items: center; color: rgb(255 255 255 / .5); font-size: 14px; }
 #ui.film:has(.veil:not([hidden]))::after { content: ''; }
 @keyframes bars { from { height: 0; } }
+/* Dark at once, and light again little by little. */
+#ui { transition: background-color .6s; }
+#ui.dark { background-color: #05060f; transition: none; }
 /* ------------------------------------------------------------ pocket camera */
 #ui.lensed .hud > :not(.finds, .says) { opacity: 0; }
 #ui.lensed .menu-pads { display: none; }

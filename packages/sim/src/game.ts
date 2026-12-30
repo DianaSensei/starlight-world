@@ -44,6 +44,7 @@ import { beat } from './drum';
 import { photo } from './snaps';
 import { stepRoll } from './roll';
 import { keep } from './strain';
+import { cheer, stepSalute } from './salute';
 import { scoopSnow, stepSnow, type Ball } from './snowball';
 import { stepBells, tollBy } from './tolls';
 import { stepStar, type Star } from './star';
@@ -69,6 +70,8 @@ export interface ActiveOrder {
   night?: boolean;
   day?: boolean;
   held?: number;
+  /** When it was last said that somebody stands too near for goods that come alone. */
+  shy?: number;
   /** Goods of a brief on their way. */
   trek?: Trek;
 }
@@ -129,6 +132,8 @@ export class Game {
   dragon?: number;
   gem = false;
   active: ActiveOrder[] = [];
+  /** Fireworks of the town that wait for their turn on the night of the great lantern. */
+  private shots: ReturnType<typeof cheer> = [];
   offers: OrderDef[] = [];
   sandbox = false;
   deeds: Deeds = { folk: [], own: false };
@@ -723,6 +728,7 @@ export class Game {
       stepBells(this);
       hearken(this);
     }
+    if (this.shots.length) stepSalute(this.world, this.shots);
     if (this.world.tick % 3 === 2) stepCritters(this);
     if (this.world.tick % 3 === 0) stepPots(this);
     if (this.world.tick % 3 === 2) stepLions(this, DT * 3);
@@ -764,6 +770,7 @@ export class Game {
       // The great lantern is best seen in the dark.
       if (sunlight(hourAt(this.world.time)) > 0.02) skip(this, untilHour(hourAt(this.world.time), 20));
       this.note(0, 'ending', 'Đèn Lớn đã sáng!');
+      this.shots = cheer(this.world);
     }
     const left = STORY.filter((s) => s.level === this.level && !this.done.includes(s.id));
     if (!left.length && this.level < MAX_LEVEL) {

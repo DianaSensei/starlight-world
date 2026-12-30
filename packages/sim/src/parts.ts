@@ -118,7 +118,7 @@ export const PARTS = {
   lamp: { name: 'Đèn lồng', cat: 'fun', kg: 1, strength: 200, vol: 0.02, cost: { bamboo: 1, copper: 1 }, level: 1, text: '15 W. Sáng khi có tín hiệu; không nối dây thì luôn sáng.', use: 15, input: true },
   horn: { name: 'Loa', cat: 'fun', kg: 1, strength: 300, vol: 0.003, cost: { copper: 1, chip: 1 }, level: 2, text: 'Kêu một nốt mỗi lần có tín hiệu. Ghép với Nhịp và Hẹn giờ để soạn nhạc.', input: true, use: 10, cfg: SCALE },
   bell: { name: 'Chuông đồng', cat: 'fun', kg: 60, strength: 1500, vol: 0.007, cost: { copper: 3, wood: 1 }, level: 2, text: 'Bấm E để gõ. Dây kéo, gió lớn, ném trúng hay có tín hiệu thì nó cũng kêu, và lúc kêu nó phát tín hiệu. Nốt càng cao chuông càng nhỏ: Đô nặng 60 kg, Mí chưa tới 4 kg.', input: true, output: true, cfg: { ...SCALE, start: 3 } },
-  firework: { name: 'Ống pháo hoa', cat: 'fun', kg: 3, strength: 300, vol: 0.006, cost: { bamboo: 1, spark: 1 }, level: 2, text: 'Bắn một chùm pháo hoa khi có tín hiệu. Màu theo màu sơn. Dùng một lần, nạp lại bằng bột màu.', input: true },
+  firework: { name: 'Ống pháo hoa', cat: 'fun', kg: 3, strength: 300, vol: 0.006, cost: { bamboo: 1, spark: 1 }, level: 2, text: 'Bắn một chùm pháo hoa khi có tín hiệu. Màu theo màu sơn. Dùng một lần, nạp lại bằng bột màu. Đêm Đèn Lớn sáng lên, ống nào trong phố còn đạn cũng tự bắn.', input: true },
 } as const satisfies Record<string, PartDef>;
 
 export type PartKind = keyof typeof PARTS;

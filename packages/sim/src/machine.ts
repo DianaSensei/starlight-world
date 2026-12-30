@@ -674,10 +674,7 @@ export class Machine {
         if (v > 0 && !this.last.get(p.id)) env.emit({ t: 'horn', c: this.con.id, p: p.id, note: p.cfg, at: this.posOf(p) });
         this.last.set(p.id, v > 0 ? 1 : 0);
       }
-      if (p.kind === 'firework' && v > 0 && !p.used) {
-        p.used = true;
-        env.emit({ t: 'firework', c: this.con.id, p: p.id, paint: p.paint, at: this.posOf(p), dir: this.dirOf(p, DIRS[p.dir]) });
-      }
+      if (p.kind === 'firework' && v > 0) this.burst(p);
       if (p.kind === 'rocket') {
         if (v > 0 && !p.used) {
           p.used = true;
@@ -697,6 +694,12 @@ export class Machine {
     floatHull(this, this.boxes, dt);
     this.anchor = env.time > this.towed && !this.con.parts.some((p) => (PUSHES.has(p.kind) && effort.get(p.id)) || env.driver(this.con.id, p.id)) ? lieAtAnchor(this, this.boxes, this.anchor, dt) : null;
     this.rigging.step(this, effort, env.jets, env.time, env.sky, dt);
+  }
+  /** A tube of fireworks goes off, once. */
+  burst(p: Part): void {
+    if (p.used) return;
+    p.used = true;
+    this.env.emit({ t: 'firework', c: this.con.id, p: p.id, paint: p.paint, at: this.posOf(p), dir: this.dirOf(p, DIRS[p.dir]) });
   }
   asked(): Controls {
     const out = { ...NO_CONTROLS };

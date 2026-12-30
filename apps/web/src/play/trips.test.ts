@@ -68,13 +68,18 @@ function follow(id: string, idle = 0, parked = false): { signs: string[]; temps:
   if (trip.rows) bridge(cmd, go, trip.rows);
   wait(idle * 60);
   if (parked) cmd({ c: 'stamp', plan: presetPlan('cart'), x: -8, y: 6, z: 80, yaw: 0 });
+  if (id === 'eggs') {
+    // What the order for wind has left up there.
+    go(27, -61, 40);
+    cmd({ c: 'stamp', plan: presetPlan('windmill'), x: 48, y: 47, z: -128, yaw: 0 });
+  }
   const old = [...m.cons.values()].find((c) => parked && c.parts.some((x) => x.kind === 'seat'))?.id;
   wait(30);
   const near = <T,>(l: readonly T[], at: (x: T) => Vec, p: Vec): T => l.reduce((a, b) => (Math.hypot(at(a).x - p.x, at(a).z - p.z) <= Math.hypot(at(b).x - p.x, at(b).z - p.z) ? a : b));
   const guide = new Carting(w.terrain, trip);
   const hold: Hold = { tool: { t: 'none' }, pulls: false };
   let now = 0;
-  const next = (): Aid | null => guide.next(m, m.town!.orders.find((o) => o.id === id)?.items ?? [], (now += 0.3), { me: m.players.get(m.you)!.track.p, key: () => 'Q', touch: false }, hold);
+  const next = (dt = 0.3): Aid | null => guide.next(m, m.town!.orders.find((o) => o.id === id)?.items ?? [], (now += dt), { me: m.players.get(m.you)!.track.p, key: () => 'Q', touch: false }, hold);
   const signs: string[] = [];
   const said = (a: Aid | null): void => void (a?.sign && signs.at(-1) !== a.sign.text && signs.push(a.sign.text));
   let temps: number[] = [];
@@ -125,24 +130,33 @@ function follow(id: string, idle = 0, parked = false): { signs: string[]; temps:
       cmd({ c: 'use', con: machine!.id, part: seat.id });
       hold.ride = m.cons.get(bean.seat!.c);
       let to = aid.sign;
+      let told = '';
       const done = wait(60 * 90, () => {
         const c = (hold.ride = m.cons.get(hold.ride!.id)!);
         const { p: s, q } = partPose(c, c.parts.find((x) => x.kind === 'seat')!);
         if (w.tick % 10 === 0) {
-          const a = next();
+          const a = next(1 / 6);
           said(a);
           // Over the canal the ring itself is the sign.
+          told = a?.line.flat().join('') ?? '';
           to = a?.sign ?? (trip.rows ? signAt('Đỗ ở đây', ZONES.market.x - 1, 4, ZONES.market.z) : undefined);
           temps = [...w.items.values()].filter((x) => x.order).map((x) => x.temp);
         }
+        bean.input.drive = { fwd: 0, turn: 0, act: 0, down: 0 };
         if (!to || to.text === 'Lên lái') return game.done.includes(id);
+        if (to.text === 'Đảo Mây' || to.text === 'Hạ xuống đây') {
+          expect(told).toContain(to.text === 'Đảo Mây' ? 'Giữ Space để bay lên' : 'Giữ C để hạ');
+          bean.input.drive[to.text === 'Đảo Mây' ? 'act' : 'down'] = 1;
+          return false;
+        }
+        if (to.text === 'Buông tay ra') return false;
         const nose = rotate(q, v3(0, 0, 1));
         const ahead = Math.atan2(nose.x, nose.z);
         const off = Math.atan2(Math.sin(Math.atan2(to.p.x - s.x, to.p.z - s.z) - ahead), Math.cos(Math.atan2(to.p.x - s.x, to.p.z - s.z) - ahead));
         const far = Math.hypot(to.p.x - s.x, to.p.z - s.z);
-        const stop = to.text === 'Đỗ ở đây' && far < 1.6;
-        const top = /^(Chạm|Kẹp)/.test(to.text) ? 1.5 : trip.rows && to.text !== 'Đỗ ở đây' ? 4 : to.text === 'Đỗ ở đây' ? Math.min(7, Math.max(trip.afloat ? 1 : 1.6, far * (trip.afloat ? 0.25 : 0.8))) : 7;
-        bean.input.drive = { fwd: stop ? 0 : w.speedOf(c.id) > top ? -0.3 : Math.abs(off) > 0.9 ? (trip.afloat ? 0 : 0.35) : 1, turn: stop ? 0 : Math.max(-1, Math.min(1, -off * 2.4)), act: 0, down: 0 };
+        const stop = (to.text === 'Đỗ ở đây' && far < 1.6) || (!!trip.aloft && Math.abs(off) > 0.5);
+        const top = /^(Chạm|Kẹp)/.test(to.text) || to.text === 'Nhích tới đây' ? 1.5 : trip.rows && to.text !== 'Đỗ ở đây' ? 4 : to.text === 'Đỗ ở đây' ? Math.min(7, Math.max(trip.afloat ? 1 : 1.6, far * (trip.afloat ? 0.25 : 0.8))) : 7;
+        bean.input.drive = { fwd: stop ? 0 : w.speedOf(c.id) > top ? (trip.aloft ? 0 : -0.3) : Math.abs(off) > 0.9 ? (trip.afloat ? 0 : 0.35) : 1, turn: stop && !trip.aloft ? 0 : Math.max(-1, Math.min(1, -off * 2.4)), act: 0, down: 0 };
         return game.done.includes(id);
       });
       const at2 = partPose(m.cons.get(machine!.id)!, seat).p;
@@ -171,6 +185,13 @@ test('cream: whoever only follows the signs lands it frozen at the quay of the f
   expect(whole).toBe(true);
   expect(signs.filter((t, i) => signs.indexOf(t) === i)).toEqual(['Ráp thuyền ở đây', 'Ôm thùng kem này', 'Cất vào thùng này', 'Lên lái', 'Đi tới đây', 'Đỗ ở đây']);
   for (const t of temps) expect(t).toBeLessThan(-12);
+}, 60000);
+
+test('eggs: whoever only follows the signs flies them up to the island in the sky, and none breaks', () => {
+  const { signs, whole } = follow('eggs');
+  expect(whole).toBe(true);
+  // Let go in time it may stop right over the ring, and nobody has to creep there.
+  expect(signs.filter((t, i) => signs.indexOf(t) === i && t !== 'Nhích tới đây')).toEqual(['Ráp máy bay ở đây', 'Ôm giỏ trứng này', 'Cất vào thùng này', 'Lên lái', 'Đảo Mây', 'Bay tới đây', 'Buông tay ra', 'Hạ xuống đây']);
 }, 60000);
 
 test('heavy: whoever only follows the signs takes both irons in the clamps and over the bridge in one go', () => {

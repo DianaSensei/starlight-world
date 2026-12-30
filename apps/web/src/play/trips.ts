@@ -1,5 +1,6 @@
-import { DEPOTS, isWheel, laneOf, v3, type Part, type PresetId, type Vec } from '@starlight/sim';
+import { DEPOTS, isWheel, laneOf, SKY, v3, ZONES, type Part, type PresetId, type Vec } from '@starlight/sim';
 import type { Foot } from './bridge';
+import { skyward, type Aloft } from './soar';
 
 /** A story order that goes by machine: the drawing that suits it, where there is room for that, and the way it takes. */
 export interface Trip {
@@ -34,6 +35,12 @@ export interface Trip {
   past: number;
   drive: string;
   arrive: string;
+  /** It goes there through the air. */
+  aloft?: Aloft;
+  /** It goes alone, with nobody in it. */
+  pilot?: true;
+  /** A machine without goods that is further away than that, or far above or below, is not meant, m. */
+  near?: number;
 }
 const rolls = (parts: readonly Part[]): boolean => parts.filter((p) => isWheel(p.kind)).length >= 3;
 export const swims = (parts: readonly Part[]): boolean => parts.some((p) => p.kind === 'float') && parts.some((p) => p.kind === 'prop' || p.kind === 'sail');
@@ -72,6 +79,12 @@ export const TRIPS: readonly Trip[] = [
     yard: QUAY, spare: QUAY_TOO, stock: DEPOTS.market,
     road: laneOf('forge').road, rows: 0, past: 11,
     drive: 'Đi theo phao đèn đỏ. Kem trong thùng có máy lạnh thì không cần vội.', arrive: 'Thuyền không có phanh: nhả ga từ sớm rồi trôi vào vòng sáng, thợ lò tự dỡ hàng.',
+  },
+  {
+    order: 'eggs', plan: 'drone', name: 'Máy bay 8 quạt', short: 'máy bay', needs: 'tám quạt đẩy quay lên trời, con quay, ghế lái, pin và thùng giữ nhiệt',
+    could: (parts) => some(parts, 'fan') && some(parts, 'gyro') && some(parts, 'icebox'), afloat: false, holds: 'box', piece: 'giỏ trứng', keeps: 'cho khỏi văng, khỏi vỡ',
+    yard: v3(24, 24, -57), spare: v3(17, 24, -60), stock: DEPOTS.hill, road: [], rows: 0, past: 0,
+    drive: '', arrive: 'Đáp trong vòng sáng rồi. Buông tay, sư thầy tự dỡ trứng xuống.', aloft: skyward(ZONES.sky, SKY),
   },
 ];
 /** The next place on the way: the first one ahead that is not under the wheels already. */

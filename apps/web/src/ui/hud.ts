@@ -1,7 +1,7 @@
 import type { Camera } from '@babylonjs/core/Cameras/camera';
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Mirror } from '@starlight/net';
-import { airTemp, FINDS, FLAMES, cargoDef, DEPOTS, FX_NAMES, HARBOURS, hourAt, isFish, partDef, PLACE_NAMES, QUAY_H, RULES, ZONES, wind, type CargoKind, type MatId, type Note, type PartKind, type Vec, type WorldEvent } from '@starlight/sim';
+import { airTemp, FINDS, FLAMES, DEPOTS, FX_NAMES, HARBOURS, hourAt, partDef, PLACE_NAMES, QUAY_H, RULES, ZONES, wind, type MatId, type Note, type PartKind, type Vec, type WorldEvent } from '@starlight/sim';
 import type { Tip, Tool } from '../play/hands';
 import { loadUsed, saveUsed } from '../play/store';
 import { FOLK } from '../view/residents';
@@ -10,6 +10,7 @@ import { CheckCard } from './check';
 import { el, fill, icon, kbd, num, show, text } from './dom';
 import { Gauge, type Drive } from './gauge';
 import { Breath } from './dive';
+import { heatTags } from './heats';
 import { isleTags } from './isles';
 import { marchTags, mateTags, Pings } from './mates';
 import { eventTags, pickUp, RaceBox, strayed } from './race';
@@ -436,16 +437,7 @@ export class Hud {
       const w = !o.story && FOLK.find((x) => x.name === o.who);
       if (w && Math.hypot(w.x - me.x, w.z - me.z) < 17 && !asks.some((x) => x.who === o.who)) list.push({ cls: 'ask', text: `${w.name} nhờ chút`, p: { x: w.x, y: w.y + 1.75, z: w.z } });
     }
-    for (const i of m.items.values()) {
-      if (i.kind === 'star' || i.kind === 'snow' || isFish(i.kind)) continue;
-      const d = cargoDef(i.kind as CargoKind);
-      const l = Math.hypot(i.track.p.x - me.x, i.track.p.y - me.y, i.track.p.z - me.z);
-      if (l > 14 || (d.t0 === undefined && !i.broken)) continue;
-      const bad = i.broken || (d.min !== undefined && i.temp < d.min) || (d.max !== undefined && i.temp > d.max);
-      const close = !bad && ((d.min !== undefined && i.temp < d.min + 8) || (d.max !== undefined && d.max < 50 && i.temp > d.max - 4));
-      list.push({ cls: bad || close ? 'warn' : '', text: i.broken ? 'Hỏng' : `${i.temp.toFixed(0)} °C`, p: { x: i.track.p.x, y: i.track.p.y + 0.42, z: i.track.p.z } });
-    }
-    list.push(...isleTags(m, me, seat), ...mateTags(m, me), ...this.pings.tags(m, me, dt), ...marchTags(m, me), ...this.kite.tags(m, me), ...this.rod.tags(m, me), ...this.calls.tags(m, dt), ...this.signs);
+    list.push(...heatTags(m, me), ...isleTags(m, me, seat), ...mateTags(m, me), ...this.pings.tags(m, me, dt), ...marchTags(m, me), ...this.kite.tags(m, me), ...this.rod.tags(m, me), ...this.calls.tags(m, dt), ...this.signs);
     for (const x of this.pays) if (Math.hypot(x.p.x - me.x, x.p.z - me.z) < 40) list.push({ cls: 'pay', text: `+${x.xu} Xu`, p: { x: x.p.x, y: x.p.y + 0.95 + x.t * 0.45, z: x.p.z } });
     const w = this.root.clientWidth;
     const h = this.root.clientHeight;

@@ -10,16 +10,30 @@ const SHOW = 34;
 const LAMP = v3(SKY.x, SKY.h + 4.2, SKY.z - 6);
 /** Whoever is farther away than this only sees the fireworks: they may be flying something. */
 const NEAR = 60;
+/** How fast the lens leaves the player at the most, m/s, and turns to the lantern, rad/s: on the way in and out it goes 1.5 times as fast as on average. */
+const LEAVES = 9;
+const TURNS = 0.6;
+/** From here on the lens is away from the player, s, and for so long the picture is dark around a jump to the lantern and back. */
+const AWAY = 0.9;
+const DARK = 0.35;
 
 const mix = (a: Vec, b: Vec, k: number): Vec => v3(a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k, a.z + (b.z - a.z) * k);
+/** The short way round. */
+const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** What happens once the great lantern burns: a turn around it, then a look back over the lit islands, under fireworks. */
 export class Finale {
   /** Seconds since the lantern was lit, 0 when nothing goes on. */
   private t = 0;
   private skipped = false;
+  /** Whoever watches from afar is not flown there: the picture goes dark, and there it is. */
+  private cut = false;
+  /** So long the picture stays dark after the way back, s. */
+  private back = 0;
   /** The player's own view, where the film starts. */
-  private first: { p: Vec; look: Vec } | null = null;
+  private first: { p: Vec; yaw: number; pitch: number; go: number; turn: number } | null = null;
+  /** How far the lantern is to the side of that view, never jumping to the other side. */
+  private aside = 0;
 
   get on(): boolean {
     return this.t > 0;
@@ -28,11 +42,28 @@ export class Finale {
     if (this.t) return;
     this.t = 0.01;
     this.first = null;
+    this.cut = false;
     this.skipped = Math.hypot(me.x - LAMP.x, me.y - LAMP.y, me.z - LAMP.z) > NEAR;
+  }
+  /** Somebody was too far away to see the lantern itself. */
+  get missed(): boolean {
+    return this.skipped;
+  }
+  /** Shows it to them after all. */
+  again(): void {
+    this.t = 0.01;
+    this.first = null;
+    this.skipped = false;
+    this.cut = true;
+  }
+  /** The picture is dark while the lens jumps. `filming` as of this frame. */
+  dark(filming: boolean, dt: number): boolean {
+    this.back = filming ? DARK : Math.max(0, this.back - dt);
+    return (!filming && this.back > 0) || (this.cut && this.t > 0 && this.t < AWAY + DARK);
   }
   /** The camera is on its way, or rests on the islands behind the last page. */
   tour(page: boolean): boolean {
-    return !this.skipped && this.t > 0.9 && (this.t < TOUR || page);
+    return !this.skipped && this.t > AWAY && (this.t < TOUR || page);
   }
   /** Any key takes the player back, but not one that was still being pressed for the landing. */
   skip(): boolean {
@@ -62,27 +93,30 @@ export class Finale {
 
   /** Where the lens is and what it looks at. `own` is the view the player would have. */
   film(cam: FreeCamera, own: { pos: Vec; yaw: number; pitch: number }): void {
-    const t = this.t - 0.9;
-    if (!this.first) {
-      const { pos: p, yaw, pitch } = own;
-      const flat = 14 * Math.cos(pitch);
-      this.first = { p: v3(p.x, p.y, p.z), look: v3(p.x + Math.sin(yaw) * flat, p.y + 14 * Math.sin(pitch), p.z + Math.cos(yaw) * flat) };
-    }
-    const { p: from, look } = this.first;
+    const t = this.t - AWAY;
+    const from = this.first?.p ?? own.pos;
     // Once around the lantern, rising, until the islands lie behind it.
     const a0 = Math.atan2(from.z - LAMP.z, from.x - LAMP.x);
-    const north = -Math.PI / 2 + 0.16;
-    const way = Math.atan2(Math.sin(north - a0), Math.cos(north - a0));
-    const turn = smoothstep(0, 1, Math.min(1, t / 8.2));
-    const a = a0 + way * turn + Math.max(0, t - 8.2) * 0.012;
+    const way = wrap(-Math.PI / 2 + 0.16 - a0);
+    const a = a0 + way * smoothstep(0, 1, Math.min(1, t / 8.2)) + Math.max(0, t - 8.2) * 0.012;
     const out = 12 + 21 * smoothstep(3.5, 10.5, t);
     const path = v3(LAMP.x + Math.cos(a) * out, LAMP.y - 1.4 + 8 * smoothstep(1, 8, t) + 21 * smoothstep(5, 11, t), LAMP.z + Math.sin(a) * out);
     const aim = mix(LAMP, v3(-22, 15, -36), smoothstep(5.5, 11, t));
-    const go = smoothstep(0, 2.2, t);
-    const p = mix(from, path, go);
-    const l = mix(look, aim, go);
+    // It turns by angles: a point to look at that moves from here to there may pass right by the lens, which whips the view around.
+    const toward = v3(aim.x - path.x, aim.y - path.y, aim.z - path.z);
+    const yaw = Math.atan2(toward.x, toward.z);
+    const pitch = Math.atan2(toward.y, Math.hypot(toward.x, toward.z));
+    if (!this.first) {
+      this.aside = wrap(yaw - own.yaw);
+      this.first = { p: { ...own.pos }, yaw: own.yaw, pitch: own.pitch, go: Math.max(2.2, Math.hypot(path.x - from.x, path.y - from.y, path.z - from.z) / LEAVES), turn: Math.max(2.2, Math.abs(this.aside) / TURNS) };
+    }
+    const { first } = this;
+    this.aside += wrap(yaw - first.yaw - this.aside);
+    const p = this.cut ? path : mix(first.p, path, smoothstep(0, first.go, t));
+    const k = smoothstep(0, first.turn, t);
+    const [y, up] = this.cut ? [yaw, pitch] : [first.yaw + this.aside * k, first.pitch + (pitch - first.pitch) * k];
     cam.position.set(p.x, p.y, p.z);
-    cam.setTarget(cam.position.clone().set(l.x, l.y, l.z));
+    cam.setTarget(cam.position.clone().set(p.x + Math.sin(y) * Math.cos(up) * 14, p.y + Math.sin(up) * 14, p.z + Math.cos(y) * Math.cos(up) * 14));
     cam.fov = 0.9;
   }
 }

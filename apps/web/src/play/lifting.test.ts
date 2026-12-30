@@ -1,0 +1,81 @@
+import RAPIER from '@dimforge/rapier3d-compat';
+import { presetPlan } from '@starlight/sim';
+import { beforeAll, expect, test } from 'vitest';
+import { town, words } from './follower';
+import { Lifting } from './lifting';
+
+beforeAll(() => RAPIER.init());
+
+test('great: whoever only follows the signs brings up all three cores, one after the other', () => {
+  const t = town('great', (terrain) => new Lifting(terrain));
+  const [an] = t.all;
+  t.go(an, -70, 32);
+  expect(t.cmd(an, { c: 'accept', id: 'great' })).toEqual([]);
+  t.wait(60);
+  const signs: string[] = [];
+  const saw = (text: string): void => void (signs.at(-1) !== text && signs.push(text));
+  for (let k = 0; k < 60 && !t.game.done.includes('great'); k++) {
+    const aid = an.next()!;
+    const text = aid.sign?.text ?? words(aid);
+    saw(text);
+    if (/^Ráp/.test(text)) {
+      const { x, y, z } = aid.sign!.p;
+      t.go(an, x - 5, z);
+      expect(t.cmd(an, { c: 'stamp', plan: presetPlan('lifter'), x: Math.floor(x * 2), y: Math.round((y - 1.1) * 2), z: Math.floor(z * 2), yaw: 0 })).toEqual([]);
+      t.wait(60);
+    } else if (text === 'Lên lái') expect(t.sit(an, aid.sign!.p)).toEqual([]);
+    else if (aid.sign) t.fly(an, aid, (a) => a.sign && saw(a.sign.text));
+    else t.wait(60);
+  }
+  // One core at a time, and once the clamp has it nobody is sent down again. Coming down it may drift off a little, and is brought back.
+  const plain = signs.filter((s) => !/^(Bay|Nhích) tới đây$|^Buông tay ra$/.test(s)).filter((s, i, l) => s !== l[i - 1]);
+  const trip = (n: number): unknown[] => ['Bến Xưởng', 'Hạ xuống đây', 'Đảo Mây', 'Hạ xuống đây', expect.stringContaining(`Lõi ${n}/3. Đáp trong vòng sáng rồi`)];
+  expect(plain).toEqual(['Ráp máy bay ở đây', 'Lên lái', ...trip(1), ...trip(2), ...trip(3)]);
+  expect(t.game.done).toContain('great');
+  t.h.game.world.dispose();
+}, 60000);
+
+test('great: in a storm the pilot is told to wait, as the wind is stronger than the machine', () => {
+  const t = town('great', (terrain) => new Lifting(terrain));
+  const [an] = t.all;
+  t.go(an, -70, 32);
+  t.cmd(an, { c: 'accept', id: 'great' });
+  t.wait(60);
+  const { x, y, z } = an.next()!.sign!.p;
+  t.cmd(an, { c: 'stamp', plan: presetPlan('lifter'), x: Math.floor(x * 2), y: Math.round((y - 1.1) * 2), z: Math.floor(z * 2), yaw: 0 });
+  t.wait(60);
+  expect(words(an.next())).toMatch(/^Ba lõi đèn/);
+  t.w.wish = { season: 1, kind: 'storm' };
+  t.game.changed = true;
+  t.wait(60 * 25);
+  expect(words(an.next())).toMatch(/^Đang bão/);
+  t.sit(an, an.next()!.sign!.p);
+  expect(words(an.next())).toMatch(/^Lõi 1\/3\. Đang bão/);
+  t.h.game.world.dispose();
+}, 60000);
+
+test('great: while one of them flies, the other gets the fireworks ready', () => {
+  const t = town('great', (terrain) => new Lifting(terrain), ['An', 'Bình']);
+  const [an, binh] = t.all;
+  t.go(an, -70, 32);
+  t.go(binh, -66, 30);
+  t.cmd(an, { c: 'accept', id: 'great' });
+  t.wait(60);
+  const { x, y, z } = an.next()!.sign!.p;
+  t.cmd(an, { c: 'stamp', plan: presetPlan('lifter'), x: Math.floor(x * 2), y: Math.round((y - 1.1) * 2), z: Math.floor(z * 2), yaw: 0 });
+  t.wait(60);
+  t.sit(an, an.next()!.sign!.p);
+  t.wait(30);
+  expect(words(binh.next())).toMatch(/^An đang chở lõi 1\/3\. .*Bấm Q, vào Vui chơi lấy Ống pháo hoa, dựng quanh phố\.$/);
+  // Eight are a party.
+  t.go(binh, -66, 30);
+  const row = (kind: 'foundation' | 'firework', con: number, x: number, y: number, z: number, on?: number): void => expect(t.cmd(binh, { c: 'row', kind, con, x, y, z, dir: 2, yaw: 0, paint: 0, on, to: { x: x + 7, y, z } }), kind).toEqual([]);
+  row('foundation', 0, -136, Math.floor(t.w.terrain.at(-66.25, 28) * 2 + 0.5), 56);
+  t.wait(30);
+  const floor = [...t.w.constructs.values()].at(-1)!;
+  const first = floor.parts.reduce((l, r) => (r.x < l.x ? r : l));
+  row('firework', floor.id, first.x, first.y + 1, first.z, first.id);
+  t.wait(30);
+  expect(words(binh.next())).toMatch(/đã sẵn 8 ống/);
+  t.h.game.world.dispose();
+}, 60000);

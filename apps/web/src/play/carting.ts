@@ -7,6 +7,7 @@ import { Bearing } from './bearing';
 import { friends, sitter } from './friends';
 import { belly, pierSpot, Slowly } from './pull';
 import { emptyBoxes } from './reach';
+import { Soar } from './soar';
 import { homeward, onward, TRIPS, type Trip } from './trips';
 
 /** What the hands are busy with, and the machine the player sits in. */
@@ -22,6 +23,11 @@ const PILE = 6;
 /** Goods this near to the cart are still to be put on it, m: farther to a boat, which cannot come up the shore. */
 const NEAR = 15;
 const FAR = 40;
+/** What flies has to lift this much more than itself, kg. */
+const SPARES = 12;
+/** A machine so far above or below cannot be got at, m. */
+const STOREY = 8;
+const capital = (s: string): string => s[0].toUpperCase() + s.slice(1);
 /** Crates and melons swim: whatever fell off the boat is fished out again. Lower than that it has sunk, m. */
 const ADRIFT = -0.6;
 /** Goods that have just left somebody's hands are still on their way in the picture, s: nobody is sent after them yet. */
@@ -39,9 +45,10 @@ const ABOARD = 2.2;
 const UP = 0.5;
 /** The floor of a boat that swims lies lower than that, whatever the waves, m. */
 const DRY = 1.6;
-const capital = (s: string): string => s[0].toUpperCase() + s.slice(1);
 /** What a clamp holds is this near to the middle of its mouth, m. */
 const BITES = 0.55;
+/** What it holds for good is right in it, m. */
+export const GRIPS = 0.25;
 /** Two pieces this near to each other are driven at together, m, and one that is left behind is given up for this trip from here on. */
 const PAIR = 1.3;
 const LEFT = 8;
@@ -51,7 +58,7 @@ const TWO = 2;
 const RUNUP = [6.5, 0.5] as const;
 const LOOKS = 5;
 
-interface Cart {
+export interface Cart {
   con: ConView;
   seat?: Part;
   /** Middle of its floor, seen from above, and how wide it is with its wheels, m. */
@@ -84,9 +91,11 @@ export class Carting {
   private room: Foot | null = null;
   private roomAt = -1;
   private readonly cost: Bag;
+  private readonly soar: Soar | null;
 
   constructor(private readonly terrain: Terrain, private readonly trip: Trip = TRIPS[0]) {
     this.cost = blueprintCost(presetPlan(trip.plan));
+    this.soar = trip.aloft ? new Soar(trip.aloft) : null;
   }
 
   /** `all`: what has still to be delivered. Without an aid there is nothing to say. */
@@ -110,10 +119,16 @@ export class Carting {
     // Who gets up and sits down again is told anew.
     if (!hold.ride) this.out = 0;
     // On the way with goods nobody stops to build.
-    if (cart?.load.size && hold.ride === cart.con && !this.lost(cart)) return late ?? this.spilt(m, cart, goods, time) ?? this.drive(m, cart, goods);
+    if (cart?.load.size && hold.ride === cart.con && !this.lost(cart)) return late ?? this.spilt(m, cart, goods, time) ?? this.drive(m, cart, goods, asked.touch, time);
     // First out of the water, then the bridge.
     if (cart && hold.ride === cart.con && this.lost(cart)) return this.build(m, cart, time, asked, hold);
     return (this.trip.rows ? this.floor(m, cart, time, asked, hold) : null) ?? this.build(m, cart, time, asked, hold) ?? (this.trip.holds === 'clamp' ? this.bite(m, cart!, goods, hold) : this.stow(m, cart!, goods, carry, me, hold, late));
+  }
+
+  /** The machine it goes by, or what has to be done first to have one that goes. */
+  machine(m: Mirror, goods: readonly number[], time: number, asked: Asked, hold: Hold): Cart | Aid {
+    const cart = this.cart(m, goods, asked.me!, hold.ride);
+    return this.build(m, cart, time, asked, hold) ?? cart!;
   }
 
   /** Nobody drives off while a friend is still on the way to the cart with a piece in their arms. */
@@ -124,7 +139,7 @@ export class Carting {
   }
   /** A piece that would spoil lies outside, on the floor or fallen off, and there is a box for it: that comes before the way. */
   private spilt(m: Mirror, cart: Cart, goods: readonly number[], time: number): Aid | null {
-    const { piece, afloat, stock } = this.trip;
+    const { piece, short, keeps, stock } = this.trip;
     const lies = this.freeBox(m, cart.con) ? goods.flatMap((id) => {
       const it = m.items.get(id);
       const p = it?.track.p;
@@ -134,7 +149,7 @@ export class Carting {
     if (!lies || time - this.out > PATIENCE) return null;
     const friend = friends(m).find((p) => !p.seated && dist(p.track.p, lies) < BY);
     if (friend) return { line: [`Một ${piece} còn nằm ngoài, ${friend.name} đang ở gần đó. Đợi cất vào thùng giữ nhiệt rồi hãy chạy.`] };
-    return { sign: signAt(`${capital(piece)} này nằm ngoài`, lies.x, lies.y + 0.8, lies.z), line: ['Khoan chạy đã. Bấm ', ['E'], ` rời ${afloat ? 'thuyền' : 'xe'}, ôm ${piece} này cất vào thùng giữ nhiệt cho khỏi hỏng.`] };
+    return { sign: signAt(`${capital(piece)} này nằm ngoài`, lies.x, lies.y + 0.8, lies.z), line: ['Khoan chạy đã. Bấm ', ['E'], ` rời ${short}, ôm ${piece} này cất vào thùng giữ nhiệt ${keeps}.`] };
   }
   /** What is wrong with a piece of the goods, if nobody would take it any more. */
   private spoilt(m: Mirror, id: number): string | null {
@@ -177,7 +192,7 @@ export class Carting {
   private build(m: Mirror, cart: Cart | null, time: number, { touch }: Asked, hold: Hold): Aid | null {
     const { plan, name, short, needs, or, beware, afloat } = this.trip;
     if (cart && this.lost(cart)) {
-      const [said, there, back] = afloat ? ['Thuyền nằm trên cạn, không chạy được. ', 'Thuyền ở đây', 'dưới nước, chỗ có nhãn vàng.'] : ['Xe rơi xuống nước rồi. ', 'Xe ở dưới này', 'trên bờ.'];
+      const [said, there, back] = afloat ? ['Thuyền nằm trên cạn, không chạy được. ', 'Thuyền ở đây', 'dưới nước, chỗ có nhãn vàng.'] : [`${capital(short)} rơi xuống nước rồi. `, `${capital(short)} ở dưới này`, 'trên bờ.'];
       return { sign: signAt(there, cart.p.x, cart.p.y + 1.6, cart.p.z), line: [said, ...(hold.ride === cart.con ? ['Bấm ', ['E'], ` ${afloat ? 'rời thuyền' : 'xuống xe'}, nhìn vào ${short} rồi bấm `] : [`Nhìn vào ${short}, bấm `]), ['B'], `, chọn Của bạn, Tháo cả máy để lấy lại hết linh kiện, rồi ráp lại ${back}`] as Aid['line'] };
     }
     if (cart?.seat && this.goes(cart.able)) return null;
@@ -208,6 +223,7 @@ export class Carting {
   }
   /** Whether a machine gets anywhere as it is. */
   private goes(able: Forecast): boolean {
+    if (this.trip.aloft || this.trip.pilot) return able.driver && !able.tumbles && ((able.lifts ?? 0) > SPARES || (!!this.trip.pilot && (able.floats ?? 0) > 0)) && able.served > 0;
     return this.trip.afloat ? able.driver && (able.floats ?? 0) > 0 && able.served > 0 : able.driven > 0 && able.served > 0;
   }
 
@@ -246,7 +262,7 @@ export class Carting {
     const board = signAt('Lên lái', seat.x, seat.y + 1.3, seat.z);
     const driver = sitter(m, seat);
     const off = trip.afloat ? 'rời thuyền' : 'xuống xe';
-    if (next && beside && !hold.ride) return { sign: signAt(`Ôm ${piece} này`, next.x, next.y + 0.8, next.z), line: [`${piece[0].toUpperCase()}${piece.slice(1)} này nằm ngoài thùng giữ nhiệt. Bấm `, ['E'], ` ôm lên, nhìn vào thùng rồi bấm `, ['E'], ` để cất vào ${trip.keeps} (${n}/${all}).`] };
+    if (next && beside && !hold.ride) return { sign: signAt(`Ôm ${piece} này`, next.x, next.y + 0.8, next.z), line: [`${capital(piece)} này nằm ngoài thùng giữ nhiệt. Bấm `, ['E'], ` ôm lên, nhìn vào thùng rồi bấm `, ['E'], ` để cất vào ${trip.keeps} (${n}/${all}).`] };
     if (next) return { sign: signAt(`Ôm ${piece} này`, next.x, next.y + 0.8, next.z), line: [`${boxes ? `Cất ${piece} vào thùng giữ nhiệt` : `Xếp ${piece === 'món' ? 'hàng' : piece} lên sàn ${short}`}: ${n}/${all}. `, ...(hold.ride ? ['Bấm ', ['E'], ` ${off} trước đã.`] : ['Bấm ', ['E'], ` để ôm từng ${piece}.`, ...(trip.beware ? [` ${trip.beware}`] : [])])] as Aid['line'] };
     if (driver && left && Math.hypot(me.x - cart.p.x, me.z - cart.p.z) > NEAR) return { line: [`${driver.name} chở chuyến này rồi, còn ${left} ${piece} cho chuyến sau. Đợi ${short} quay về rồi xếp tiếp.`] };
     if (driver) return Math.hypot(me.x - cart.p.x, me.z - cart.p.z) < ABOARD && me.y > cart.p.y + UP ? { line: [`${driver.name} lái, bạn đi cùng. Món nào rơi thì xuống nhặt lên giúp.`] } : { sign: signAt(`Đi cùng ${driver.name}`, cart.p.x, cart.p.y + 1.6, cart.p.z), line: [`${driver.name} đang lái. Nhảy lên sàn ${short} đi cùng, món nào rơi thì nhặt lên giúp.`] };
@@ -299,7 +315,7 @@ export class Carting {
     return new Set(this.freeBox(m, con) ? [...load].filter((id) => !m.items.get(id)?.boxed) : []);
   }
 
-  private drive(m: Mirror, cart: Cart, goods: readonly number[]): Aid {
+  private drive(m: Mirror, cart: Cart, goods: readonly number[], touch: boolean, time: number): Aid {
     const { trip } = this;
     const { p, load } = cart;
     const more = trip.holds === 'clamp' && load.size < goods.length ? this.ahead(m, cart, goods) : null;
@@ -311,6 +327,7 @@ export class Carting {
       return q && !load.has(id) && !this.held.has(id) && Math.hypot(q.x - p.x, q.z - p.z) < NEAR;
     }).length;
     const has: Aid['line'] = loose ? [`Mới cất ${load.size - loose}/${goods.length} ${trip.piece} vào thùng giữ nhiệt, ${loose} ${trip.piece} còn nằm ngoài. Bấm `, ['E'], ` ${trip.afloat ? 'rời thuyền' : 'xuống xe'}, cất nốt cho khỏi hỏng. `] : rest ? [`Mới xếp ${load.size}/${goods.length} ${trip.piece}, còn ${rest} ở gần đây. Bấm `, ['E'], ' xuống xếp nốt, hoặc chở chuyến sau. '] : [`Chở ${load.size}/${goods.length} ${trip.piece}. `];
+    if (this.soar) return this.soar.next(p, p.y - this.terrain.ground(p.x, p.y, p.z), time, touch, has, trip.arrive);
     const to = onward(trip, p);
     if (to) {
       const end = to === trip.road.at(-1);
@@ -328,7 +345,8 @@ export class Carting {
   }
 
   /** The cart that is meant: the one with most of the goods on it, or else the nearest. */
-  private cart(m: Mirror, goods: readonly number[], me: Vec): Cart | null {
+  private cart(m: Mirror, goods: readonly number[], me: Vec, ride?: ConView): Cart | null {
+    const { near = Infinity, pilot } = this.trip;
     const held = new Set([...m.players.values()].map((p) => p.carry));
     let best: Cart | null = null;
     let most = -Infinity;
@@ -336,7 +354,7 @@ export class Carting {
       if (con.anchored || !isMachine(con.parts)) continue;
       const able = this.able(con);
       if (!able) continue;
-      const seat = con.parts.find((p) => p.kind === 'seat');
+      const seat = con.parts.find((p) => p.kind === (pilot ? 'autopilot' : 'seat'));
       const g = (seat ?? con.parts[0]).g;
       const body = con.bodies.get(g);
       if (!body) continue;
@@ -359,6 +377,7 @@ export class Carting {
       }
       if (!this.trip.could(con.parts, load.size)) continue;
       const p = v3(body.p.x + at.x, body.p.y + at.y, body.p.z + at.z);
+      if (con !== ride && !load.size && (Math.hypot(p.x - me.x, p.z - me.z) > near || (near < Infinity && Math.abs(p.y - me.y) > STOREY))) continue;
       const rank = load.size * 100 - Math.hypot(p.x - me.x, p.z - me.z) - (this.goes(able) ? 0 : 50) - (this.trip.afloat && this.lost({ p }) ? 1000 : 0);
       if (rank <= most) continue;
       most = rank;
@@ -380,6 +399,6 @@ export class Carting {
   }
 }
 /** Where the clamps of a machine take hold of things. */
-const mouths = (con: ConView): { at: Vec }[] => con.parts.filter((p) => p.kind === 'clamp').map((p) => ({ at: addScaled(partPose(con, p).p, rotate(con.bodies.get(p.g)!.q, DIRS[p.dir]), CELL) }));
+export const mouths = (con: ConView): { at: Vec }[] => con.parts.filter((p) => p.kind === 'clamp').map((p) => ({ at: addScaled(partPose(con, p).p, rotate(con.bodies.get(p.g)!.q, DIRS[p.dir]), CELL) }));
 const metres = (rows: number): string => (rows ? `${(rows * CELL).toLocaleString('vi-VN')} m` : 'chưa tới 1 m');
 const extent = (l: readonly Part[], k: 'x' | 'z'): [number, number] => [Math.min(...l.map((p) => p[k])), Math.max(...l.map((p) => p[k]))];
