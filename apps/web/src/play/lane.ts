@@ -13,7 +13,7 @@ const SHARE = 0.6;
 /** A wall of blocks reaches this far to every side of the line, m. */
 const BROAD = 0.42;
 /** How far to either side the lens feels ahead, rad, and the part of its way it gives up per rad on the way to a wall there. */
-const FEELS = [0.06, 0.13, 0.22, 0.34, 0.48, 0.66];
+const FEELS = [0.02, 0.06, 0.13, 0.22, 0.34, 0.48, 0.66];
 const GIVES = 1.45;
 /** It also feels where the bean will be in so many seconds, and the part of its way it gives up until then. */
 const SOON: readonly (readonly [number, number])[] = [[0.1, 0], [0.22, 0.22], [0.38, 0.5]];
@@ -125,9 +125,9 @@ export function halt(cons: readonly ConView[], head: Vec, goes: Vec, most: numbe
 /**
  * How far back the lens may go, m, up to `back`: `now` as things are, and `soon` with what the sides feel, so that beside a wall it has come in before it gets there.
  * `at`: where it is after so many metres; `lead`: how far the view turns before the lens can follow, rad; `goes`, `turns`: how fast the bean walks, m/s, and the view turns, rad/s; `halts`: when a wall stops it, s.
- * `ahead`: the same as `now` for a bean that has gone somewhere else, up to so many metres back.
+ * `ahead`: the same as `now` for a bean that has gone somewhere else and a view that has turned so much further, up to so many metres back.
  */
-export function lane(cons: readonly ConView[], head: Vec, at: (d: number) => Vec, back: number, lead: number, goes: Vec, turns: number, halts: number): { now: number; soon: number; ahead: (by: Vec, back: number) => number } {
+export function lane(cons: readonly ConView[], head: Vec, at: (d: number) => Vec, back: number, lead: number, goes: Vec, turns: number, halts: number): { now: number; soon: number; ahead: (by: Vec, back: number, turn?: number) => number } {
   const here = within(head, back + 1);
   const reach = (turn: number, dx = 0, dz = 0, dy = 0, most = back): number => {
     const [c, s] = [Math.cos(turn), Math.sin(turn)];
@@ -144,7 +144,7 @@ export function lane(cons: readonly ConView[], head: Vec, at: (d: number) => Vec
   };
   const now = reach(0);
   let soon = now;
-  const ahead = (by: Vec, most: number): number => reach(0, by.x, by.z, by.y, most);
+  const ahead = (by: Vec, most: number, turn = 0): number => reach(turn, by.x, by.z, by.y, most);
   if (!here && !cons.length) return { now, soon, ahead };
   for (const far of FEELS)
     for (const to of [1, -1]) {

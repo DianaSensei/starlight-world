@@ -31,14 +31,16 @@ export class Spring {
 const LEAPS = 8;
 const AFTER = 0.25;
 const LEARNS = 0.3;
+/** No machine that drives, sails or flies by itself gets faster or slower than that, m/s²: one that does has run into something, and the lens glides on until it has slowed down as softly. */
+const BRAKES = 40;
 /** Sideways the lens goes with the bean at once, for steering would feel late otherwise; but what takes the bean from one place to another in no time does not take the lens along. */
 export class Follow {
   private readonly x = new Spring(0);
   private readonly z = new Spring(0);
   private was: Vec | null = null;
   private v = { x: 0, z: 0 };
-  /** Where the lens looks, seen from the bean. */
-  step(at: Vec, dt: number): { x: number; z: number } {
+  /** Where the lens looks, seen from the bean; `rides`: it sits in a machine. */
+  step(at: Vec, dt: number, rides = false): { x: number; z: number } {
     const { was, v, x, z } = this;
     this.was = { ...at };
     if (!was) return { x: 0, z: 0 };
@@ -51,12 +53,13 @@ export class Follow {
       return { x: 0, z: 0 };
     }
     const t = Math.max(dt, 0.004);
-    const leaps = Math.hypot(dx / t - v.x, dz / t - v.z) > LEAPS;
-    if (leaps) {
+    const jolt = Math.hypot(dx / t - v.x, dz / t - v.z);
+    const most = rides ? BRAKES * t : LEAPS;
+    const k = jolt <= most ? 1 : rides ? most / jolt : 1 - Math.exp(-dt / LEARNS);
+    if (jolt > most) {
       x.at -= dx - v.x * t;
       z.at -= dz - v.z * t;
     }
-    const k = leaps ? 1 - Math.exp(-dt / LEARNS) : 1;
     v.x += (dx / t - v.x) * k;
     v.z += (dz / t - v.z) * k;
     return { x: x.to(0, AFTER, dt), z: z.to(0, AFTER, dt) };
@@ -87,6 +90,8 @@ const FOOT = 0.17;
 const RIDES = 0.24;
 /** The faster both go up or down, the closer the lens stays: at so many m/s twice as close. It must not chase a bean that stands already. */
 const HASTE = 5;
+/** After a bean that falls the lens gathers speed no faster than this, m/s²: it has let the bean go a good way already, and would have to make up for that all at once. */
+const PULLS = 150;
 /** A bean in the air may rise and fall so far in the picture before the lens goes with it, as shares of how far away the lens is, and at most, m. */
 const RISE = 0.3;
 const SINK = 0.12;
@@ -201,6 +206,13 @@ export class Height {
     if (air === 'glide') this.stands += (y - this.stands) * (1 - Math.exp(-dt / CATCHES));
     // Through the eyes a hop is a hop: whoever looks along a wall wants to see over it.
     this.stands = air ? clamp(this.stands, y - Math.min(MOST, far * RISE), y + Math.min(MOST, far * SINK)) : y;
-    return spring.to(this.stands, (rides ? RIDES : FOOT) / (1 + Math.min(goes, Math.abs(spring.v)) / HASTE), dt);
+    const { at, v } = spring;
+    spring.to(this.stands, (rides ? RIDES : FOOT) / (1 + Math.min(goes, Math.abs(spring.v)) / HASTE), dt);
+    const most = Math.abs(v) + PULLS * dt;
+    if (Math.abs(spring.v) > most) {
+      spring.v = Math.sign(spring.v) * most;
+      spring.at = at + ((v + spring.v) / 2) * dt;
+    }
+    return spring.at;
   }
 }
