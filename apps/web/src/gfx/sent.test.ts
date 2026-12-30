@@ -1,5 +1,10 @@
+import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import '@babylonjs/core/Meshes/thinInstanceMesh';
+import { Scene } from '@babylonjs/core/scene';
+import { qYaw, v3 } from '@starlight/sim';
 import { expect, test } from 'vitest';
-import { Sent } from './kit';
+import { Batch, Sent, type Model } from './kit';
 
 test('the card always ends up with the numbers it is meant to show, and is told nothing twice', () => {
   const s = new Sent();
@@ -35,4 +40,27 @@ test('the card always ends up with the numbers it is meant to show, and is told 
     if (told === was) same++;
   }
   expect(same).toBeGreaterThan(1000);
+});
+
+test('a list that was made ready before anything was in it takes its first few copies, and more than it had room for', () => {
+  const scene = new Scene(new NullEngine());
+  const nine = (v: number): Float32Array => new Float32Array(9).fill(v);
+  const plank = { name: 'wood', size: 1, reach: 1, pos: Float32Array.of(0, 0, 0, 1, 0, 0, 0, 1, 0), nor: nine(0), col: nine(1), surf: new Float32Array(12), idx: Uint16Array.of(0, 1, 2) } as unknown as Model;
+  const b = new Batch(scene, plank, new StandardMaterial('m', scene), false);
+  b.ready();
+  for (const n of [3, 3, 1, 40, 5]) {
+    b.begin();
+    for (let i = 0; i < n; i++) b.add(v3(i, 0, 0), qYaw(0));
+    b.end();
+    expect(b.mesh.thinInstanceCount).toBe(n);
+    expect(b.mesh.isEnabled()).toBe(true);
+  }
+  scene.getEngine().dispose();
+});
+test('a longer list than the one before is told anew, whoever made it', () => {
+  const s = new Sent();
+  expect(s.lacks(Float32Array.of(1, 2, 3, 4), 2)).toBe(true);
+  expect(s.lacks(Float32Array.of(1, 2, 3, 4), 2)).toBe(false);
+  expect(s.lacks(Float32Array.of(1, 2, 3, 4, 5, 6), 6)).toBe(true);
+  expect(s.lacks(Float32Array.of(1, 2, 3, 4, 5, 6), 6)).toBe(false);
 });
