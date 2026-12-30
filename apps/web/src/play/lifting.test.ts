@@ -101,10 +101,17 @@ test('great: without the money for it the sign points at the old machine that pa
   expect(aid.sign!.text).toBe('Tháo máy này');
   expect(aid.sign!.p.x).toBeCloseTo(-50, -1);
   expect(words(aid)).toMatch(/^Máy bay cẩu còn thiếu chừng \d+ Xu\. Tháo máy cũ ở nhãn vàng là đủ linh kiện: tới gần, nhìn vào nó, bấm B, chọn Của bạn, Tháo cả máy\.$/);
+  // From far away the few parts of the cart are not worth the way.
+  t.go(who, 60, 40);
+  expect(who.next(1)!.sign!.p.x).toBeCloseTo(-50, -1);
+  t.go(who, -72, 26);
   // Nobody is sent to a machine that somebody sits in.
   t.sit(friend, aid.sign!.p);
   t.wait(10);
-  expect(who.next(1)!.sign!.p.x).not.toBeCloseTo(-50, -1);
+  expect(who.next(1)!.sign!.p.x).toBeLessThan(-55);
+  t.go(who, 60, 40);
+  expect(who.next(1)!.sign!.text).toBe('Ráp máy bay ở đây');
+  t.go(who, -72, 26);
   t.cmd(friend, { c: 'stand' });
   const drone = [...who.m.cons.values()].find((c) => c.parts.some((p) => p.kind === 'fan'))!;
   t.cmd(who, { c: 'scrap', con: drone.id });

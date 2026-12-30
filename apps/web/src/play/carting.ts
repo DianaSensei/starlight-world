@@ -33,6 +33,9 @@ const STOREY = 8;
 const LITTLE = 0.8;
 const STEEP = 3;
 const WORTH = 0.5;
+/** Nobody is sent farther than that for a part of the price, and for all of it, m: the boats lie beyond the sea by then. */
+const STROLL = 100;
+const TREK = 170;
 const leave = ({ afloat, aloft }: Trip): string => (afloat ? 'rời thuyền' : aloft ? 'xuống máy' : 'xuống xe');
 const capital = (s: string): string => s[0].toUpperCase() + s.slice(1);
 /** Crates and melons swim: whatever fell off the boat is fished out again. Lower than that it has sunk, m. */
@@ -256,7 +259,9 @@ export class Carting {
       const left = Math.max(0, priceOf(lack(more, this.cost)) - xu);
       if (left > poor * LITTLE) continue;
       const at = partPose(c, seat ?? c.parts[0]).p;
-      const cost = Math.hypot(at.x - me.x, at.z - me.z) + Math.abs(at.y - me.y) * STEEP + left * WORTH;
+      const far = Math.hypot(at.x - me.x, at.z - me.z) + Math.abs(at.y - me.y) * STEEP;
+      if (far > (left ? STROLL : TREK)) continue;
+      const cost = far + left * WORTH;
       if (cost < low) [low, this.spent] = [cost, { at, enough: !left }];
     }
     return this.spent;
