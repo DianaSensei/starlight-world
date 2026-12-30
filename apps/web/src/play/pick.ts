@@ -142,8 +142,13 @@ export interface Clutter {
   /** Who asks, so it is told that it stands in its own way. */
   you?: number;
 }
+/** The same as lists. */
+export interface Around extends Clutter {
+  cons: readonly ConView[];
+  items: readonly ItemView[];
+}
 /** All there is of that within `r` metres of a place: looked up once, it answers for many parts there. */
-export function clutterAt(m: Mirror, nodes: readonly ResourceNode[], at: Vec, r: number): Clutter {
+export function clutterAt(m: Mirror, nodes: readonly ResourceNode[], at: Vec, r: number): Around {
   const near = (p: { x: number; z: number }, own: number): boolean => Math.hypot(p.x - at.x, p.z - at.z) < r + own;
   return {
     cons: [...m.cons.values()].filter((c) => [...groupBounds(c)].some(([g, b]) => {

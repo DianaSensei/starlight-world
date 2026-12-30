@@ -4,6 +4,7 @@ import '@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent';
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import { Engine } from '@babylonjs/core/Engines/engine';
 import { CascadedShadowGenerator } from '@babylonjs/core/Lights/Shadows/cascadedShadowGenerator';
+import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { Color4 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { BoundingInfo } from '@babylonjs/core/Culling/boundingInfo';
@@ -23,7 +24,8 @@ import { kitMaterial, type KitMaterial } from './material';
 import { Pace } from './pace';
 import { Sky } from './sky';
 import { Prints } from './prints';
-import { lightShade } from './shade';
+import { lineUp, settle, settleSkin } from './settled';
+import { depthsOnly, lightShade } from './shade';
 import { Sight } from './sight';
 import { Smoke } from './smoke';
 import { Thinner } from './thinner';
@@ -68,6 +70,8 @@ export class Stage {
   readonly sky: Sky;
   readonly shadow: CascadedShadowGenerator;
   readonly kit: KitMaterial;
+  /** The same for parts of machines between the lens and the bean. */
+  readonly parts: KitMaterial;
   readonly land: LandMaterial;
   /** Tracks in snow and sand; not on the lowest tier. */
   readonly prints: Prints | null;
@@ -86,7 +90,8 @@ export class Stage {
   /** `even`, `swift`: the size of the picture that this screen came to the last time, at 60 a second and at one for every refresh; `tops`: what was too heavy then. */
   constructor(canvas: HTMLCanvasElement, readonly tier: Tier, even = START, swift = SWIFT, tops: readonly [even?: number, swift?: number] = []) {
     const q = TIERS[tier];
-    this.engine = new Engine(canvas, false, { preserveDrawingBuffer: false, stencil: false, powerPreference: 'high-performance', adaptToDeviceRatio: false, audioEngine: false });
+    // The canvas gets nothing but the finished picture: with a depth of its own, the card would carry that to and fro in every picture.
+    this.engine = new Engine(canvas, false, { preserveDrawingBuffer: false, depth: false, stencil: false, powerPreference: 'high-performance', adaptToDeviceRatio: false, audioEngine: false });
     this.pace = new Pace(Math.min(window.devicePixelRatio || 1, q.ratio), even, swift, tops);
     this.engine.setHardwareScalingLevel(1 / this.pace.ratio);
     this.engine.customAnimationFrameRequester = { requestAnimationFrame: (draw: (t: number) => void) => {
@@ -100,8 +105,13 @@ export class Stage {
     s.detachControl();
     s.useRightHandedSystem = true;
     s.skipPointerMovePicking = true;
-    s.autoClear = true;
+    // The picture is painted beside the canvas, by a pass that clears its own place. The last pass covers the canvas, so it is not cleared.
+    s.autoClear = s.autoClearDepthAndStencil = false;
     s.clearColor = new Color4(0, 0, 0, 1);
+    const stir = lineUp(s);
+    s.onNewMaterialAddedObservable.add((m) => {
+      if (m instanceof PBRMaterial) settleSkin(m, stir);
+    });
     this.camera = new FreeCamera('cam', new Vector3(0, 10, 0), s);
     this.camera.minZ = 0.12;
     this.camera.maxZ = 1400;
@@ -116,7 +126,8 @@ export class Stage {
     this.fire = new Fire(s, this.air, this.surfaces);
     this.halos = new Halos(s, this.air);
     this.kit = kitMaterial(s, this.air, this.surfaces);
-    if (tier === 'low') this.kit.wear(false);
+    this.parts = kitMaterial(s, this.air, this.surfaces, 'parts', true);
+    if (tier === 'low') for (const k of [this.kit, this.parts]) k.wear(false);
     this.prints = tier === 'low' ? null : tier === 'mid' ? new Prints(s, 1024, 32) : new Prints(s, 2048, 48);
     this.land = landMaterial(s, this.air, this.surfaces, tier !== 'low', this.prints);
     const g = (this.shadow = new CascadedShadowGenerator(q.shadow, this.sky.light));
@@ -130,11 +141,13 @@ export class Stage {
     g.usePercentageCloserFiltering = true;
     g.filteringQuality = tier === 'high' ? 0 : 1;
     g.transparencyShadow = false;
+    settle(g);
     // The batches do not keep their bounds, and depth is cut at the end of those: without this, islands on the far side from the sun have no shadows.
     g.freezeShadowCastersBoundingInfo = true;
     g.shadowCastersBoundingInfo = new BoundingInfo(new Vector3(MAP.x0 - 40, -20, MAP.z0 - 40), new Vector3(MAP.x1 + 40, 140, MAP.z1 + 40));
     // A bean casts no shadow into the map of the far hills, nor a far tree into the one at our feet.
     const map = g.getShadowMap()!;
+    depthsOnly(map);
     const list: AbstractMesh[] = [];
     const { casters } = this.sight;
     this.sight.bands = Array.from({ length: g.numCascades }, (_, i) => {

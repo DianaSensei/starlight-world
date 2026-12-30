@@ -46,7 +46,7 @@ export const bareOf = (name: string): Bare => (LEAFY.has(name.replace('.far', ''
 export const OLD = /^(t_(?!cream|whirl$)|d_(home|gate|news))/;
 const GATE = /^[td]_gate/;
 
-interface Held {
+export interface Held {
   p: Vec;
   q: Quat;
   sx: number;
@@ -71,6 +71,35 @@ const join = (a: Model, b: Model): Model => {
   return { ...a, pos: both('pos'), nor: both('nor'), col: both('col'), surf: both('surf'), idx };
 };
 
+/** Two entries of a list, `w` numbers each, change places. */
+function trade(a: Float32Array, w: number, i: number, j: number): void {
+  for (let k = 0; k < w; k++) {
+    const v = a[i * w + k];
+    a[i * w + k] = a[j * w + k];
+    a[j * w + k] = v;
+  }
+}
+/** What the card has of a list. Most things stand still, and what it has already need not be sent again. */
+export class Sent {
+  private was = new Float32Array(0);
+  private n = 0;
+  /** All of a list has gone there. */
+  all(a: Float32Array): void {
+    this.was = a.slice();
+    this.n = a.length;
+  }
+  /** Whether the first `n` numbers are not the ones the card has. They are counted as sent then. */
+  lacks(a: Float32Array, n: number): boolean {
+    const { was } = this;
+    let i = 0;
+    const known = Math.min(n, this.n);
+    while (i < known && was[i] === a[i]) i++;
+    if (i === n) return false;
+    was.set(a.subarray(i, n), i);
+    this.n = Math.max(this.n, n);
+    return true;
+  }
+}
 /** Many copies of one model drawn in a single call. Refilled each frame, or once for scenery. */
 export class Batch {
   readonly mesh: Mesh;
@@ -83,7 +112,7 @@ export class Batch {
   private n = 0;
   private cap = 16;
   private bound = 0;
-  private sent = 0;
+  private readonly sent = { mat: new Sent(), paint: new Sent(), fx: new Sent() };
   private readonly reach: number;
   private sight: Sight | null = null;
   private cast = false;
@@ -159,6 +188,10 @@ export class Batch {
     this.near = 1e9;
     if (this.held && !this.sorting) this.held.length = 0;
   }
+  /** One more copy of scenery, in an object that the caller keeps and fills anew: where thousands change place at every few steps, new ones would be a heap of rubbish. */
+  hold(h: Held): void {
+    this.held!.push(h);
+  }
   /** Picks the copies of scenery that are in view now. */
   sort(): void {
     const { held, sight, wary } = this;
@@ -184,12 +217,9 @@ export class Batch {
   private swap(i: number, j: number): void {
     if (i === j) return;
     this.band[i] = this.band[j];
-    for (const [a, w] of [[this.mat, 16], [this.paint, 4], [this.fx, 4]] as const)
-      for (let k = 0; k < w; k++) {
-        const v = a[i * w + k];
-        a[i * w + k] = a[j * w + k];
-        a[j * w + k] = v;
-      }
+    trade(this.mat, 16, i, j);
+    trade(this.paint, 4, i, j);
+    trade(this.fx, 4, i, j);
   }
   /** Draws only what matters to one shadow map; false when that is nothing. */
   shade(map: number): boolean {
@@ -288,22 +318,36 @@ export class Batch {
     if (this.sight) this.near = Math.min(this.near, this.sight.off(p, this.held !== null) / size - this.reach);
     this.n++;
   }
+  /** Its shader is made ready now, before the first copy is there. */
+  ready(): void {
+    this.bound = this.cap;
+    this.mesh.thinInstanceSetBuffer('matrix', this.mat, 16, false);
+    this.mesh.thinInstanceSetBuffer('iPaint', this.paint, 4, false);
+    this.mesh.thinInstanceSetBuffer('iFx', this.fx, 4, false);
+  }
   end(): void {
     if (this.held && !this.sorting) return void (this.seen = -1);
     const m = this.mesh;
     m.setEnabled(this.n > 0);
     if (this.cast) this.order();
     if (!this.n) return;
-    if (this.bound !== this.cap) {
+    const { n, sent } = this;
+    // Set before the update: the engine only sends as many copies as it believes there are.
+    if (this.bound === this.cap) {
+      m.thinInstanceCount = n;
+      if (sent.mat.lacks(this.mat, n * 16)) m.thinInstanceBufferUpdated('matrix');
+      if (sent.paint.lacks(this.paint, n * 4)) m.getVertexBuffer('iPaint')!.updateDirectly(this.paint.subarray(0, n * 4), 0);
+      if (sent.fx.lacks(this.fx, n * 4)) m.getVertexBuffer('iFx')!.updateDirectly(this.fx.subarray(0, n * 4), 0);
+    } else {
       this.bound = this.cap;
       m.thinInstanceSetBuffer('matrix', this.mat, 16, false);
       m.thinInstanceSetBuffer('iPaint', this.paint, 4, false);
       m.thinInstanceSetBuffer('iFx', this.fx, 4, false);
+      sent.mat.all(this.mat);
+      sent.paint.all(this.paint);
+      sent.fx.all(this.fx);
+      m.thinInstanceCount = n;
     }
-    // Set before the update: the engine only sends as many copies as it believes there are.
-    m.thinInstanceCount = this.n;
-    if (this.sent === this.cap) for (const k of ['matrix', 'iPaint', 'iFx']) m.thinInstanceBufferUpdated(k);
-    this.sent = this.cap;
     this.fit();
   }
 }

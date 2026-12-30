@@ -1,4 +1,5 @@
 import { ShaderStore } from '@babylonjs/core/Engines/shaderStore';
+import type { RenderTargetTexture } from '@babylonjs/core/Materials/Textures/renderTargetTexture';
 import { lightFragment } from '@babylonjs/core/Shaders/ShadersInclude/lightFragment';
 import { lightFragmentDeclaration } from '@babylonjs/core/Shaders/ShadersInclude/lightFragmentDeclaration';
 import { lightUboDeclaration } from '@babylonjs/core/Shaders/ShadersInclude/lightUboDeclaration';
@@ -32,4 +33,14 @@ export function lightShade(): void {
     // The filters in use never ask for the depth measure.
     [/vDepthMetric\{X\}\[index\{X\}\]/g, '0.'],
   );
+}
+
+/**
+ * A shadow map holds depths, and the filters in use ask for nothing else. The engine hangs a colour beside them that is never painted: the card would
+ * read all of it from memory before every map and write it back after. Without its texture the engine hangs nothing there.
+ */
+export function depthsOnly(map: RenderTargetTexture): void {
+  const colour = map.getInternalTexture();
+  colour?._hardwareTexture?.release();
+  if (colour) colour._hardwareTexture = null;
 }

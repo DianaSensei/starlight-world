@@ -1,6 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { Host, Mirror, type ClientMsg, type ServerMsg } from '@starlight/net';
-import { Builder, buildPreset, gridCentre, idleInput, resourceNodes, Terrain, type Player, type PlayerInput, type World } from '@starlight/sim';
+import { Builder, buildPreset, girth, gridCentre, idleInput, resourceNodes, Terrain, type Player, type PlayerInput, type World } from '@starlight/sim';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { Ahead } from './ahead';
 import type { Link } from './link';
@@ -217,6 +217,41 @@ describe('the own bean in a shared town', () => {
     expect(Math.max(...seen.map((s) => s.x))).toBeLessThan(most + 0.06);
     expect(Math.max(...seen.map((s) => s.x))).toBeGreaterThan(most - 0.06);
     expect(off(seen)).toBeLessThan(0.45);
+  });
+  it('goes round trunks and rocks as the town does, running and hopping', () => {
+    let seed = 11 * 48271;
+    const rnd = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const dry = nodes.filter((n) => terrain.at(n.x, n.z) > 1);
+    for (const hops of [false, true]) {
+      const [jerks, offs]: [number[], number[]] = [[], []];
+      while (jerks.length < 20) {
+        const n = dry[Math.floor(rnd() * dry.length)];
+        const yaw = rnd() * 6.28;
+        // Not at the middle of it: which way round is a toss of the coin there.
+        const side = (rnd() < 0.5 ? -1 : 1) * (0.2 + rnd() * 0.8) * (girth(n).r + 0.3);
+        const from = { x: n.x - Math.sin(yaw) * 3.5 + Math.cos(yaw) * side, z: n.z - Math.cos(yaw) * 3.5 - Math.sin(yaw) * side };
+        if (terrain.at(from.x, from.z) < 1) continue;
+        const seen = play(from, 1.6, (t, i) => (goes(i, yaw), void (i.jump = hops && t > 0.3 && (t - 0.3) % 0.62 < 0.08)));
+        jerks.push(jerk(seen));
+        offs.push(off(seen));
+      }
+      const mid = (l: number[], part: number): number => l.sort((a, b) => a - b)[Math.floor(l.length * part)];
+      expect(mid(jerks, 0.5), hops ? 'hopping' : 'running').toBeLessThan(6);
+      expect(mid(jerks, 0.9), hops ? 'hopping' : 'running').toBeLessThan(9);
+      expect(mid(offs, 0.5), hops ? 'hopping' : 'running').toBeLessThan(0.35);
+    }
+  }, 30000);
+  it('comes past what stands in the town without a jolt', () => {
+    // From where, which way, when it hops for the first time, and how fast it turns.
+    const ways: Record<string, [number, number, number, number, number]> = {
+      'over a banner': [118.13, 74.6, 0.23, 0.36, -0.25], 'past a lantern': [19.3, -51.56, 3.77, 0, 0.64], 'past a tree in blossom': [33.6, 24.16, 3.21, 0, 0.33], 'over a fence': [-64.16, 15.4, 0.42, 0.22, -0.79],
+      'over black glass': [122.22, -51.92, 0.3, 0.08, 0.71], 'over a bean of snow': [-107.79, -90.39, 0.41, 0.24, -0.44], 'round a kumquat': [33.19, 34.44, 3.17, 0, -0.77], 'round a barrel': [36.38, 53.32, 4.04, 0, 0.34],
+    };
+    for (const [name, [x, z, yaw, hop, turn]] of Object.entries(ways)) {
+      const seen = play({ x, z }, 2.4, (t, i) => (goes(i, yaw + turn * t), void (i.jump = hop > 0 && t > hop && (t - hop) % 0.62 < 0.08)));
+      expect(jerk(seen), name).toBeLessThan(6);
+      expect(off(seen), name).toBeLessThan(0.3);
+    }
   });
   it('stops once at a wall, however low', () => {
     for (const high of [2, 3, 4]) for (const deep of [1, 2, 4]) {

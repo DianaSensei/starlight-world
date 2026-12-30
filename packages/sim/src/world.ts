@@ -143,6 +143,8 @@ export class World {
     this.phys = new R.World({ x: 0, y: -9.81, z: 0 });
     this.phys.timestep = DT;
     this.phys.numSolverIterations = 6;
+    // After each step the engine looks through every block of the town for pieces that a torn cloth left behind. There is no cloth here, and that takes as long as the step.
+    this.phys.mapNewSoftBodies = () => {};
     this.queue = new R.EventQueue(true);
     this.nodes = resourceNodes(this.terrain);
     this.soil = layGround(this);

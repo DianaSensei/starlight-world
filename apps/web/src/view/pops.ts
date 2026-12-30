@@ -67,6 +67,7 @@ export class Pops {
       for (const f of fittings(b.kit, x.model, x.q)) b.lay(f.model, add(p, rotate(q, scale(f.p, k))), qMul(q, f.q), k * f.size, k * f.size * f.long, k * f.size, x.paint);
     }
     this.going = this.going.filter((x) => x.t < x.life);
+    const home: Coin[] = [];
     this.coins = this.coins.filter((c) => {
       c.t += dt;
       if (c.t < 0) return true;
@@ -78,8 +79,7 @@ export class Pops {
         const l = Math.hypot(to.x, to.y, to.z);
         const fast = 3 + (c.t - c.turn) * 34;
         if (l < 0.4 + fast * dt) {
-          fx.sparks(c.p, 5, 1.6, 3, 0.35, 2);
-          this.onCoin(c.p, c.no);
+          home.push(c);
           return false;
         }
         const turn = Math.min(1, dt * 14);
@@ -93,5 +93,10 @@ export class Pops {
       b.get('fx_coin').add(c.p, qMul(qYaw(c.t * 7 + c.no), qAxis(X, 1.35 + Math.sin(c.t * 5 + c.no) * 0.4)), 0.27, 0.27, 0.27, 0, 1, 0, 0.32);
       return true;
     });
+    // They are off the list by now: what goes wrong here goes wrong once, and not in every picture from now on.
+    for (const c of home) {
+      fx.sparks(c.p, 5, 1.6, 3, 0.35, 2);
+      this.onCoin(c.p, c.no);
+    }
   }
 }

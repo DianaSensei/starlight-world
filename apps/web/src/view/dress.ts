@@ -25,7 +25,7 @@ const GLOW = [1, 0.62, 0.3] as const;
 /** Goods on the counters, signs, papers and whatever else makes the town look lived in. Nobody can touch any of it, so it
  *  comes in a file of its own that the page asks for after its first picture. */
 export class DressView {
-  private set: Batches | null = null;
+  set: Batches | null = null;
   private litter: Litter | null = null;
   /** Vents of the island of fire, which breathe. */
   private vents: readonly Vec[] = [];
