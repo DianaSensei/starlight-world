@@ -3,7 +3,7 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Mirror } from '@starlight/net';
 import { add, addScaled, BUILDINGS, clamp, dist, dot, norm, scale, smoothstep, sub, v3, type ResourceNode, type Terrain, type Vec, type WorldEvent } from '@starlight/sim';
 import { Feet, Follow, Hang, Height, Spring } from './calm';
-import { along, beside, duck, floorUnder, free, groundOf, indoors, lane } from './lane';
+import { along, around, beside, duck, floorUnder, free, groundOf, indoors, lane } from './lane';
 import { pick } from './pick';
 
 /** Heads of leaves: middle, half width and half height. */
@@ -78,6 +78,8 @@ const FALLS = 26;
 const SINKS = -2;
 /** What brings the lens in sets off no faster than this, m/s². */
 const STARTS = 250;
+/** What the lens asks of the sides of its way lies no further off that way than this, m. */
+const ROOMY = 3;
 /** The lens looks so far ahead of a bean in the air, s, and goes down after it by so much later. */
 const TRAILS = 0.03;
 const AHEAD = [0.04, 0.08, 0.12, 0.17, 0.23, 0.3, 0.38, 0.47, 0.57, 0.68];
@@ -249,7 +251,7 @@ export class Eye {
     const k1 = Math.min(1, dt * 2.5);
     const far = heed ? Math.min(0.5, 6 / Math.max(1, dist(heed, at))) : 0;
     for (const a of ['x', 'y', 'z'] as const) lean[a] += ((heed ? heed[a] - at[a] : 0) * far - lean[a]) * k1;
-    const aside = this.hang.step(at, m, this.dist, scale(this.dir, -Math.max(this.far, NEAREST)), dt, (a, b) => !indoors(a) && free(m, a, b) === 1);
+    const aside = this.hang.step(at, m, this.dist, scale(this.dir, -Math.max(this.far, NEAREST)), dt, (a, b) => !indoors(a) && free([...m.cons.values()], a, b) === 1);
     const hub = scale(this.hub, smoothstep(0, NEAREST, this.dist));
     const slow = this.after.step(at, dt);
     const want = v3(at.x + lean.x + aside.x + hub.x + slow.x, at.y + 0.42 + lean.y + aside.y, at.z + lean.z + aside.z + hub.z + slow.z);
@@ -283,7 +285,11 @@ export class Eye {
     this.dipV += (-this.dip * 260 - this.dipV * 24) * step;
     this.dip += this.dipV * step;
     const head = v3(this.focus.x, this.focus.y + 0.15, this.focus.z);
-    const room = Math.abs(this.side.at) > 1e-3 ? beside(m, head, this.dir, scale(right, this.side.at), Math.max(this.dist, 1), carrier) : 1;
+    const falls = air === 'hop' || (this.goes.y < SINKS && !!m.players.get(m.you)?.swim);
+    const last = AHEAD[AHEAD.length - 1];
+    // As far as the lens asks: to where it wants to be, from wherever the bean gets in the meantime.
+    const near = around(m, at, wide + ROOMY + dist(at, this.focus) + Math.hypot(this.goes.x, this.goes.z, falls ? this.goes.y : 0) * last + (falls ? (FALLS * last * last) / 2 : 0), carrier);
+    const room = Math.abs(this.side.at) > 1e-3 ? beside(near, head, this.dir, scale(right, this.side.at), Math.max(this.dist, 1)) : 1;
     this.room += (room - this.room) * (1 - Math.exp(-dt * (room < this.room ? 16 : 3)));
     const out1 = this.side.at * this.room;
     // The way of the lens, from the head back over the shoulder. All of it hangs on how far back the lens is, so there is nothing to jump to.
@@ -305,11 +311,11 @@ export class Eye {
       // The ground lifts the lens a little; further back the bean would leave the picture. Water lifts it as far as need be: a bean that dives in goes down below it.
       const into = (p: Vec): number => ground(p) - (swims ? Math.max(p.y, AFLOAT) : p.y) - LIFTS;
       const back = along(at0, into, goal);
-      const l = lane(m, head, at0, back, carrier, clamp(this.turns * LAGS, -0.4, 0.4), this.goes, this.turns);
+      const l = lane(near, head, at0, back, clamp(this.turns * LAGS, -0.4, 0.4), this.goes, this.turns);
       // Whoever has gone over the edge of a wall is behind it soon. The lens has to have come in by then, and does so as slowly as the time allows.
-      if (air === 'hop' || (this.goes.y < SINKS && m.players.get(m.you)?.swim)) for (const t of AHEAD) {
+      if (falls) for (const t of AHEAD) {
         const by = v3(this.goes.x * t, 0, this.goes.z * t);
-        const lands = floorUnder(m, terrain, v3(at.x + by.x, at.y, at.z + by.z)) + STANDS;
+        const lands = floorUnder(near, terrain, v3(at.x + by.x, at.y, at.z + by.z)) + STANDS;
         const s = Math.max(0, t - TRAILS);
         by.y = Math.min(0, Math.max(at.y + this.goes.y * s - (FALLS * s * s) / 2, lands) + 0.42 - this.focus.y);
         haste = Math.max(haste, (this.dist - l.ahead(by, along((d) => add(at0(d), by), into, goal))) / t);

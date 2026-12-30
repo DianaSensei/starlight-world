@@ -1,6 +1,6 @@
-import type { Mirror } from '@starlight/net';
+import type { ConView, Mirror } from '@starlight/net';
 import { addScaled, BUILDINGS, clamp, cross, norm, scale, smoothstep, sub, v3, type Building, type Terrain, type Vec } from '@starlight/sim';
-import { pickPart } from './pick';
+import { groupBounds, pickPart } from './pick';
 
 /** A thing of the town stops the lens from this width and height on, m. Posts, rails, trunks, crates and people do not: turning round beside them must not move the lens. */
 const WIDE = 1.3;
@@ -69,10 +69,24 @@ function within(head: Vec, reach: number): ((p: Vec) => number) | null {
   }, -1);
 }
 
+/** The machines and blocks that reach nearer to a place than `far` metres, without the one that carries the bean. The lens asks a hundred times a picture what is in its way, and in a big town nearly all of them are elsewhere. */
+export function around(m: Mirror, at: Vec, far: number, skip = 0): ConView[] {
+  const near: ConView[] = [];
+  for (const c of m.cons.values()) {
+    if (c.id === skip) continue;
+    for (const [g, b] of groupBounds(c)) {
+      const p = c.bodies.get(g)?.p;
+      if (!p || Math.hypot(p.x - at.x, p.y - at.y, p.z - at.z) > far + b.r + Math.hypot(b.c.x, b.c.y, b.c.z)) continue;
+      near.push(c);
+      break;
+    }
+  }
+  return near;
+}
+
 /** Part of the way from `a` along `way` that is free of blocks. A single post or a rail lets the lens pass. */
-function blocks(m: Mirror, a: Vec, way: Vec, long: number, skip: number): number {
-  if (m.cons.size === 0) return 1;
-  const cons = [...m.cons.values()].filter((c) => c.id !== skip);
+function blocks(cons: readonly ConView[], a: Vec, way: Vec, long: number): number {
+  if (!cons.length) return 1;
   const d = scale(way, 1 / long);
   const hit = pickPart(cons, a, d, 0, long + OFF);
   if (!hit) return 1;
@@ -90,11 +104,11 @@ function blocks(m: Mirror, a: Vec, way: Vec, long: number, skip: number): number
 export const indoors = (p: Vec): boolean => WALLS.some((b) => Math.hypot(b.x - p.x, b.z - p.z) < Math.hypot(b.half![0], b.half![2]) && !hull(b, p));
 
 /** Part of the straight way from the head to where the lens wants to be that no wall cuts off. */
-export function free(m: Mirror, head: Vec, lens: Vec, skip = 0): number {
+export function free(cons: readonly ConView[], head: Vec, lens: Vec): number {
   const way = sub(lens, head);
   const long = Math.hypot(way.x, way.y, way.z);
   if (long < 0.05) return 1;
-  let t = blocks(m, head, way, long, skip);
+  let t = blocks(cons, head, way, long);
   for (const b of WALLS) if (Math.abs(b.x - head.x) + Math.abs(b.z - head.z) < long + 8) t = Math.min(t, wall(b, head, way));
   return t;
 }
@@ -104,7 +118,7 @@ export function free(m: Mirror, head: Vec, lens: Vec, skip = 0): number {
  * `at`: where it is after so many metres; `lead`: how far the view turns before the lens can follow, rad; `goes`, `turns`: how fast the bean walks, m/s, and the view turns, rad/s.
  * `ahead`: the same as `now` for a bean that has gone somewhere else, up to so many metres back.
  */
-export function lane(m: Mirror, head: Vec, at: (d: number) => Vec, back: number, skip: number, lead: number, goes: Vec, turns: number): { now: number; soon: number; ahead: (by: Vec, back: number) => number } {
+export function lane(cons: readonly ConView[], head: Vec, at: (d: number) => Vec, back: number, lead: number, goes: Vec, turns: number): { now: number; soon: number; ahead: (by: Vec, back: number) => number } {
   const here = within(head, back + 1);
   const reach = (turn: number, dx = 0, dz = 0, dy = 0, most = back): number => {
     const [c, s] = [Math.cos(turn), Math.sin(turn)];
@@ -116,13 +130,13 @@ export function lane(m: Mirror, head: Vec, at: (d: number) => Vec, back: number,
     const from = v3(head.x + dx, head.y + dy, head.z + dz);
     const deep = dx || dz || dy ? within(from, back + 1) : here;
     const way = sub(p(most), from);
-    const open = most * blocks(m, from, way, Math.max(0.05, Math.hypot(way.x, way.y, way.z)), skip);
+    const open = most * blocks(cons, from, way, Math.max(0.05, Math.hypot(way.x, way.y, way.z)));
     return deep ? along(p, deep, open) : open;
   };
   const now = reach(0);
   let soon = now;
   const ahead = (by: Vec, most: number): number => reach(0, by.x, by.z, by.y, most);
-  if (!here && m.cons.size === 0) return { now, soon, ahead };
+  if (!here && !cons.length) return { now, soon, ahead };
   for (const far of FEELS)
     for (const to of [1, -1]) {
       const spare = back * GIVES * Math.max(0, far - Math.max(0, lead * to));
@@ -138,12 +152,12 @@ const ASKS = [-0.9, -0.3, 0.3, 1, 1.8, 2.8, 4, 5.5];
  * How much of the shoulder walls leave room for, 0..1: no more than half of what is free there, or the least turn that way would push the lens in.
  * The whole way counts: past the end of a wall the lens stays narrow until the wall is behind it, too.
  */
-export function beside(m: Mirror, head: Vec, dir: Vec, side: Vec, back: number, skip: number): number {
+export function beside(cons: readonly ConView[], head: Vec, dir: Vec, side: Vec, back: number): number {
   let room = 1;
   for (const d of ASKS) {
     if (d > back + 0.5 || room <= 0) break;
     const a = addScaled(head, dir, -d);
-    room = Math.min(room, free(m, a, addScaled(a, side, 2), skip));
+    room = Math.min(room, free(cons, a, addScaled(a, side, 2)));
   }
   return room;
 }
@@ -191,9 +205,9 @@ export function along(at: (d: number) => Vec, into: (p: Vec) => number, goal: nu
 /** So far below the surface the feet of a bean come that jumps in, m. */
 const DEEP = -2.4;
 /** The ground or the blocks that a bean above them comes down on; deep water stops it as well. */
-export function floorUnder(m: Mirror, terrain: Terrain, p: Vec): number {
+export function floorUnder(cons: readonly ConView[], terrain: Terrain, p: Vec): number {
   const ground = Math.max(terrain.ground(p.x, p.y, p.z), DEEP);
-  const hit = m.cons.size && pickPart([...m.cons.values()], p, v3(0, -1, 0), 0, Math.max(0.01, p.y - ground));
+  const hit = cons.length && pickPart(cons, p, v3(0, -1, 0), 0, Math.max(0.01, p.y - ground));
   return hit ? p.y - hit.d : ground;
 }
 /** What the lens has to stay above. */
