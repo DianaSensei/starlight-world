@@ -3,6 +3,7 @@ import { add, addScaled, CELL, dot, isWheel, len, localCentre, localRot, partDef
 import type { LampSpot } from '../gfx/air';
 import type { Fire } from '../gfx/fire';
 import type { Batch } from '../gfx/kit';
+import { SEE } from '../gfx/material';
 import type { Ripples } from '../gfx/ripple';
 import type { Smoke } from '../gfx/smoke';
 import type { Batches } from './batches';
@@ -18,6 +19,8 @@ import { Works } from './works';
 const Y = v3(0, 1, 0);
 /** How far a foundation stands out of the ground it is level with, metres. */
 export const PROUD = 0.035;
+/** Panes are drawn apart, as one sees through them anyway. */
+const GLASS = 'glass.pane';
 /** Something on a body, and where in the world that was last. */
 interface Spot {
   p: Vec;
@@ -27,6 +30,7 @@ interface Spot {
 }
 interface Worn extends Spot {
   tint: Piece['tint'];
+  model: string;
   /** The model and its light twins. */
   batches: readonly Batch[];
 }
@@ -87,6 +91,22 @@ export interface Pilot {
   me: Vec;
   haze: Batches;
 }
+/** What the lens looks through on its way to the own bean: where that is, how much of it is gone, 0..1, and what draws parts that are in the way. */
+export interface Through {
+  at: Vec;
+  k: number;
+  parts: Batches;
+}
+/** A part reaches so far from its middle, m: blocks, all others, and bags of gas. */
+export const WIDE = { grows: 0.5, others: 1.4, bags: 5 };
+/** Whether a part, `wide` metres to every side, may be in the way of the lens. The shader tells for every point of it. */
+export function between(p: Vec, wide: number, eye: Vec, at: Vec): boolean {
+  const [px, py, pz, dx, dy, dz] = [p.x - eye.x, p.y - eye.y, p.z - eye.z, at.x - eye.x, at.y - eye.y, at.z - eye.z];
+  const far = px * px + py * py + pz * pz;
+  const long = Math.hypot(dx, dy, dz);
+  const along = (px * dx + py * dy + pz * dz) / long;
+  return along < long + wide && (far < (SEE.off + wide) ** 2 || (along > -wide && far - along * along < (SEE.bean * SEE.whole + wide) ** 2));
+}
 /** Radius of a gas bag and a bit, and how much more that is for one that is see-through already, metres: it must not flicker while it sways. */
 const BALLOON = 2.7;
 const STAYS = 0.6;
@@ -122,7 +142,7 @@ export class MachineView {
     this.works = new Works(terrain, gears, this.bells);
   }
 
-  draw(m: Mirror, b: Batches, clear: Batches, fx: Fx, stage: { fire: Fire; smoke: Smoke }, eye: Vec, dt: number, time: number, spots: LampSpot[], pilot?: Pilot): void {
+  draw(m: Mirror, all: Batches, clear: Batches, fx: Fx, stage: { fire: Fire; smoke: Smoke }, eye: Vec, dt: number, time: number, spots: LampSpot[], pilot?: Pilot, through?: Through): void {
     this.smoke += dt;
     Object.assign(this.works, { dt, time, now: m.shown, sky: m.sky });
     const puffNow = this.smoke > 0.09;
@@ -133,10 +153,11 @@ export class MachineView {
       const stress = this.stressOn === c.id && c.anchored;
       // Cells that are still springing up stand by themselves.
       const anew = !g.skin;
-      g.skin ??= this.wear(c, g, b, clear);
+      g.skin ??= this.wear(c, g, all, clear);
       strayed(g, c);
       // What drives about shakes the snow off.
-      b.over.bare = c.live && !c.anchored ? 1 : undefined;
+      const bare = c.live && !c.anchored ? 1 : undefined;
+      const thru = through && through.k > 0 && pilot?.con !== c.id ? through : undefined;
       for (const part of c.parts) {
         const body = c.bodies.get(part.g);
         const l = g.local.get(part.id);
@@ -152,17 +173,21 @@ export class MachineView {
         const pop = g.pop.get(part.id);
         this.k = pop === undefined ? 1 : popIn(time - pop);
         if (this.k === 0) continue;
+        const wall = grows(part.kind);
+        const bag = part.kind === 'balloon' || part.kind === 'hydro';
+        const b = thru && between(at, wall ? WIDE.grows : bag ? WIDE.bags : WIDE.others, eye, thru.at) ? thru.parts : all;
+        b.over.bare = bare;
         b.mine(c.id * 17 + part.id, true);
         if (pop !== undefined) flash = Math.max(flash, 0.36 * (1 - (time - pop) / POP / 1.6));
         if (pop !== undefined && time - pop > POP * 1.6) {
           g.pop.delete(part.id);
           g.skin = undefined;
         }
-        if (!stress && pop === undefined && grows(part.kind)) {
+        if (!stress && pop === undefined && wall) {
           for (const x of g.skin?.get(part.id) ?? []) {
             if (moved || anew) carry(body, x);
             b.over.tint = x.tint;
-            for (const l of x.batches) l.add(x.at, x.turn);
+            for (const l of b === all || x.model === GLASS ? x.batches : b.levels(x.model)) l.add(x.at, x.turn);
           }
           b.over.tint = undefined;
           if (part.kind === 'foundation') this.pier(b, at, q);
@@ -171,7 +196,6 @@ export class MachineView {
           if (!flash) continue;
           this.k = 1.006;
         }
-        const bag = part.kind === 'balloon' || part.kind === 'hydro';
         const thin = bag && pilot?.con === c.id && hides(at, this.works.crown(part, at), pilot, this.thin.has(part.id));
         if (thin) this.thin.add(part.id);
         else if (bag) this.thin.delete(part.id);
@@ -183,8 +207,10 @@ export class MachineView {
         if (puffNow) this.smokeOf(c, part, at, q, e, fx);
       }
     }
-    b.over.bare = undefined;
-    b.mine();
+    for (const b of through ? [all, through.parts] : [all]) {
+      b.over.bare = undefined;
+      b.mine();
+    }
   }
 
   /** Cuts boards, beams and poles for a machine. */
@@ -193,7 +219,7 @@ export class MachineView {
     for (const [id, list] of dress(c.parts, g.pop)) {
       // The ground is level with floors: they show a little higher.
       const lift = g.parts.get(id)?.kind === 'foundation' ? PROUD : 0;
-      all.set(id, list.map((x) => ({ ...spot(v3(x.p.x, x.p.y + lift, x.p.z), x.q), tint: x.tint, batches: (x.model === 'glass.pane' ? clear : b).levels(x.model) })));
+      all.set(id, list.map((x) => ({ ...spot(v3(x.p.x, x.p.y + lift, x.p.z), x.q), tint: x.tint, model: x.model, batches: (x.model === GLASS ? clear : b).levels(x.model) })));
     }
     return all;
   }

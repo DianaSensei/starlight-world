@@ -318,6 +318,13 @@ export class Batch {
     if (this.sight) this.near = Math.min(this.near, this.sight.off(p, this.held !== null) / size - this.reach);
     this.n++;
   }
+  /** Its shader is made ready now, before the first copy is there. */
+  ready(): void {
+    this.bound = this.cap;
+    this.mesh.thinInstanceSetBuffer('matrix', this.mat, 16, false);
+    this.mesh.thinInstanceSetBuffer('iPaint', this.paint, 4, false);
+    this.mesh.thinInstanceSetBuffer('iFx', this.fx, 4, false);
+  }
   end(): void {
     if (this.held && !this.sorting) return void (this.seen = -1);
     const m = this.mesh;

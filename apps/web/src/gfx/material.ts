@@ -75,6 +75,26 @@ const GONE = `
 if(vGate<1.&&vL.y>${TOP.low.toFixed(2)}&&(vL.y>3.8||abs(abs(vL.x)-2.3)>.18)&&fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>=vGate)discard;
 #endif
 `;
+/**
+ * What stands between the lens and the bean, and what the lens itself is in, is gone in a fine grain: the lens need not come in for it. All of it is
+ * there again so far from the line between the two, as a share of the first of these near the lens and of the second near the bean, and so near the bean, m.
+ */
+export const SEE = { lens: 0.5, bean: 1, gone: 0.6, whole: 1.15, front: 0.75, there: 0.4, close: 0.45, off: 1.2 };
+/** How much of something there is at a place `p` for a lens at `eye` that looks at a bean at `at`, 0..1; the shader reckons the same for itself. */
+export function seenOf(p: Vec, eye: Vec, at: Vec): number {
+  const [px, py, pz, dx, dy, dz] = [p.x - eye.x, p.y - eye.y, p.z - eye.z, at.x - eye.x, at.y - eye.y, at.z - eye.z];
+  const long = Math.hypot(dx, dy, dz);
+  const along = (px * dx + py * dy + pz * dz) / long;
+  const off = Math.hypot(px - (dx * along) / long, py - (dy * along) / long, pz - (dz * along) / long) / (SEE.lens + (SEE.bean - SEE.lens) * Math.min(1, Math.max(0, along / long)));
+  return Math.min(Math.max(smoothstep(SEE.gone, SEE.whole, off), smoothstep(long - SEE.front, long - SEE.there, along)), smoothstep(SEE.close, SEE.off, Math.hypot(px, py, pz)));
+}
+const SEEN = `
+#ifdef KITSEE
+if(kitSee.w>0.){vec3 sp=vPositionW-vEyePosition.xyz;vec3 sd=kitSee.xyz-vEyePosition.xyz;float sl=length(sd);float st=dot(sp,sd)/sl;
+float sw=min(max(smoothstep(${SEE.gone.toFixed(2)},${SEE.whole.toFixed(2)},length(sp-sd*(st/sl))/mix(${SEE.lens.toFixed(2)},${SEE.bean.toFixed(2)},clamp(st/sl,0.,1.))),smoothstep(sl-${SEE.front.toFixed(2)},sl-${SEE.there.toFixed(2)},st)),smoothstep(${SEE.close.toFixed(2)},${SEE.off.toFixed(2)},length(sp)));
+if(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>=mix(1.,sw,kitSee.w))discard;}
+#endif
+`;
 /** Under water: weed leans with the current, more the farther it is from its root, and fish beat their tails as they go. */
 const DRIFT = `
 if(abs(kSurf.x-.785)<.004){vec3 dw=finalWorld[3].xyz;float dt=kitEnv.y;float dy=abs(position.y)*length(finalWorld[1].xyz);float da=dt*.75+dw.x*.33+dw.z*.21;
@@ -103,7 +123,6 @@ if(vF.w>=1.&&vS.z<.05&&abs(vS.x-.82)>.006){float big=airGrain(vL*1.9+vF.w*17.);f
  * faces of loose rocks, `KITLEAF` for leaves and grass, what the seasons do to them and the sun behind them, `KITGATE` for gates.
  */
 type Trait = 'KITROCK' | 'KITLEAF' | 'KITGATE';
-const TRAITS: readonly Trait[] = ['KITROCK', 'KITLEAF'];
 const traits = new WeakMap<AbstractMesh, ReadonlySet<Trait>>();
 /** `surf`: the surface of every corner; `withers`: the seasons change all of it. */
 export function traitsOf(surf: Float32Array, withers = false): Set<Trait> {
@@ -124,8 +143,11 @@ class KitPlugin extends SurfacePlugin {
   time = 0;
   /** Only an outline is left, like a soap bubble. */
   veil = false;
-  constructor(m: PBRMaterial, surf: Surfaces | null) {
-    super(m, 'Kit', surf, { KITWORN: false, KITROCK: true, KITLEAF: true, KITGATE: false });
+  /** The bean that the lens looks at, and how much it looks through what is in between, 0..1. */
+  readonly see = { x: 0, y: 0, z: 0, k: 0 };
+  /** `parts`: for what is in the way of the lens, parts of machines and houses, and nothing else. */
+  constructor(m: PBRMaterial, surf: Surfaces | null, private readonly parts = false) {
+    super(m, 'Kit', surf, { KITWORN: false, KITROCK: true, KITLEAF: true, KITGATE: false, KITSEE: false });
     this.detail = !!surf;
     this._enable(true);
   }
@@ -136,8 +158,11 @@ class KitPlugin extends SurfacePlugin {
     super.prepareDefines(d);
     d.KITWORN = this.worn;
     const has = mesh && traits.get(mesh);
-    for (const t of TRAITS) d[t] = has?.has(t) ?? true;
+    // One shader for all that is in the way, which is there before the first of it is. Houses have plants, but none is a rock.
+    d.KITROCK = !this.parts && (has?.has('KITROCK') ?? true);
+    d.KITLEAF = this.parts || (has?.has('KITLEAF') ?? true);
     d.KITGATE = has?.has('KITGATE') ?? false;
+    d.KITSEE = this.parts;
   }
   getClassName(): string {
     return 'KitPlugin';
@@ -146,11 +171,12 @@ class KitPlugin extends SurfacePlugin {
     a.push('kCol', 'kSurf', 'iPaint', 'iFx');
   }
   getUniforms(): { ubo: { name: string; size: number; type: string }[]; vertex: string; fragment: string } {
-    return { ubo: [{ name: 'kitEnv', size: 4, type: 'vec4' }], vertex: 'uniform vec4 kitEnv;', fragment: 'uniform vec4 kitEnv;' };
+    return { ubo: [{ name: 'kitEnv', size: 4, type: 'vec4' }, { name: 'kitSee', size: 4, type: 'vec4' }], vertex: 'uniform vec4 kitEnv;uniform vec4 kitSee;', fragment: 'uniform vec4 kitEnv;uniform vec4 kitSee;' };
   }
   bindForSubMesh(u: UniformBuffer): void {
     super.bindForSubMesh(u);
     u.updateFloat4('kitEnv', this.glow, this.time, this.veil ? 1 : 0, 0);
+    u.updateFloat4('kitSee', this.see.x, this.see.y, this.see.z, this.see.k);
   }
   getCustomCode(type: string): Record<string, string> | null {
     const vary = 'varying vec3 vK;varying vec4 vS;varying vec4 vP;varying vec4 vF;varying vec3 vL;varying vec3 vNL;\n#ifdef KITGATE\nvarying float vGate;\n#endif\n';
@@ -175,7 +201,7 @@ if(ly>=0.){vec4 a=textureGrad(surfA,vec3(q/tl,ly),qx/tl,qy/tl);vec4 b=textureGra
  vec3 t=a.rgb*a.rgb;if(ly<.5){surfaceAlbedo=mix(surfaceAlbedo,vK*vec3(.9,.82,.82),step(.98,vS.w)*.32);surfaceAlbedo*=.45+2.6*t.g;}else surfaceAlbedo*=mix(vec3(1.),t/(ly>7.5?.74:ly>6.5?.68:.72),amt);kR=(b.z-.8)*amt*.5;kB=(b.xy*2.-1.)*bmp;kQ=vec4(qx,qy)/tl;}${WORN}`;
     return {
       CUSTOM_FRAGMENT_DEFINITIONS: `${vary}${this.detail ? `${SURFACES}float kR=0.;vec2 kB=vec2(0.);vec4 kQ=vec4(0.);\n#ifdef KITROCK\nvec3 kG=vec3(0.);${CRAG}\n#endif\n` : 'float kR=0.;'}float kPap=0.;`,
-      CUSTOM_FRAGMENT_UPDATE_ALBEDO: `${GONE}
+      CUSTOM_FRAGMENT_UPDATE_ALBEDO: `${GONE}${SEEN}
 surfaceAlbedo=vK*mix(vec3(1.),vP.rgb,vS.w);
 // Paper shells are deeper in colour towards the foot, so they read as round in flat light.
 kPap=step(.84,vS.x)*step(.3,vS.z);float kv=smoothstep(-.34,.3,vL.y);kPap*=1.-kv;surfaceAlbedo*=mix(vec3(1.),vec3(.74,.62,.66),kPap);
@@ -229,19 +255,21 @@ finalEmissive+=vF.y>0.?vec3(vF.y*.25):vec3(1.,.62,.2)*-vF.y*(.12+1.5*(1.-face)*(
 export interface KitMaterial {
   mat: PBRMaterial;
   set(glow: number, time: number): void;
+  /** Which bean the lens looks at, and how much it looks through what is in between, 0..1. */
+  see(at: Vec, k: number): void;
   /** Leaves only the outline. */
   thin(): void;
   /** Whether surfaces show grain, wear and dirt to an eye close by. */
   wear(on: boolean): void;
 }
-export function kitMaterial(scene: Scene, air: Air, surf: Surfaces | null, name = 'kit'): KitMaterial {
+export function kitMaterial(scene: Scene, air: Air, surf: Surfaces | null, name = 'kit', parts = false): KitMaterial {
   const m = new PBRMaterial(name, scene);
   m.albedoColor = Color3.White();
   m.metallic = 0;
   m.roughness = 1;
   m.maxSimultaneousLights = 2;
   m.environmentIntensity = 1;
-  const p = new KitPlugin(m, surf);
+  const p = new KitPlugin(m, surf, parts);
   breathe(m, air, { bare: 'vF.z>3.5?0.:vF.z' });
   return {
     mat: m,
@@ -249,6 +277,7 @@ export function kitMaterial(scene: Scene, air: Air, surf: Surfaces | null, name 
       p.glow = glow;
       p.time = time;
     },
+    see: (at, k) => void Object.assign(p.see, { x: at.x, y: at.y, z: at.z, k }),
     thin: () => void (p.veil = true),
     wear(on) {
       p.worn = on;
