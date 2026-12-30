@@ -86,16 +86,21 @@ async function boot(): Promise<void> {
   const drawn = performance.now();
   const fault = faultLog('a frame failed');
   stage.engine.runRenderLoop(() => {
+    const from = performance.now();
+    // The engine asks for the next frame only after a good one: without these the picture would stand still for ever.
     try {
-      const from = performance.now();
       stage.begin();
       app.frame(Math.min(0.1, stage.pace.step / 1000));
       falls.update(stage.camera.position, stage.sky.state);
       land.fit(stage.sight);
+    } catch (e) {
+      fault(e);
+    }
+    // Trouble on the way that comes back with every frame must not keep the picture from being drawn.
+    try {
       app.render();
       stage.pace.took = performance.now() - from;
     } catch (e) {
-      // The engine asks for the next frame only after a good one: without this the picture would stand still for ever.
       fault(e);
     }
     // The first frames lack whatever the graphics card is still translating, so the page keeps its cover until all is there.

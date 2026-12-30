@@ -2,7 +2,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { Host, Mirror } from '@starlight/net';
 import { buildPreset, dist, toBlueprint, v3, type Vec } from '@starlight/sim';
 import { expect, test } from 'vitest';
-import { landing } from './carry';
+import { landing, lostAt, type Landing } from './carry';
 import { Reach } from './reach';
 
 test('goods for a boat never land on the posts of its propellers for somebody who looks past it', async () => {
@@ -55,3 +55,21 @@ test('goods for a boat never land on the posts of its propellers for somebody wh
   // From most of these places it does go on board.
   expect(on).toBeGreaterThan(500);
 }, 20000);
+
+test('what spoils is not left on the water, but on dry ground, on a bed and in the ring from any height', () => {
+  const me = v3(0, 5, 0);
+  const there = (foot: number, more: Partial<Landing> = {}): Landing => ({ at: v3(1, foot + 0.3, 0), foot: v3(1, foot, 0), q: { x: 0, y: 0, z: 0, w: 1 }, r: 0.3, home: false, ...more });
+  const lost = (ground: number, l: Landing | null, y = 5): boolean => lostAt({ at: () => ground }, { ...me, y }, l);
+  // Standing on the deck of a van, high above the ground of the hill.
+  for (const below of [0.6, 1.22, 1.37, 1.9]) expect(lost(5 - below, there(5 - below))).toBe(false);
+  // From the quay down to the float of a boat, with the sea under it.
+  expect(lost(-3.2, there(0.25), 1.62)).toBe(true);
+  expect(lost(-3.2, there(0.25, { yaw: 0 }), 1.62)).toBe(false);
+  expect(lost(-3.2, there(0.25, { home: true }), 1.62)).toBe(false);
+  // A quay stands in the sea, too.
+  expect(lost(-3.2, there(1.02), 1.62)).toBe(false);
+  // Swimming; where it is shallow it can stand.
+  expect(lost(-3.2, there(-0.08), -0.8)).toBe(true);
+  expect(lost(-0.3, there(-0.08), -0.1)).toBe(false);
+  expect(lost(-3.2, null, 1.62)).toBe(true);
+});

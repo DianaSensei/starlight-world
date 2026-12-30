@@ -9,7 +9,7 @@ import { partPose } from '../view/machines';
 import type { Board, Foot, Lead } from './bridge';
 import type { Eye } from './camera';
 import { aboutMachine } from './about';
-import { flight, landing, roomElsewhere, type Landing } from './carry';
+import { flight, landing, lostAt, roomElsewhere, type Landing } from './carry';
 import { lacking, offer } from './cost';
 import { beside, fit, OUT, seek } from './fit';
 import { hauling } from './haul';
@@ -17,7 +17,7 @@ import { below, BUMPS, parked, pick, taken, type Hit } from './pick';
 import { astray, meant, Planning } from './planning';
 import { adrift, belly, pierSpot, Slowly, spanOf, strengthOf, type PlaceCmd, type Pull, type Strength } from './pull';
 import { ponding } from './pond';
-import { emptyBoxes, markOf, Reach, spoils } from './reach';
+import { boxBy, emptyBoxes, markOf, Reach, spoils } from './reach';
 import { knotOn, meantRope, ropeNear, ropeOnMe, ropeWork, underfoot, type RopeWork } from './rope';
 import { aboutThing, strong, type Say } from './things';
 import { myCloth, potting } from './pots';
@@ -701,6 +701,12 @@ export class Hands {
           return;
         }
         this.land = landing(m, this.terrain, view.nodes, this.me, this.eye.yaw, hit, it);
+        if (spoils(it.kind) && lostAt(this.terrain, this.me, this.land) && boxBy(m, this.me)) {
+          // The key came a step too early for the box, or one too late.
+          this.tip = { title: name, lines: ['Lại gần thùng giữ nhiệt rồi bấm E để cất vào'], keys: [THROW] };
+          this.cmd = this.land = null;
+          return;
+        }
         if (!this.land) return;
         this.cmd = { c: 'drop', at: this.land.at, yaw: this.land.yaw };
         if (hit?.t === 'part' && !hit.con.anchored && this.land.yaw === undefined && this.land.r < 0.25) {
