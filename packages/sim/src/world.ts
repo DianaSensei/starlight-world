@@ -664,6 +664,9 @@ export class World {
     this.letGo(p);
     free(this, p);
     p.seat = { c, p: part };
+    // Out of the water straight into a boat: nothing else looks at that while it sits.
+    p.swim = false;
+    if (p.dive) p.dive.under = false;
     p.collider.setSensor(true);
     p.body.setGravityScale(0, true);
     return true;

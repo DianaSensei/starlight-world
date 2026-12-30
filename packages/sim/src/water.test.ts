@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { Builder } from './builder';
 import type { Player } from './players';
-import { drive, drop, makeWorld, pilot, run } from './testkit';
+import { drive, drop, find, makeWorld, pilot, run } from './testkit';
 import { HARBOURS, QUAY_H } from './terrain';
 import { rotate, v3 } from './math';
 
@@ -41,6 +41,29 @@ test('a swimmer climbs aboard a raft, but not up a cliff', async () => {
   p.input.mz = -1;
   run(w, 3);
   expect(pos(p).y).toBeLessThan(1);
+  w.dispose();
+});
+
+test('whoever gets out of the water straight into a seat does not swim any more', async () => {
+  const w = await makeWorld();
+  const p = w.addPlayer(1, 'Thử', 1);
+  const raft = new Builder();
+  raft.box('float', -2, 0, -2, 2, 0, 2);
+  raft.put('seat', 0, 1, 0, { yaw: 1 });
+  const c = drop(w, raft.con, 140, 0, 100);
+  run(w, 2);
+  const at = w.machines.get(c.id)!.posOf(find(c, 'seat'));
+  for (const down of [0, 1]) {
+    p.body.setTranslation(v3(at.x - 3, -0.1, at.z), true);
+    p.input.drive.down = down;
+    run(w, 1.5);
+    expect([p.swim, !!p.dive?.under]).toEqual([true, down > 0]);
+    expect(w.sit(p, c.id, find(c, 'seat').id)).toBe(true);
+    p.input.drive.down = 0;
+    run(w, 1);
+    expect([p.swim, !!p.dive?.under]).toEqual([false, false]);
+    w.standUp(p);
+  }
   w.dispose();
 });
 
