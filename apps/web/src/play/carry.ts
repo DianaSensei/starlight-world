@@ -96,6 +96,10 @@ function footing(m: Mirror, terrain: Terrain, me: Vec, x: number, z: number, r: 
   p.y = y;
   return y > me.y + 1.1 || y < me.y - 2 || Math.hypot(p.x - me.x, y + r - me.y, p.z - me.z) > PUT_REACH + 0.4 ? null : { p, on: !!mid.on };
 }
+/** So far below the middle of the bean nobody sets it down any more, so low over the sea there is but water and floats, and in water up to there it can still stand, m. */
+const BELOW = 1.3;
+const RIM = 0.6;
+const WADE = 0.4;
 /** To either side when there is no room ahead, radians. */
 const ASIDE = [0, 0.7, -0.7, 1.4, -1.4];
 
@@ -142,6 +146,10 @@ export function landing(m: Mirror, terrain: Terrain, nodes: readonly ResourceNod
   }
   return null;
 }
+
+/** Nowhere to leave what spoils: no place at all, only water, or the rim of a boat with water under it, be it far below or right at the surface. A bed is a place, and so are dry ground and the ring it is brought to. */
+export const lostAt = (terrain: Pick<Terrain, 'at'>, me: Vec, l: Landing | null): boolean =>
+  !l || (l.yaw === undefined && !l.home && (l.foot.y < me.y - BELOW || l.foot.y < RIM) && terrain.at(l.foot.x, l.foot.z) < l.foot.y - WADE);
 
 /** The path something thrown now would take, up to the first thing in its way. */
 export function flight(m: Mirror, terrain: Terrain, from: Vec, own: Vec, yaw: number, pitch: number, what: ItemView | 'friend', strong: boolean): Vec[] {
