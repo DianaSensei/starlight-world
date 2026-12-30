@@ -29,6 +29,7 @@ function aboutGoods(m: Mirror, id: number): Say {
   const it = m.items.get(id);
   if (!it) return { tip: null, cmd: null };
   const d = cargoDef(it.kind as CargoKind);
+  if (it.kind === 'turtle') return { tip: { title: d.name, lines: [d.text], keys: [['E', 'Bế lên']] }, cmd: { c: 'grab', item: id } };
   if (isCritter(it.kind)) {
     const rice = m.town?.sandbox || !!m.town?.bag.rice;
     return { tip: { title: d.name, lines: it.ear ? [d.text, `Quen chuông ${earNames(it.ear)}.`] : [d.text], keys: [['E', 'Bế lên'], ['G', rice ? 'Cho ăn gạo' : 'Cho ăn (hết gạo)']] }, cmd: { c: 'grab', item: id } };

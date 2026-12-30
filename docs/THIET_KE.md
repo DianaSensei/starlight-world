@@ -113,10 +113,26 @@ Bấm I là có cần. Luật ở `packages/sim/src/angling.ts` (quăng, cắn, 
 
 Tab "Khám phá" trong Sổ đơn (J). Luật ở `packages/sim/src/journal.ts` và `sights.ts`, trang ở `ui/journal.ts`, hình ở `tools/art/finds.py`.
 
-- **106 điều để tìm ra**, chia năm trang: Biển, Trời, Đất, Thú vật, Ảnh. Chưa ai tìm ra thì chỉ thấy bóng và một câu gợi ý; câu đó tả một tình huống chứ không chỉ cách làm. Tìm ra rồi thì đọc lại được phần giải thích bất cứ lúc nào, vì tấm thẻ hiện lúc phát hiện chỉ ở trên màn hình vài giây.
+- **109 điều để tìm ra**, chia năm trang: Biển, Trời, Đất, Thú vật, Ảnh. Chưa ai tìm ra thì chỉ thấy bóng và một câu gợi ý; câu đó tả một tình huống chứ không chỉ cách làm. Tìm ra rồi thì đọc lại được phần giải thích bất cứ lúc nào, vì tấm thẻ hiện lúc phát hiện chỉ ở trên màn hình vài giây.
 - **Việc ngoài trời không cần đơn hàng**: lên Đảo Mây, cưỡi cột khí nóng, lượn hơn 120 m, lăn hơn 65 km/giờ, ngắm cầu vồng (phải đứng quay lưng về mặt trời), ném bạn hơn 8 m, bay bằng ghế lái, ra khơi.
 - **Đếm chung**: đốm lửa, ngọc trai, huy chương vàng, công thức, mũ, bạn thân; bên dưới là 14 người trong phố với số tim của từng người.
 - Thêm một phát hiện: ghi một dòng vào `FINDS`, vẽ một hình `j_…`, rồi gọi `g.discover('tên')` ở chỗ luật xảy ra. Test `journal.test.ts` báo khi thiếu một trong ba thứ.
+
+## Bản đồ
+
+Bấm M (trên điện thoại chạm nút Bản đồ). Khung ở `ui/chart.ts`, luật về dấu và chữ ở `ui/marks.ts`, có test riêng.
+
+- **Nền là ảnh chụp chính quần đảo trong game từ trên cao**, một tấm ban ngày, một tấm ban đêm, hoà vào nhau theo giờ trong phố. `node tools/play/chart.mjs` chụp lại cả hai; chạy lại mỗi khi đất hay nhà cửa thay đổi.
+- **Mọi thứ người chơi xây** được vẽ đè lên ảnh theo đúng màu sơn, nên cây cầu mới hay cả con đường tự dựng đều thấy trên bản đồ.
+- **Dấu**: mình (mũi tên xoay theo hướng nhìn), bạn bè, người có việc nhờ, nơi lấy và giao hàng, xe thuyền máy bay, đường đua, rạn san hô. Chưa lặn lần nào thì rạn chỉ là "Vùng nước lạ". Chỗ nào chật thì chữ kém quan trọng nhường chỗ, không bao giờ chồng lên nhau.
+- **Cắm cờ** ở một nơi, một chiếc xe hay một điểm bất kỳ: trên đường đi có biển chỉ về đó, cắm vào thuyền trôi thì cờ trôi theo. Tới nơi thì cờ tự nhổ. "Chỉ cho bạn" làm cả nhóm thấy chỗ đó trong vài giây.
+
+## Hai hòn nhỏ
+
+Đất ở `ISLETS` trong `packages/sim/src/terrain.ts`, mô hình ở `tools/art/islets.py`. Ngoài đó không có điện lưới (`onGrid`): trạm sạc không ra điện, pin cũng không tự đầy.
+
+- **Hòn Hải Đăng** (phía bắc Bến Xưởng). Ngọn đèn cần 200 W, lấy từ máy phát và bình trữ điện đứng trong vòng 9 m quanh chân tháp (`lighthouse.ts`). Đủ 92 % là sáng. Tuabin lúc có lúc không, pin mặt trời chỉ có ban ngày, nên muốn sáng cả đêm phải có chỗ trữ. Sáng từ 90 % đêm trở lên thì phố nhận 30 Xu. Cầu thang đá xoắn một vòng lên ban công. Chùm sáng quay một vòng 26 giây, sáng dần rồi tắt dần chứ không nháy, và mờ hẳn khi chiếu thẳng vào mắt (`gfx/beam.ts`).
+- **Cồn Rùa** (phía nam con kênh). Sau 19 giờ 24, hễ có người tới gần thì tám rùa con chui lên và bò về chỗ sáng nhất (`turtles.ts`). Đèn phố nặng bằng một ngọn đèn cách 17 m, nên để mặc thì cả đàn mắc ở hàng cọc phía phố. Đèn trên thuyền, đèn tự dựng, sao rơi, cá lồng đèn, diều đèn và lồng đèn cầm tay đều kéo được chúng; độ sáng giảm theo bình phương khoảng cách. Bế từng con ra nước cũng được. Mỗi con ra tới biển được 6 Xu, trả khi đủ tám con hoặc lúc trời sáng.
 
 ## Máy ảnh
 

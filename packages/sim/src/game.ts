@@ -44,6 +44,8 @@ import { beat } from './drum';
 import { photo } from './snaps';
 import { stepRoll } from './roll';
 import { keep } from './strain';
+import { newWatch, stepLighthouse, type Lamp, type Watch } from './lighthouse';
+import { broodOf, newClutch, stepTurtles, type Brood, type Clutch } from './turtles';
 import { cheer, stepSalute } from './salute';
 import { scoopSnow, stepSnow, type Ball } from './snowball';
 import { stepBells, tollBy } from './tolls';
@@ -106,7 +108,10 @@ export interface TownState {
   gem?: boolean;
   /** A bell that the dragon answers. */
   answer?: Answer;
-  stats: { delivered: number; placed: number; earned: number; stars?: number; /** Most pairs of poles danced through in a row. */ sap?: number; /** Most games of tug of war won in a row. */ tug?: number; /** Clay pots broken blindfold, and the quickest one, s. */ pots?: number; /** Lettuces that lions have eaten. */ luck?: number; /** How high a kite has flown above the hands that held it, m. */ kite?: number; potIn?: number; /** Buried jars found by pigs. */ jars?: number; /** Highest leap off the stair of jellyfish, metres. */ leap?: number; /** Longest throw of a bean, and jump off a rope, m. */ toss?: number; swing?: number; /** Briefs by their medal, 1 bronze to 3 gold. */ briefs?: number[] };
+  lamp: Lamp;
+  /** The turtles that hatched tonight; nothing by day. */
+  brood?: Brood;
+  stats: { delivered: number; placed: number; earned: number; stars?: number; /** Most pairs of poles danced through in a row. */ sap?: number; /** Most games of tug of war won in a row. */ tug?: number; /** Clay pots broken blindfold, and the quickest one, s. */ pots?: number; /** Lettuces that lions have eaten. */ luck?: number; /** Nights the lighthouse burned right through. */ lamp?: number; /** Turtles that reached the sea. */ turtles?: number; /** How high a kite has flown above the hands that held it, m. */ kite?: number; potIn?: number; /** Buried jars found by pigs. */ jars?: number; /** Highest leap off the stair of jellyfish, metres. */ leap?: number; /** Longest throw of a bean, and jump off a rope, m. */ toss?: number; swing?: number; /** Briefs by their medal, 1 bronze to 3 gold. */ briefs?: number[] };
 }
 export interface Note {
   /** 0 = everyone. */
@@ -165,6 +170,11 @@ export class Game {
   chest?: Chest;
   /** Sunken chests opened so far, and where the next one is. */
   sunk: ChestSave = { n: 0, day: -1 };
+  /** The lighthouse, and how this night has gone for it. */
+  lamp: Lamp = { w: 0, wh: 0, lit: false };
+  /** The turtles of this night. */
+  clutch: Clutch = newClutch();
+  watch: Watch = newWatch();
   /** Snowballs, by their number among the goods. */
   readonly snow = new Map<number, Ball>();
   /** Last night a star fell in. */
@@ -247,7 +257,7 @@ export class Game {
 
   state(): TownState {
     return {
-      xu: this.xu, level: this.level, bag: { ...this.bag }, done: [...this.done], found: [...this.found], taken: { ...this.taken }, sandbox: this.sandbox, wish: this.world.wish, deeds: { own: this.deeds.own, folk: this.deeds.folk.map((f) => ({ name: f.name, pals: [...f.pals] })) }, today: { day: this.today.day, best: { ...this.today.best } }, flames: [...this.flames], pearls: [...this.pearls], best: { ...this.best }, hats: [...this.hats], bonds: { ...this.bonds }, book: { ...this.book }, stats: { ...this.stats }, sap: this.world.sap?.at, carp: this.carp, dragon: this.dragon, gem: this.gem, answer: this.world.dragon?.answer,
+      xu: this.xu, level: this.level, bag: { ...this.bag }, done: [...this.done], found: [...this.found], taken: { ...this.taken }, sandbox: this.sandbox, wish: this.world.wish, deeds: { own: this.deeds.own, folk: this.deeds.folk.map((f) => ({ name: f.name, pals: [...f.pals] })) }, today: { day: this.today.day, best: { ...this.today.best } }, flames: [...this.flames], pearls: [...this.pearls], best: { ...this.best }, hats: [...this.hats], bonds: { ...this.bonds }, book: { ...this.book }, stats: { ...this.stats }, sap: this.world.sap?.at, carp: this.carp, dragon: this.dragon, gem: this.gem, answer: this.world.dragon?.answer, lamp: { ...this.lamp }, brood: broodOf(this.clutch),
       orders: this.active.map((a) => ({
         id: a.def.id, title: a.def.title, who: a.def.who, text: a.def.text, tip: a.def.tip, done: a.done, to: a.def.to, from: a.def.from, xu: a.def.xu, brief: a.def.brief, t0: a.trek?.t0, now: a.now, night: a.night, day: a.day, story: !!a.def.story, items: [...a.items],
         total: a.def.kind === 'deliver' ? a.def.cargo!.reduce((s, c) => s + c.n, 0) : a.def.goal!,
@@ -746,6 +756,8 @@ export class Game {
     if (this.world.tick % 30 === 19) stepTrade(this, 0.5);
     if (this.world.tick % 30 === 23) stepMates(this, 0.5);
     if (this.world.tick % 30 === 25) stepStale(this, 0.5);
+    if (this.world.tick % 30 === 27) stepLighthouse(this, 0.5);
+    if (this.world.tick % 30 === 17) stepTurtles(this);
     if (this.world.tick % 15 === 11) stepSights(this, 0.25);
     if (this.world.tick % 6 === 4) stepReef(this, DT * 6);
     if (this.world.tick % 6 === 5) stepWreck(this, DT * 6);

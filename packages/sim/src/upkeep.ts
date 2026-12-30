@@ -1,4 +1,5 @@
 import { dist } from './math';
+import { onGrid } from './terrain';
 import type { World } from './world';
 
 /** Twice a second: clears away what fell off the map, lets resources grow back and charges parked machines. */
@@ -23,6 +24,7 @@ export function upkeep(w: World): void {
     for (const p of s.con.parts) {
       if (p.kind !== 'charger') continue;
       const at = s.posOf(p);
+      if (!onGrid(at.x, at.z)) continue;
       for (const m of w.machines.values()) if (m !== s && m.capacity > 0 && dist(m.posOf(m.con.parts[0]), at) < 6) m.charge(20);
     }
   }

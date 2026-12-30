@@ -3,6 +3,7 @@ import { loadCatch, saveCatch, type Book, type CatchSave } from './catch';
 import type { Construct, Part, Pose } from './construct';
 import type { Bond } from './bonds';
 import { buried, settleHerd } from './critters';
+import { newClutch } from './turtles';
 import { CLAMS } from './dive';
 import type { ChestSave } from './wreck';
 import { FLAME_STEP, FLAMES } from './flames';
@@ -33,6 +34,8 @@ export interface SaveData {
   flames?: number[];
   pearls?: number[];
   sunk?: ChestSave;
+  /** The last night on which turtles hatched. */
+  hatched?: number;
   best?: Record<string, Best>;
   hats?: string[];
   carp?: Feast;
@@ -67,7 +70,7 @@ export function saveGame(g: Game): SaveData {
   const w = g.world;
   for (const m of w.machines.values()) if (m.con.live) m.savePoses();
   return {
-    v: 1, time: w.time, xu: g.xu, level: g.level, bag: g.bag, done: g.done, found: g.found, taken: g.taken, sandbox: g.sandbox, wish: w.wish, flames: [...g.flames], pearls: [...g.pearls], sunk: g.sunk, best: g.best, hats: g.hats, carp: g.carp, dragon: g.dragon, gem: g.gem, starNight: g.starNight, star: saveStar(g), herd: g.herd.map((i) => w.itemPos(i)), ears: g.herd.map((i) => earSave(g.minds.get(i)?.ear)), dug: { day: g.dug.day, got: g.dug.got }, stats: g.stats, offers: g.offers,
+    v: 1, time: w.time, xu: g.xu, level: g.level, bag: g.bag, done: g.done, found: g.found, taken: g.taken, sandbox: g.sandbox, wish: w.wish, flames: [...g.flames], pearls: [...g.pearls], sunk: g.sunk, hatched: g.clutch.night, best: g.best, hats: g.hats, carp: g.carp, dragon: g.dragon, gem: g.gem, starNight: g.starNight, star: saveStar(g), herd: g.herd.map((i) => w.itemPos(i)), ears: g.herd.map((i) => earSave(g.minds.get(i)?.ear)), dug: { day: g.dug.day, got: g.dug.got }, stats: g.stats, offers: g.offers,
     today: g.today, deeds: g.deeds, marks: g.marks, bonds: g.bonds, book: g.book, catch: saveCatch(g), ropes: saveRopes(w),
     active: g.active.map((a) => ({ def: a.def, done: a.done, t0: a.trek?.t0, night: a.night, day: a.day, items: a.items.flatMap((i) => {
       const it = w.items.get(i);
@@ -117,6 +120,7 @@ export function loadGame(g: Game, s: SaveData): void {
   loadCatch(g, s.catch ?? [], ids);
   if (s.star) loadStar(g, s.star, ids);
   if (s.herd) settleHerd(g, s.herd);
+  g.clutch = newClutch(s.hatched);
   s.ears?.forEach((e, n) => Object.assign(g.minds.get(g.herd[n]) ?? {}, { ear: newEar(e) }));
   if (s.dug) g.dug = { day: s.dug.day, got: [...s.dug.got], at: buried(w.terrain, s.dug.day) };
   g.changed = true;
