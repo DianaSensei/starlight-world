@@ -82,5 +82,7 @@ export class Soar {
     return this.was!.v;
   }
 }
+/** Down to a place on the ground, high enough on the way to be clear of all that stands around it. */
+export const landward = (name: string, p: Vec, over = 14): Aloft => ({ name, ring: p, r: 4, over, down: 0.9, middle: p, clear: 0 });
 /** Where the machine stands over: the sky island. */
 export const skyward = (zone: { x: number; y: number; z: number; r: number }, pad: { x: number; z: number; r: number }): Aloft => ({ name: 'Đảo Mây', over: 7, down: 2.5, ring: v3(zone.x, zone.y, zone.z), r: zone.r, middle: v3(pad.x, zone.y, pad.z), clear: pad.r + 5 });

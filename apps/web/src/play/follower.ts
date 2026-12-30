@@ -83,7 +83,7 @@ export function town(id: string, guide: (t: Terrain) => Guide, names = ['Đậu'
     wait(60 * 90, () => {
       if (w.tick % 10 === 0 && (a = who.next(1 / 6))) saw?.(a);
       const drive = (bean.input.drive = { fwd: 0, turn: 0, act: 0, down: 0 });
-      if (!a?.sign) return true;
+      if (!a?.sign || /xuống (máy|xe) trước/.test(words(a))) return true;
       if (/[Gg]iữ Space/.test(words(a))) drive.act = 1;
       else if (/[Gg]iữ C/.test(words(a))) drive.down = 1;
       else if (a.sign.text !== 'Buông tay ra') {

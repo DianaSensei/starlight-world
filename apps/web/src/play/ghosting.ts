@@ -4,7 +4,7 @@ import { partPose } from '../view/machines';
 import { HIGH, signAt, take, type Aid, type Asked } from './bridge';
 import { GRIPS, Carting, mouths, type Cart, type Hold } from './carting';
 import { friends } from './friends';
-import { Soar } from './soar';
+import { landward, Soar } from './soar';
 import { homeward, onward, swims, type Trip } from './trips';
 
 const RING = ZONES.frost;
@@ -31,9 +31,8 @@ const ride = {
   could: (parts) => flies(parts) && parts.some((p) => p.kind === 'seat'), afloat: false, holds: 'floor', piece: 'thùng', keeps: '',
   stock: DEPOTS.home, road: [], rows: 0, past: 0, drive: '', arrive: '', near: 60,
 } satisfies Omit<Trip, 'yard'>;
-const sky = (name: string, p: Vec): NonNullable<Trip['aloft']> => ({ name, ring: p, r: 4, over: 14, down: 0.9, middle: p, clear: 0 });
-const OUT: Trip = { ...ride, yard: YARD, spare: v3(-64, 3, 52), aloft: sky('Đảo Băng', LANDS) };
-const BACK: Trip = { ...ride, yard: LANDS, aloft: sky('Bến Xưởng', YARD) };
+const OUT: Trip = { ...ride, yard: YARD, spare: v3(-64, 3, 52), aloft: landward('Đảo Băng', LANDS) };
+const BACK: Trip = { ...ride, yard: LANDS, aloft: landward('Bến Xưởng', YARD) };
 const POST: Trip = {
   ...ride, plan: 'ghost', name: 'Máy bay tự lái', short: 'máy tự lái', needs: 'tám quạt đẩy quay lên trời, con quay, bộ lái tự động, pin và tay kẹp dưới bụng',
   could: (parts) => (flies(parts) || parts.some((p) => p.kind === 'float')) && ['autopilot', 'clamp'].every((k) => parts.some((p) => p.kind === k)), holds: 'clamp', yard: v3(-72, 3, 40), spare: v3(-62, 3, 42), near: undefined, pilot: true,

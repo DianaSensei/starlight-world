@@ -7,7 +7,7 @@ import { Bearing } from './bearing';
 import { friends, sitter } from './friends';
 import { belly, pierSpot, Slowly } from './pull';
 import { emptyBoxes } from './reach';
-import { Soar } from './soar';
+import { landward, Soar } from './soar';
 import { homeward, onward, TRIPS, type Trip } from './trips';
 
 /** What the hands are busy with, and the machine the player sits in. */
@@ -25,8 +25,11 @@ const NEAR = 15;
 const FAR = 40;
 /** What flies has to lift this much more than itself, kg. */
 const SPARES = 12;
+/** Its middle no higher than this over the ground, m, what flies is down; and it stays so until it is above the second. */
+const DOWN = [1, 2.2] as const;
 /** A machine so far above or below cannot be got at, m. */
 const STOREY = 8;
+const leave = ({ afloat, aloft }: Trip): string => (afloat ? 'rời thuyền' : aloft ? 'xuống máy' : 'xuống xe');
 const capital = (s: string): string => s[0].toUpperCase() + s.slice(1);
 /** Crates and melons swim: whatever fell off the boat is fished out again. Lower than that it has sunk, m. */
 const ADRIFT = -0.6;
@@ -92,10 +95,14 @@ export class Carting {
   private roomAt = -1;
   private readonly cost: Bag;
   private readonly soar: Soar | null;
+  /** Back to the goods, for what flies. */
+  private readonly home: Soar | null;
+  private landed = false;
 
   constructor(private readonly terrain: Terrain, private readonly trip: Trip = TRIPS[0]) {
     this.cost = blueprintCost(presetPlan(trip.plan));
     this.soar = trip.aloft ? new Soar(trip.aloft) : null;
+    this.home = trip.aloft ? new Soar(landward('Bãi hàng', trip.yard)) : null;
   }
 
   /** `all`: what has still to be delivered. Without an aid there is nothing to say. */
@@ -122,7 +129,7 @@ export class Carting {
     if (cart?.load.size && hold.ride === cart.con && !this.lost(cart)) return late ?? this.spilt(m, cart, goods, time) ?? this.drive(m, cart, goods, asked.touch, time);
     // First out of the water, then the bridge.
     if (cart && hold.ride === cart.con && this.lost(cart)) return this.build(m, cart, time, asked, hold);
-    return (this.trip.rows ? this.floor(m, cart, time, asked, hold) : null) ?? this.build(m, cart, time, asked, hold) ?? (this.trip.holds === 'clamp' ? this.bite(m, cart!, goods, hold) : this.stow(m, cart!, goods, carry, me, hold, late));
+    return (this.trip.rows ? this.floor(m, cart, time, asked, hold) : null) ?? this.build(m, cart, time, asked, hold) ?? (this.trip.holds === 'clamp' ? this.bite(m, cart!, goods, hold) : this.fetch(cart!, goods, m, asked.touch, time, hold) ?? this.stow(m, cart!, goods, carry, me, hold, late));
   }
 
   /** The machine it goes by, or what has to be done first to have one that goes. */
@@ -232,6 +239,19 @@ export class Carting {
     return this.trip.afloat ? p.y > DRY : p.y < 1.4 && this.terrain.ground(p.x, 4, p.z) < 1;
   }
 
+  /** Whoever comes back through the air for goods that are still there is brought down first: up there nobody gets out. */
+  private fetch(cart: Cart, goods: readonly number[], m: Mirror, touch: boolean, time: number, hold: Hold): Aid | null {
+    const { p } = cart;
+    if (!this.home || hold.ride !== cart.con || !goods.length) return null;
+    const air = p.y - this.terrain.ground(p.x, p.y, p.z);
+    const by = goods.some((id) => {
+      const q = m.items.get(id)?.track.p;
+      return q && Math.hypot(q.x - p.x, q.z - p.z) < NEAR;
+    });
+    this.landed = by && air < DOWN[this.landed ? 1 : 0];
+    return this.landed ? null : this.home.next(p, air, time, touch, [`Còn ${goods.length} ${this.trip.piece} ở bãi. `], 'Đáp rồi, buông tay ra.');
+  }
+
   private stow(m: Mirror, cart: Cart, goods: readonly number[], carry: number, me: Vec, hold: Hold, late: Aid | null): Aid {
     const { trip } = this;
     const { short, piece } = trip;
@@ -261,7 +281,7 @@ export class Carting {
     const seat = partPose(cart.con, cart.seat!).p;
     const board = signAt('Lên lái', seat.x, seat.y + 1.3, seat.z);
     const driver = sitter(m, seat);
-    const off = trip.afloat ? 'rời thuyền' : 'xuống xe';
+    const off = leave(trip);
     if (next && beside && !hold.ride) return { sign: signAt(`Ôm ${piece} này`, next.x, next.y + 0.8, next.z), line: [`${capital(piece)} này nằm ngoài thùng giữ nhiệt. Bấm `, ['E'], ` ôm lên, nhìn vào thùng rồi bấm `, ['E'], ` để cất vào ${trip.keeps} (${n}/${all}).`] };
     if (next) return { sign: signAt(`Ôm ${piece} này`, next.x, next.y + 0.8, next.z), line: [`${boxes ? `Cất ${piece} vào thùng giữ nhiệt` : `Xếp ${piece === 'món' ? 'hàng' : piece} lên sàn ${short}`}: ${n}/${all}. `, ...(hold.ride ? ['Bấm ', ['E'], ` ${off} trước đã.`] : ['Bấm ', ['E'], ` để ôm từng ${piece}.`, ...(trip.beware ? [` ${trip.beware}`] : [])])] as Aid['line'] };
     if (driver && left && Math.hypot(me.x - cart.p.x, me.z - cart.p.z) > NEAR) return { line: [`${driver.name} chở chuyến này rồi, còn ${left} ${piece} cho chuyến sau. Đợi ${short} quay về rồi xếp tiếp.`] };
@@ -326,7 +346,7 @@ export class Carting {
       const q = m.items.get(id)?.track.p;
       return q && !load.has(id) && !this.held.has(id) && Math.hypot(q.x - p.x, q.z - p.z) < NEAR;
     }).length;
-    const has: Aid['line'] = loose ? [`Mới cất ${load.size - loose}/${goods.length} ${trip.piece} vào thùng giữ nhiệt, ${loose} ${trip.piece} còn nằm ngoài. Bấm `, ['E'], ` ${trip.afloat ? 'rời thuyền' : 'xuống xe'}, cất nốt cho khỏi hỏng. `] : rest ? [`Mới xếp ${load.size}/${goods.length} ${trip.piece}, còn ${rest} ở gần đây. Bấm `, ['E'], ' xuống xếp nốt, hoặc chở chuyến sau. '] : [`Chở ${load.size}/${goods.length} ${trip.piece}. `];
+    const has: Aid['line'] = loose ? [`Mới cất ${load.size - loose}/${goods.length} ${trip.piece} vào thùng giữ nhiệt, ${loose} ${trip.piece} còn nằm ngoài. Bấm `, ['E'], ` ${leave(trip)}, cất nốt cho khỏi hỏng. `] : rest ? [`Mới xếp ${load.size}/${goods.length} ${trip.piece}, còn ${rest} ở gần đây. Bấm `, ['E'], ' xuống xếp nốt, hoặc chở chuyến sau. '] : [`Chở ${load.size}/${goods.length} ${trip.piece}. `];
     if (this.soar) return this.soar.next(p, p.y - this.terrain.ground(p.x, p.y, p.z), time, touch, has, trip.arrive);
     const to = onward(trip, p);
     if (to) {
