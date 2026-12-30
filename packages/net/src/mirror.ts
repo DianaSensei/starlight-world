@@ -133,6 +133,8 @@ export interface PlayerView {
   grounded: boolean;
   swim: boolean;
   seated: boolean;
+  /** Since then it sits, or did last, by the time of the world. */
+  sat: number;
   freezing: boolean;
   hot: boolean;
   spicy: boolean;
@@ -305,7 +307,9 @@ export class Mirror {
           v.pitch = p[5];
           v.grounded = (p[6] & 1) > 0;
           v.swim = (p[6] & 2) > 0;
-          v.seated = (p[6] & 4) > 0;
+          const sits = (p[6] & 4) > 0;
+          if (sits && !v.seated) v.sat = m.time;
+          v.seated = sits;
           v.freezing = (p[6] & 8) > 0;
           v.hot = (p[6] & 16) > 0;
           v.spicy = (p[6] & 32) > 0;
@@ -403,7 +407,7 @@ export class Mirror {
   private player(id: number): PlayerView {
     let v = this.players.get(id);
     if (!v) {
-      v = { id, name: '', color: 0, hat: '', folk: 0, away: false, track: new Track(), face: 0, faceNow: 0, pitch: 0, grounded: true, swim: false, seated: false, freezing: false, hot: false, spicy: false, soapy: false, sticky: false, held: false, lifting: false, glide: false, roll: false, dive: false, rides: false, flies: false, lamp: 0, strides: false, pulls: false, carry: 0, emote: 0, emoteAt: -99, haul: 0, rope: 0, rod: false };
+      v = { id, name: '', color: 0, hat: '', folk: 0, away: false, track: new Track(), face: 0, faceNow: 0, pitch: 0, grounded: true, swim: false, seated: false, sat: -99, freezing: false, hot: false, spicy: false, soapy: false, sticky: false, held: false, lifting: false, glide: false, roll: false, dive: false, rides: false, flies: false, lamp: 0, strides: false, pulls: false, carry: 0, emote: 0, emoteAt: -99, haul: 0, rope: 0, rod: false };
       this.players.set(id, v);
     }
     return v;

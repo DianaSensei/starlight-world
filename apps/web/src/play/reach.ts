@@ -17,12 +17,20 @@ const OPENS = new Set<Building['kind']>(['board', 'bench', 'stall', 'portal', 'p
 const KEEP = 0.22;
 /** Next to the way one looks: so near, rad, a box is meant by goods that spoil outside of it. */
 const BESIDE = 0.5;
+/** And so far away, m: from the quay to the far side of a boat. */
+const OVER = 3.6;
 
 export const handy = (p: Part): boolean => HANDY.has(p.kind) || ((p.kind === 'rocket' || p.kind === 'firework') && !!p.used);
-/** Goods that are only taken hot or cold: they belong in a box, and that is as far away as the floor beside it. */
+/** Goods that are only taken hot or cold: they belong in a box, and not on the floor beside it. */
 export const spoils = (kind: string): boolean => {
   const d = cargoDef(kind as CargoKind);
   return d.min !== undefined || (d.max !== undefined && d.fragile === undefined);
+};
+/** The iceboxes of a machine with nothing in them. */
+export const emptyBoxes = (m: Mirror, c: ConView): Part[] => {
+  const boxes = c.parts.filter((p) => p.kind === 'icebox');
+  const full = boxes.length ? [...m.items.values()].filter((i) => i.boxed).map((i) => i.track.p) : [];
+  return boxes.filter((p) => !full.some((q) => len(sub(q, partPose(c, p).p)) < CELL / 2));
 };
 export const opens = (b: Building): boolean => OPENS.has(b.kind);
 export const seatOf = (c: ConView): Part | undefined => (c.anchored ? undefined : c.parts.find((p) => p.kind === 'seat'));
@@ -92,7 +100,7 @@ export class Reach {
     if (want === 'use') this.things(me, skip, offer);
     const own = want === 'stow' ? this.m.items.get(skip) : undefined;
     const quick = !!own && spoils(own.kind);
-    this.parts(me, want, quick ? BED_REACH - 0.4 : ARMS, offer);
+    this.parts(me, want, quick ? OVER - 0.4 : ARMS, offer);
     list.sort((a, b) => a.score - b.score);
     if (this.held) {
       const n = turn(this.held.yaw - eye.yaw) < 0.5 && list.find((x) => x.key === this.held!.key);
@@ -224,9 +232,9 @@ export class Reach {
   }
 
   private parts(me: Vec, want: Want, arms: number, offer: (hit: Hit, at: Vec, r: number, less?: number, arms?: number) => void): void {
-    const full = want === 'stow' ? [...this.m.items.values()].filter((i) => i.boxed) : [];
     for (const c of this.m.cons.values()) {
       const seat = want === 'use' ? seatOf(c) : undefined;
+      const free = want === 'stow' ? new Set(emptyBoxes(this.m, c)) : null;
       let near: { d: number; p: Part; at: Vec } | null = null;
       for (const [g, b] of groupBounds(c)) {
         const body = c.bodies.get(g);
@@ -239,7 +247,7 @@ export class Reach {
           const d = Math.hypot(p.x * CELL - l.x, p.y * CELL - l.y, p.z * CELL - l.z);
           if (d > arms + 0.4) continue;
           const at = add(body.p, rotate(body.q, v3(p.x * CELL, p.y * CELL, p.z * CELL)));
-          if (good && !full.some((i) => len(sub(i.track.p, at)) < CELL / 2)) offer({ t: 'part', d, at, con: c, part: p, face: 2 as Dir }, at, 0.3, 0, arms);
+          if (good && (!free || free.has(p))) offer({ t: 'part', d, at, con: c, part: p, face: 2 as Dir }, at, 0.3, 0, arms);
           if (seat && d < (near?.d ?? 9)) near = { d, p, at };
           if (seat && c.id === this.board?.con && (p === seat || !handy(p)) && d < (this.side?.d ?? 9)) this.side = { t: 'part', d, at, con: c, part: p, face: 2 as Dir };
         }

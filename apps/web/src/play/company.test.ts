@@ -135,6 +135,13 @@ test('pho for two: the driver waits for the last pot, and the friend is asked al
     expect(does).toBeNull();
   }
   expect(aboutMachine(an.m, an.m.cons.get(van.id)!, seat, 0).cmd).not.toBeNull();
+  // Whoever ran for the seat as well, and was beaten to it, does not take a pot out of the box behind it instead.
+  const box = van.parts.find((p) => p.kind === 'icebox')!;
+  const about = () => aboutMachine(binh.m, binh.m.cons.get(van.id)!, box, 0);
+  const shut = { cmd: null, tip: { lines: expect.arrayContaining(['Hàng cứ để yên trong thùng', 'An đang lái']) } };
+  expect(about()).toMatchObject(shut);
+  wait(90);
+  expect(about().cmd).toMatchObject({ c: 'use', part: box.id });
   const along = says(binh);
   expect(along.sign!.text).toBe('Đi cùng An');
   go(binh, along.sign!.p.x, along.sign!.p.z, along.sign!.p.y + 0.6);
@@ -142,6 +149,13 @@ test('pho for two: the driver waits for the last pot, and the friend is asked al
   const on = says(binh);
   expect(on.sign).toBeUndefined();
   expect(words(on)).toContain('An lái, bạn đi cùng');
+  // Nor does anybody on a van that rolls.
+  for (let k = 0; k < 40; k++) {
+    an.bean.input.drive.fwd = 1;
+    wait(1);
+  }
+  expect(w.speedOf(van.id)).toBeGreaterThan(1);
+  expect(about()).toMatchObject(shut);
   expect(w.players.size).toBe(2);
   h.game.world.dispose();
 }, 60000);
