@@ -3,7 +3,7 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Mirror } from '@starlight/net';
 import { add, addScaled, BUILDINGS, clamp, dist, dot, norm, scale, smoothstep, sub, v3, type ResourceNode, type Terrain, type Vec, type WorldEvent } from '@starlight/sim';
 import { Feet, Follow, Hang, Height, Spring } from './calm';
-import { along, around, beside, duck, floorUnder, free, groundOf, indoors, lane } from './lane';
+import { along, around, beside, duck, floorUnder, free, groundOf, halt, indoors, lane } from './lane';
 import { pick } from './pick';
 
 /** Heads of leaves: middle, half width and half height. */
@@ -311,10 +311,11 @@ export class Eye {
       // The ground lifts the lens a little; further back the bean would leave the picture. Water lifts it as far as need be: a bean that dives in goes down below it.
       const into = (p: Vec): number => ground(p) - (swims ? Math.max(p.y, AFLOAT) : p.y) - LIFTS;
       const back = along(at0, into, goal);
-      const l = lane(near, head, at0, back, clamp(this.turns * LAGS, -0.4, 0.4), this.goes, this.turns);
+      const halts = halt(near, head, this.goes, last);
+      const l = lane(near, head, at0, back, clamp(this.turns * LAGS, -0.4, 0.4), this.goes, this.turns, halts);
       // Whoever has gone over the edge of a wall is behind it soon. The lens has to have come in by then, and does so as slowly as the time allows.
       if (falls) for (const t of AHEAD) {
-        const by = v3(this.goes.x * t, 0, this.goes.z * t);
+        const by = v3(this.goes.x * Math.min(t, halts), 0, this.goes.z * Math.min(t, halts));
         const lands = floorUnder(near, terrain, v3(at.x + by.x, at.y, at.z + by.z)) + STANDS;
         const s = Math.max(0, t - TRAILS);
         by.y = Math.min(0, Math.max(at.y + this.goes.y * s - (FALLS * s * s) / 2, lands) + 0.42 - this.focus.y);

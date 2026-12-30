@@ -95,6 +95,32 @@ test('walking along a house and past its corner the lens never jumps', () => {
     }
 });
 
+test('the lens stays where it is behind a bean that runs up to a house', () => {
+  let runs = 0;
+  for (const b of WALLS) for (const side of [1, -1]) {
+    const [stops, from] = [b.half![2] + 0.3, b.half![2] + 5];
+    const e = lens();
+    e.yaw = b.yaw + (side > 0 ? Math.PI : 0);
+    /** Runs, and stands at the wall from then on. */
+    const at = (t: number): Vec => ({ ...beside(b, 0, side * Math.max(stops, from - Math.max(0, t) * 7)), y: beside(b, 0, side * from).y });
+    // Only where nothing else is in the way of the bean or behind it.
+    if ([...WALLS, ...TREES].some((o) => o !== b && [0, 0.3, 0.6].some((t) => Math.hypot(at(t).x - o.x, at(t).z - o.z) < Math.hypot(o.half?.[0] ?? 0, o.half?.[2] ?? 0) + 8))) continue;
+    if (beside(b, 0, side * stops).y > at(0).y + 0.5) continue;
+    let [near, pace, was] = [9, 0, 0];
+    for (let i = -120; i < 120; i++) {
+      const me = at(i * STEP);
+      e.update(nobody, terrain, [], me, STEP, 0, 0, 0, false);
+      const d = Math.hypot(e.pos.x - me.x, e.pos.y - me.y, e.pos.z - me.z);
+      if (i > 0) [near, pace] = [Math.min(near, d), Math.max(pace, Math.abs(d - was) / STEP)];
+      was = d;
+    }
+    runs++;
+    expect(near, `${b.kind} ${side}`).toBeGreaterThan(4);
+    expect(pace, `${b.kind} ${side}`).toBeLessThan(3);
+  }
+  expect(runs).toBeGreaterThan(12);
+});
+
 test('the lens goes round the beams of a gate, evenly, and stays as it is when it passes below them', () => {
   const gates = BUILDINGS.filter((b) => b.kind === 'gate');
   // The beams with the sign, and the roof.
