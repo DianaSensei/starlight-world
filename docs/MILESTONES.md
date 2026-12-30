@@ -64,7 +64,9 @@ Bản vá 0.1.1 ngày 26/12/2026, commit `e29faf72`: lời nói dài không còn
 
 **Không làm trong bản này:** nhãn dẫn cho các đơn từ cấp 2, mang phố riêng vào phố chung, mật khẩu phố, máy chủ ngoài internet.
 
-## 0.3.0: Phố lên đèn (đang làm)
+## 0.3.0: Phố lên đèn
+
+Đã phát hành ngày 30/12/2026, thẻ `v0.3.0`. Mục 7 và mục 8 chưa tới mốc đặt ra; số đo thật ghi trong bảng, phần thiếu chuyển sang 0.4.0.
 
 **Mục tiêu:** từ phố cấp 2, người mới, một mình hay cùng bạn trong nhà, chơi trọn bốn đơn cấp 2 chỉ nhờ chỉ dẫn trên màn hình. Chơi chung thấy nhẹ tay như chơi một mình, và chơi lâu không say.
 
@@ -105,6 +107,6 @@ Bản vá 0.1.1 ngày 26/12/2026, commit `e29faf72`: lời nói dài không còn
 
 Mới là phác thảo. Phạm vi từng bản chốt khi bản trước cắt xong, sau khi có góp ý từ người chơi.
 
-- **0.4.0, Đi xa:** ba đơn cấp 3 (thùng sắt, kem lạnh, điện gió) và đường đi giữa các đảo.
+- **0.4.0, Đi xa:** ba đơn cấp 3 (thùng sắt, kem lạnh, điện gió) và đường đi giữa các đảo. Kèm phần 0.3.0 còn thiếu: card không quá 13 ms ở Bến Xưởng, Chợ Đêm, bờ biển sau chợ và Đảo Băng trong mọi thời tiết; buông dây ở độ cao 10 m không khựng quá 310 m/s².
 - **0.5.0, Thắp Đèn Lớn:** ba đơn cuối, cảnh kết, và những gì giữ người chơi ở lại sau đó.
 - **1.0.0:** cả 13 đơn đã chơi trọn, nối với tài khoản và cửa hàng của Starlight.
