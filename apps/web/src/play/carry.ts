@@ -1,5 +1,5 @@
 import type { ItemView, Mirror } from '@starlight/net';
-import { bedRoom, bedSlot, LOB, LOB_FRIEND, norm, PLAYER_RADIUS, PUT_REACH, qYaw, sizeOf, snowAt, sub, throwDir, throwSpeed, v3, weightOf, ZONES, type Quat, type ResourceNode, type Spot, type Terrain, type Vec } from '@starlight/sim';
+import { bedCells, bedRoom, bedSlot, LOB, LOB_FRIEND, norm, PLAYER_RADIUS, PUT_REACH, qYaw, sizeOf, snowAt, sub, throwDir, throwSpeed, v3, weightOf, ZONES, type Quat, type ResourceNode, type Spot, type Terrain, type Vec } from '@starlight/sim';
 import { pick, type Hit } from './pick';
 
 /** Where goods in hand come to rest when set down now. */
@@ -25,12 +25,12 @@ export function ringOf(m: Mirror, item: number): Spot | undefined {
   return o && ZONES[o.to];
 }
 
-/** Height of whatever lies under a point, and the goods it belongs to. */
-function under(m: Mirror, terrain: Terrain, x: number, z: number, top: number, skip: number): { y: number; on?: ItemView } | null {
+/** Height of whatever lies under a point, and the goods it belongs to. `post`: that of a propeller, no place for goods, which would stay behind when the boat sails. Whoever means it points right at it. */
+function under(m: Mirror, terrain: Terrain, x: number, z: number, top: number, skip: number): { y: number; on?: ItemView; post?: boolean } | null {
   const h = pick(m, terrain, [], v3(x, top, z), DOWN, { max: 3.8, items: true, things: true, water: true, skipItem: skip });
   if (!h) return null;
   const on = h.t === 'item' ? m.items.get(h.id) : undefined;
-  return on ? { y: on.track.p.y + sizeOf(on), on } : { y: h.at.y };
+  return on ? { y: on.track.p.y + sizeOf(on), on } : { y: h.at.y, post: h.t === 'part' && !h.con.anchored && bedCells(h.con.parts, h.part.g).some((c) => c.post && c.p === h.part) };
 }
 
 /** Room on the bed of the vehicle somebody points at, or at whose load they point. */
@@ -75,12 +75,13 @@ function room(m: Mirror, terrain: Terrain, nodes: readonly ResourceNode[], me: V
 function footing(m: Mirror, terrain: Terrain, me: Vec, x: number, z: number, r: number, skip: number): { p: Vec; on: boolean } | null {
   const top = me.y + 1.3;
   const mid = under(m, terrain, x, z, top, skip);
-  if (!mid) return null;
+  if (!mid || mid.post) return null;
   let { y } = mid;
   const p = mid.on ? v3(mid.on.track.p.x, y, mid.on.track.p.z) : v3(x, y, z);
   if (!mid.on)
     for (const [i, j] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
       const c = under(m, terrain, x + i * r * 0.8, z + j * r * 0.8, top, skip);
+      if (c?.post) return null;
       if (c && c.y > y && c.y < mid.y + 0.3) y = c.y;
     }
   p.y = y;

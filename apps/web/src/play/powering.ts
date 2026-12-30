@@ -1,5 +1,5 @@
 import type { Mirror } from '@starlight/net';
-import { inField, v3, windOutlook, type Vec } from '@starlight/sim';
+import { daylight, hourAt, inField, v3, windOutlook, type Vec } from '@starlight/sim';
 import { partPose } from '../view/machines';
 import { HIGH, signAt, type Aid, type Asked } from './bridge';
 import type { Hold } from './carting';
@@ -36,7 +36,8 @@ export function powering(m: Mirror, { touch }: Asked, hold: Hold): Aid | null {
   }
   const sign = signAt(`${now}/${o.total} W`, high.x, high.y + HIGH, high.z);
   // Gusts come and go: what is enough most of the time needs patience, not another mast.
-  if (windOutlook(mills, m.time, m.sky) >= o.total) return { sign, line: [`Gió đang lặng nên mới được ${now} W. Đợi một lát, gió lên lại là đủ ${o.total} W.`] };
+  const sun = 110 * suns * daylight(hourAt(m.time), m.sky);
+  if (mills.length && windOutlook(mills, m.time, m.sky) + sun >= o.total) return { sign, line: [`Gió đang lặng nên mới được ${now} W. Đợi một lát, gió lên lại là đủ ${o.total} W.`] };
   const more = mills.length ? 'Lên cao hơn thì gió mạnh hơn: nối cột cho cao, hoặc dựng thêm tua-bin.' : 'Một tấm pin mặt trời chỉ được 110 W lúc nắng to, đêm thì tắt. Dựng thêm tua-bin gió.';
   return { sign, line: [`Mới được ${now} W, còn thiếu ${o.total - now} W. ${more}`] };
 }

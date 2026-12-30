@@ -43,18 +43,24 @@ export function rimless(parts: readonly Pick<Part, 'kind' | 'x' | 'y' | 'z'>[]):
 /** The floor goods can stand on, and on how many sides of a cell they could slide off. `post`: the post of a propeller beside the deck, which is no place for goods unless somebody points right at it. */
 export function bedCells(parts: readonly Part[], g: number): { p: Part; open: number; post: boolean }[] {
   const at = new Set(parts.map((p) => cellKey(p.x, p.y, p.z)));
-  const free = parts.filter((p) => p.g === g && isBed(p.kind) && !at.has(cellKey(p.x, p.y + 1, p.z))).map((p) => ({ p, open: brinks(at, p) }));
-  const deck = free.some((f) => f.open < 3);
-  return free.map((f) => ({ ...f, post: deck && f.open > 2 }));
+  const bare = parts.filter((p) => p.g === g && isBed(p.kind) && !at.has(cellKey(p.x, p.y + 1, p.z))).map((p) => ({ p, open: brinks(at, p) }));
+  const deck = bare.some((f) => f.open < 3);
+  return bare.map((f) => ({ ...f, post: deck && f.open > 2 }));
 }
 
-/** Whether goods of this size would find room anywhere on it, for hands long enough. */
+const topOf = (p: Part, pose: Pose): Vec => add(pose.p, rotate(pose.q, v3(p.x * CELL, (p.y + 0.5) * CELL, p.z * CELL)));
+/** What goods would stand on there: the cell, or once on top of other goods, but no higher. */
+function free(top: Vec, goods: readonly { p: Vec; r: number }[], r: number): { foot: Vec; high: boolean } | null {
+  const over = (y: number): { p: Vec; r: number } | undefined => goods.find((i) => Math.hypot(i.p.x - top.x, i.p.z - top.z) < i.r + r - 0.05 && i.p.y + i.r > y + 0.03 && i.p.y - i.r < y + 2 * r - 0.03);
+  const below = over(top.y);
+  if (!below) return { foot: top, high: false };
+  if (Math.hypot(below.p.x - top.x, below.p.z - top.z) > 0.15) return null;
+  const foot = v3(top.x, below.p.y + below.r, top.z);
+  return over(foot.y) ? null : { foot, high: true };
+}
+/** Whether goods of this size would find room anywhere on its deck, for hands long enough. */
 export function bedRoom(parts: readonly Part[], g: number, pose: Pose, goods: readonly { p: Vec; r: number }[], r: number): boolean {
-  return parts.some((p) => {
-    if (p.g !== g || !isBed(p.kind)) return false;
-    const at = add(pose.p, rotate(pose.q, v3(p.x * CELL, p.y * CELL, p.z * CELL)));
-    return !!bedSlot(parts, g, pose, goods, at, v3(at.x, at.y + 1, at.z), r);
-  });
+  return r <= FITS && bedCells(parts, g).some(({ p, post }) => !post && !!free(topOf(p, pose), goods, r));
 }
 
 /**
@@ -67,19 +73,13 @@ export function bedSlot(parts: readonly Part[], g: number, pose: Pose, goods: It
   let best: Slot | null = null;
   let low = Infinity;
   for (const { p, open, post } of bedCells(parts, g)) {
-    let foot = add(pose.p, rotate(pose.q, v3(p.x * CELL, (p.y + 0.5) * CELL, p.z * CELL)));
-    const off = Math.hypot(foot.x - aim.x, foot.z - aim.z);
+    const top = topOf(p, pose);
+    const off = Math.hypot(top.x - aim.x, top.z - aim.z);
     if ((post && !sure) || off > (post ? CELL * 0.8 : STRAY)) continue;
-    let cost = off + 0.35 * open;
-    // Goods in the way: once on top of them, but no higher.
-    const over = (y: number): { p: Vec; r: number } | undefined => near.find((i) => Math.hypot(i.p.x - foot.x, i.p.z - foot.z) < i.r + r - 0.05 && i.p.y + i.r > y + 0.03 && i.p.y - i.r < y + 2 * r - 0.03);
-    const below = over(foot.y);
-    if (below) {
-      if (Math.hypot(below.p.x - foot.x, below.p.z - foot.z) > 0.15) continue;
-      foot = v3(foot.x, below.p.y + below.r, foot.z);
-      if (over(foot.y)) continue;
-      cost += 3;
-    }
+    const spot = free(top, near, r);
+    if (!spot) continue;
+    const { foot, high } = spot;
+    const cost = off + 0.35 * open + (high ? 3 : 0);
     const mid = v3(foot.x, foot.y + r + 0.01, foot.z);
     if (cost >= low || foot.y > me.y + 1.1 || foot.y < me.y - 2 || dist(mid, me) > BED_REACH) continue;
     low = cost;
