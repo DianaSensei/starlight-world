@@ -111,7 +111,7 @@ export class Reach {
     if (load) return this.keep(load.hit);
     if (direct && sure === 2) return this.keep(direct);
     // A hand's breadth beside the box, on the floor of the machine, they would only spoil.
-    const box = quick && sure === 1 && list.find((n) => n.ray < BESIDE);
+    const box = quick && sure === 1 && direct?.t === 'part' && list.find((n) => n.ray < BESIDE && n.hit.t === 'part' && n.hit.con.id === direct.con.id);
     if (box) return this.keep(box.hit);
     // What the reticle rests on without a use of its own still beats things that are not much better placed.
     if (direct && sure === 1 && (!list[0] || list[0].score > 0.75)) return this.keep(direct);

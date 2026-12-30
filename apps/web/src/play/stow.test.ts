@@ -1,6 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { Host, Mirror } from '@starlight/net';
-import { dist, norm, presetPlan, STORY, sub, v3, type Command, type Vec } from '@starlight/sim';
+import { Builder, dist, gridCentre, norm, presetPlan, STORY, sub, v3, type Command, type Vec } from '@starlight/sim';
 import { beforeAll, expect, test } from 'vitest';
 import { partPose } from '../view/machines';
 import { Carting } from './carting';
@@ -74,6 +74,39 @@ test('a tub of ice cream goes into the box also from where only the floor beside
   wait(30);
   expect([...m.items.values()].filter((i) => i.boxed)).toHaveLength(2);
   expect(found(at(near).z - 1, v3(-0.3, 0, 0.8))).toMatch(/wood|float/);
+  h.game.world.dispose();
+});
+
+test('whoever looks at the floor of another machine puts the tub there, and not into the box behind it', () => {
+  const { h, m, you, world, wait, boat, boxes, at } = quay();
+  world.setLive(world.constructs.get(boat.id)!, true);
+  const { id } = world.spawnItem('cream', { x: 20, y: 4, z: 44 });
+  const raft = new Builder();
+  raft.box('wood', -1, 0, -1, 1, 0, 1);
+  raft.con.id = world.id();
+  raft.con.pos = gridCentre(99, 5, 92);
+  world.rebuild(raft.con);
+  wait(60);
+  const own = m.players.get(you.id)!;
+  const other = m.cons.get(raft.con.id)!;
+  const box = boxes.map(at).reduce((a, b) => (a.x < b.x ? a : b));
+  const got: number[] = [];
+  let close = 0;
+  for (const p of other.parts) for (let z = box.z - 2; z <= box.z + 2; z += 0.25) {
+    const a = partPose(other, p).p;
+    const me = v3(49.7, 1.62, z);
+    Object.assign(own.track.p, me);
+    const yaw = (own.faceNow = Math.atan2(a.x - me.x, a.z - me.z));
+    const pos = v3(me.x - Math.sin(yaw) * 3.4, 4, me.z - Math.cos(yaw) * 3.4);
+    const dir = norm(sub(a, pos));
+    const direct = pick(m, world.terrain, [], pos, dir, { max: 12, things: true, skipItem: id });
+    if (direct?.t !== 'part' || direct.con.id !== other.id) continue;
+    if (dist(box, me) < 2.8) close++;
+    const hit = new Reach(m, world.terrain, () => []).find(direct, 'stow', { pos, dir, yaw }, id);
+    got.push(hit?.t === 'part' ? hit.con.id : 0);
+  }
+  expect(close).toBeGreaterThan(20);
+  expect(got.filter((c) => c !== other.id)).toEqual([]);
   h.game.world.dispose();
 });
 
