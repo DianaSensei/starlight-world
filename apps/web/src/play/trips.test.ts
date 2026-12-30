@@ -1,6 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { Host, Mirror, type Peer } from '@starlight/net';
-import { bedSlot, hourAt, MAT_IDS, presetPlan, rotate, STORY, turbineWatts, v3, windOutlook, ZONES, type Command, type Part, type Vec } from '@starlight/sim';
+import { bedSlot, hourAt, MAT_IDS, norm, presetPlan, rotate, STORY, sub, turbineWatts, v3, windOutlook, ZONES, type Command, type Part, type Vec } from '@starlight/sim';
 import { beforeAll, expect, test } from 'vitest';
 import { partPose } from '../view/machines';
 import { signAt, type Aid } from './bridge';
@@ -8,6 +8,7 @@ import { Carting, type Hold } from './carting';
 import { hoisting } from './hoisting';
 import { lighting } from './lighting';
 import { powering } from './powering';
+import { Reach } from './reach';
 import { homeward, onward, TRIPS } from './trips';
 
 beforeAll(() => RAPIER.init());
@@ -125,6 +126,26 @@ function follow(id: string, idle = 0, parked = false): { signs: string[]; temps:
       }
       const seat = machine!.parts.find((x) => x.kind === 'seat')!;
       const at = partPose(machine!, seat).p;
+      if (trip.holds === 'box' && !trip.afloat) {
+        // The boxes stand right beside the seat. Whoever is sent there does not take the goods out again.
+        const reach = new Reach(m, w.terrain, () => []);
+        const meant = new Set<string>();
+        for (const board of [null, aid.board!]) {
+          reach.board = board;
+          meant.clear();
+          for (let k = 0; k < 16; k++) {
+            const a = (k / 16) * 2 * Math.PI;
+            go(at.x + Math.sin(a) * 1.6, at.z + Math.cos(a) * 1.6, at.y + 4);
+            const me = m.players.get(m.you)!.track.p;
+            const eye = v3(me.x + Math.sin(a) * 2, me.y + 1.5, me.z + Math.cos(a) * 2);
+            const box = near(machine!.parts.filter((x) => x.kind === 'icebox'), (x) => partPose(machine!, x).p, me);
+            const hit = reach.find({ t: 'part', d: 2, at: partPose(machine!, box).p, con: machine!, part: box, face: 2 }, 'use', { pos: eye, dir: norm(sub(at, eye)), yaw: a + Math.PI });
+            meant.add(hit?.t === 'part' ? hit.part.kind : hit?.t ?? '');
+          }
+          expect(meant.has(board ? 'seat' : 'icebox')).toBe(true);
+        }
+        expect([...meant]).toEqual(['seat']);
+      }
       bean.body.setTranslation({ x: at.x, y: at.y + 1, z: at.z }, true);
       wait(10);
       cmd({ c: 'use', con: machine!.id, part: seat.id });

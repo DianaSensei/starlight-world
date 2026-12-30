@@ -114,9 +114,9 @@ export class Reach {
       if (n) return this.keep(n.hit);
       this.held = null;
     }
-    // Its goods are where they belong: whoever looks over them at the seat means the seat.
+    // Its goods are where they belong: whoever looks over them, or over the box they are in, at the seat means the seat.
     const { board } = this;
-    const lies = (h?: Hit | null): boolean => h?.t === 'item' && !!board?.load.has(h.id);
+    const lies = (h?: Hit | null): boolean => !!board && ((h?.t === 'item' && board.load.has(h.id)) || (h?.t === 'part' && h.part.kind === 'icebox' && h.con.id === board.con));
     if (want === 'use' && (lies(direct) || lies(list[0]?.hit))) {
       const seat = list.find((n) => n.hit.t === 'part' && n.hit.con.id === board!.con && n.hit.part.kind === 'seat')?.hit ?? this.side;
       if (seat) return this.keep(seat);
