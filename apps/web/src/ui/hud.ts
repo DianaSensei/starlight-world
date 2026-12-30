@@ -565,6 +565,12 @@ export class Hud {
       // An order that is done says so once: the count from a moment ago goes.
       const what = n.text.split(': ')[1];
       if (what) for (const t of [...this.toasts.children]) if (t.textContent?.endsWith(`: ${what}`)) t.remove();
+      // On a phone a card would lie over it, and is shown again afterwards.
+      if (this.find && this.root.classList.contains('touch')) {
+        this.waiting.unshift(this.find);
+        this.find.remove();
+        this.find = undefined;
+      }
       return void this.big.push(el('div.banner', el('strong', n.text), n.more && el('p', n.more)));
     }
     const last = this.toasts.lastElementChild;
