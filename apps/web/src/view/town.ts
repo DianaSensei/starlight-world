@@ -1,6 +1,7 @@
 import { add, BUILDINGS, clamp, FOLKS, HOMES, HULLS, MOORED, RESIDENTS, qAxis, qMul, qYaw, rotate, SKY, smoothstep, v3, ZONES, type Building, type Vec } from '@starlight/sim';
 import type { LampSpot } from '../gfx/air';
 import { PAINT_RGB } from '../gfx/kit';
+import { topOf } from '../gfx/material';
 import type { Dry } from '../gfx/dry';
 import type { Ripples } from '../gfx/ripple';
 import { aim } from './aim';
@@ -21,6 +22,8 @@ interface Hang {
   ember: number;
   /** Stands on a pole of its own, and only once it is lit. */
   pole?: Vec;
+  /** Hangs below the top of this gate, and is gone together with it. */
+  gate?: Building;
   /** Shape of the paper. */
   shape?: number;
   /** How far it is lit, 0..1, once it has been drawn, and the wait before it catches fire. */
@@ -117,7 +120,7 @@ export class TownView {
     for (const b of BUILDINGS)
       if (b.kind === 'gate') {
         const by = b.pad === 'home' ? 'bridge' : b.x < 0 ? 'bridge' : 'pho';
-        for (const s of [-1.35, 1.35]) this.hangs.push({ at: v3(b.x + Math.cos(b.yaw) * s, b.y + 2.62, b.z - Math.sin(b.yaw) * s), size: 0.9, paint: 1, by, sway: s, ember: 0.45 });
+        for (const s of [-1.35, 1.35]) this.hangs.push({ at: v3(b.x + Math.cos(b.yaw) * s, b.y + 2.62, b.z - Math.sin(b.yaw) * s), size: 0.9, paint: 1, by, sway: s, ember: 0.45, gate: b });
       } else if (b.kind === 'stall') for (const s of [-0.8, 0.8]) this.hangs.push({ at: v3(b.x + Math.cos(b.yaw) * s + Math.sin(b.yaw) * 1.1, b.y + 2.35, b.z - Math.sin(b.yaw) * s + Math.cos(b.yaw) * 1.1), size: 0.6, paint: b.paint, by: 'bridge', sway: s + b.x, ember: 0 });
     this.pals();
   }
@@ -258,7 +261,7 @@ export class TownView {
       const flare = k > 0 && k < 1 ? Math.sin(k * Math.PI) : 0;
       const drum = band.glow(h.at, time);
       const lit = 0.03 + on * (0.95 + 0.05 * Math.sin(time * 9 + h.sway * 5)) + flare * 0.9 + drum * (0.45 + 0.55 * on);
-      const s = h.size * (1 + flare * 0.16 + drum * 0.09) * room(v3(h.at.x, h.at.y - 0.3, h.at.z), eye, me);
+      const s = h.size * (1 + flare * 0.16 + drum * 0.09) * room(v3(h.at.x, h.at.y - 0.3, h.at.z), eye, me) * (h.gate ? topOf(h.gate, eye) : 1);
       if (s > 0.02) b.lay(SHAPES[h.shape ?? 0], h.at, q, s, s, s, h.paint, lit);
       if (on > 0.05) spots.push({ x: h.at.x, y: h.at.y - 0.3, z: h.at.z, k: on * h.size * h.size * (1 + drum * 0.8), c: lampColor(h.paint), r: 6 + 6 * h.size, halo: 0.9 * h.size * on, up: 0.3 });
     }

@@ -43,6 +43,7 @@ const LEAFY = new Set(['p_bush', 'p_bush2', 'p_green', 'p_green2', 'n_wood', 'n_
 export const bareOf = (name: string): Bare => (LEAFY.has(name.replace('.far', '')) ? 2 : name === 'p_grass' ? 4 : name.startsWith('p_pine') ? 6 : /^(t_banyan|p_hibis|p_taro)/.test(name) ? 5 : /^(fx_|b_|h_|r_|w_|d_wares|d_cart|d_wear|d_lion|d_luck|d_ridge|t_lantern|t_shade|t_mat|t_curb|t_tug|t_kite)/.test(name) ? 3 : /^(c_|a_)/.test(name) ? 1 : 0);
 /** Stands outside for years: dirt along its foot, streaks below its edges, moss on its stones. */
 const OLD = /^(t_|d_(home|gate|news))/;
+const GATE = /^[td]_gate/;
 
 interface Held {
   p: Vec;
@@ -120,7 +121,9 @@ export class Batch {
     m.setVerticesBuffer(new VertexBuffer(e, all.col, 'kCol', false, false, 3));
     m.setVerticesBuffer(new VertexBuffer(e, all.surf, 'kSurf', false, false, 4));
     m.setIndices(all.idx);
-    tellTraits(m, traitsOf(all.surf, this.bare === 4));
+    const traits = traitsOf(all.surf, this.bare === 4);
+    if (GATE.test(model.name)) traits.add('KITGATE');
+    tellTraits(m, traits);
     if (light) {
       const [n, k] = [model.pos.length / 3, model.idx.length];
       m.releaseSubMeshes();
