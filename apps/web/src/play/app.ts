@@ -590,6 +590,7 @@ export class App {
       this.hud.did('Chuột trái', this.hands.tip);
       this.hands.click(false, this.time);
     }
+    else if (this.hands.startled(this.time)) return;
     else if (me?.carry || me?.lifting) this.hands.winding = true;
     else this.use();
   }
@@ -761,7 +762,7 @@ export class App {
     if (this.mode === 'play' && t) {
       hud.setBar(this.bar, hands.tool, t.bag, t.sandbox);
       hud.coach(this.coach.say(m, this.bar, this.time, { tool: hands.tool, pulls: !!hands.pull, ride: ride?.con }), this.coach);
-      if (hands.asks(this.coach)) hud.note({ kind: 'info', text: 'Chỗ này không cần bản vẽ nữa, đã cất.' });
+      if (hands.asks(this.coach, this.time)) hud.note({ kind: 'info', text: 'Chỗ này không cần bản vẽ nữa, đã cất.' });
       hud.check.frame(playing && !ride ? hands.bench() : null, t.orders.some((o) => o.from));
       hud.angling = this.rod.info;
       hud.breath.frame(m, this.terrain.at(me.x, me.z), playing && !ride, this.keys.touch);

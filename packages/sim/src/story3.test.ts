@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest';
 import { Bot } from './bots';
-import { DIRS } from './grid';
+import { CELL, DIRS } from './grid';
 import { grip } from './handling';
-import { v3 } from './math';
+import { add, addScaled, v3 } from './math';
 import { drive } from './testkit';
 
 test('heavy: a clamp truck takes 70 kg boxes over the bridge', async () => {
@@ -41,6 +41,31 @@ test('heavy: with one box held, driving straight at the other one is near enough
     if (Math.abs(off - free) < 0.6) expect(w.items.get(other)!.fixed?.c, `held by ${which}, the other ${off} beside the seat`).toBe(c.id);
   }
 }, 60000);
+
+test('a clamp does not tug for ever at goods on a step that it cannot reach', async () => {
+  const b = await Bot.at('heavy');
+  const w = b.g.world;
+  const c = b.stamp('tug', -70, 3, 39, 0);
+  b.sit(c);
+  b.run(1);
+  const m = w.machines.get(c.id)!;
+  const clamp = c.parts.find((p) => p.kind === 'clamp')!;
+  const dir = m.dirOf(clamp, DIRS[clamp.dir]);
+  const mouth = m.posOf(clamp);
+  // As if it lay on a step: in front of the mouth, and a third of a metre above it.
+  const at = add(addScaled(mouth, dir, CELL + 0.34), v3(0, 0.33, 0.1));
+  const it = w.spawnItem('crate', at);
+  w.itemBody(it.id)!.setGravityScale(0, true);
+  b.run(1);
+  let most = 0;
+  for (let i = 0; i < 40; i++) {
+    b.run(0.05);
+    const v = w.itemBody(it.id)!.linvel();
+    most = Math.max(most, Math.hypot(v.x, v.z));
+  }
+  expect(w.items.get(it.id)!.fixed).toBeFalsy();
+  expect(most).toBeLessThan(0.2);
+}, 20000);
 
 test('eggs: a drone lands two baskets softly on the sky island', async () => {
   const b = await Bot.at('eggs');

@@ -196,15 +196,20 @@ test('a drawing goes away once a friend has built what it was for, but not one t
   const [van, boat] = [presetPlan('hillvan'), presetPlan('boat')];
   const mine = hands(an.m);
   mine.setTool({ t: 'stamp', plan: van, name: van.name });
-  expect(mine.asks({ ...none, foot })).toBe(false);
-  expect(mine.asks({ ...none, foot })).toBe(false);
-  expect(mine.asks(none)).toBe(true);
+  expect(mine.asks({ ...none, foot }, 5)).toBe(false);
+  expect(mine.asks({ ...none, foot }, 5)).toBe(false);
+  expect(mine.startled(5)).toBe(false);
+  expect(mine.asks(none, 6)).toBe(true);
   expect(mine.tool.t).toBe('none');
-  expect(mine.asks(none)).toBe(false);
+  expect(mine.asks(none, 6.1)).toBe(false);
+  // The click for the drawing that comes a moment later does nothing.
+  expect([6.1, 6.4, 6.6].map((t) => mine.startled(t))).toEqual([true, true, false]);
+  mine.setTool({ t: 'part', kind: 'wood' });
+  expect(mine.startled(6.2)).toBe(false);
   const other = hands(binh.m);
   other.setTool({ t: 'stamp', plan: boat, name: boat.name });
-  other.asks({ ...none, foot });
-  expect(other.asks(none)).toBe(false);
+  other.asks({ ...none, foot }, 5);
+  expect(other.asks(none, 6)).toBe(false);
   expect(other.tool.t).toBe('stamp');
   h.game.world.dispose();
 }, 30000);

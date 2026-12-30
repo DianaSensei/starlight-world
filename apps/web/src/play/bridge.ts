@@ -129,6 +129,8 @@ const WALLED = 15;
 const FAR = 0.4;
 /** Another way has to be so much better before it is asked for instead. */
 const STAY = 8;
+/** The label only goes to another cell as good as its own when the bean is 1.5 m nearer to that one: not with every step aside. */
+const KEEPS = 0.015;
 
 /** Whether wheels get from bank to bank along a row without running into anything of the town. That never changes. */
 const shut = new Map<number, boolean>();
@@ -160,6 +162,8 @@ export interface Way {
 }
 export class Widening {
   private z0 = NaN;
+  /** The cell the label was at last. */
+  private from = '';
 
   /** The best place for a floor of so many rows, and how to go on there for somebody who stands at `me`. */
   find(m: Mirror, rows: number, me: Vec): Way {
@@ -203,10 +207,11 @@ export class Widening {
     for (const { x, z } of missing) for (const face of [4, 5, 0, 1] as Dir[]) {
       // `face`: the side of what stands that the new block goes to.
       const at = floor.get(`${x - DIRS[face].x},${z - DIRS[face].z}`);
-      const cost = Math.abs(x - bank) + (face < 2 ? 0.5 : 0) + Math.abs((z + 0.5) * CELL - me.z) * 0.01;
+      const cost = Math.abs(x - bank) + (face < 2 ? 0.5 : 0) + Math.abs((z + 0.5) * CELL - me.z) * 0.01 - (`${x},${z}` === this.from ? KEEPS : 0);
       if (at && cost < least) [from, least] = [{ x, z, at, face }, cost];
     }
     if (!from) return undefined;
+    this.from = `${from.x},${from.z}`;
     // Only the rows on this side of the floor that is there.
     const open = new Set(missing.map((c) => c.z));
     let [a, b] = [from.z, from.z];

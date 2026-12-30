@@ -9,14 +9,20 @@ import { buyRest, frame, type PanelHost } from './panels';
 const READY = (Object.keys(PRESETS) as PresetId[]).map((id) => ({ id, text: PRESETS[id].text, plan: presetPlan(id) }));
 const size = (b: Blueprint): string => ` ${b.parts.length} linh kiện${b.ropes ? `, ${b.ropes.length} dây` : ''}`;
 let tab: 'ready' | 'mine' = 'ready';
+/** Orders whose drawing it has opened on. */
+const shown = new Set<string>();
 
 /** Ready-made drawings and those of the player, each with a picture of the machine. */
 export function plansPanel(h: PanelHost): HTMLElement {
   const box = el('div.scroll');
   const tabs = el('div.tabs');
   const aimed = h.aimed();
-  // Whoever looks at nothing of their own wants a drawing, and an open order has one that suits it.
-  if (!aimed && h.m.town!.orders.some((o) => plansFor(o).length)) tab = 'ready';
+  // Whoever looks at nothing of their own wants a drawing, and a new order has one that suits it. After that they know the way.
+  const news = h.m.town!.orders.filter((o) => !shown.has(o.id) && plansFor(o).length);
+  if (!aimed && news.length) {
+    tab = 'ready';
+    for (const o of news) shown.add(o.id);
+  }
   /** The machine looked at, with the ropes that belong to it. */
   const drawn = (as: string): Blueprint => toBlueprint(aimed as unknown as Construct, as, [...h.m.ropes.values()].map((r) => ({ ...r, via: r.via?.map(([c, id, s]) => ({ c, id, s })) })));
   const name = el<'input'>('input', { value: aimed?.name ?? '', placeholder: 'Tên máy', maxLength: 30 });

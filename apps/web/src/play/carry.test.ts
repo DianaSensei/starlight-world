@@ -40,10 +40,17 @@ test('goods for a boat never land on the posts of its propellers for somebody wh
     const found = new Reach(m, world.terrain, () => []).find(null, 'stow', { pos: v3(x - Math.sin(yaw) * 4, 4, z - Math.cos(yaw) * 4), dir: v3(Math.sin(yaw), 0, Math.cos(yaw)), yaw }, id);
     for (const hit of [null, found]) {
       const s = landing(m, world.terrain, [], me, yaw, hit, melon);
-      if (s?.yaw === undefined) continue;
-      on++;
+      if (!s) continue;
+      if (s.yaw !== undefined) on++;
       for (const p of posts) expect(dist(v3(s.foot.x, 0, s.foot.z), v3(p.x, 0, p.z)), `from ${x.toFixed(1)} ${z.toFixed(1)}, ${off} beside the middle${hit ? ', found' : ''}`).toBeGreaterThan(0.3);
     }
+  }
+  // Nor do they for whoever looks into the water behind one, from the very edge of the quay.
+  for (const p of posts) for (let z = p.z - 1.2; z <= p.z + 1.2; z += 0.1) for (const past of [0.3, 0.6, 1]) {
+    const me = v3(50.2, 1.62, z);
+    const yaw = Math.atan2(p.x - me.x, p.z - me.z);
+    const s = landing(m, world.terrain, [], me, yaw, { t: 'ground', water: true, d: 5, at: v3(p.x + Math.sin(yaw) * past, 0, p.z + Math.cos(yaw) * past) }, melon);
+    if (s) expect(dist(v3(s.foot.x, 0, s.foot.z), v3(p.x, 0, p.z)), `from ${z.toFixed(1)}, ${past} past it`).toBeGreaterThan(0.3);
   }
   // From most of these places it does go on board.
   expect(on).toBeGreaterThan(500);

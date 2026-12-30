@@ -9,8 +9,8 @@ import { handy, Reach } from './reach';
 
 beforeAll(() => RAPIER.init());
 
-/** A town where the third order has just been taken, with a floor of three rows over the canal on two feet, and its page. */
-function town() {
+/** A town where the third order has just been taken, with a floor of three rows over the canal on two feet, or as many as from `z0` to `z1`, and its page. */
+function town(z0 = 78, z1 = 80) {
   const h = new Host(RAPIER, 3, true);
   const { game } = h;
   const w = game.world;
@@ -43,9 +43,9 @@ function town() {
   /** Blocks in the grid of the world, joined to what stands there. */
   const row = (kind: 'foundation' | 'wood', x0: number, x1: number, z0: number, z1: number): void => cmd({ c: 'row', kind, con: 0, x: x0, y: 5, z: z0, dir: 2, yaw: 0, paint: 0, to: { x: x1, y: 5, z: z1 } });
   go(-34, 40);
-  row('foundation', -67, -67, 78, 80);
-  row('foundation', -54, -54, 78, 80);
-  row('wood', -66, -55, 78, 80);
+  row('foundation', -67, -67, z0, z1);
+  row('foundation', -54, -54, z0, z1);
+  row('wood', -66, -55, z0, z1);
   return { h, w, m, me, bean, wait, cmd, go, row };
 }
 
@@ -70,6 +70,14 @@ test('a floor is widened from the bank of the player, away from the lanterns, un
   const cell = { x: p.x + v.x, y: p.y, z: p.z + v.z };
   cmd({ c: 'row', kind: 'wood', con, ...cell, dir: 2, yaw: 0, paint: 0, on, to: { x: cell.x + (to.x - from.x) * 2, y: cell.y, z: cell.z + (to.z - from.z) * 2 } });
   expect(wide.find(m, 8, at())).toMatchObject({ rows: 8, missing: 0, z: there.z });
+});
+
+test('with room on both sides of a narrow floor the label does not change sides with every step', () => {
+  const { m } = town(80, 80);
+  const wide = new Widening();
+  const at = (z: number): number => wide.find(m, 8, v3(-24, 3, z)).lead!.from.z;
+  expect(at(39.6)).toBe(39.75);
+  expect([40.4, 40.8, 40.2, 40.9].map(at)).toEqual([39.75, 39.75, 39.75, 39.75]);
 });
 
 test('whoever only does what the signs say has the third order delivered', () => {
