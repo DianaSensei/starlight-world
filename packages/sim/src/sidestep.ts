@@ -1,5 +1,5 @@
 import { GROUPS } from './machine';
-import { add, dot, norm, scale, v3, type Vec } from './math';
+import { add, addScaled, dot, norm, scale, v3, type Vec } from './math';
 import { PLAYER_RADIUS, PLAYER_STAND, type Player } from './players';
 import type { World } from './world';
 
@@ -27,6 +27,42 @@ export function sidestep(w: World, p: Player, dir: Vec): Vec {
       if (!look(at, way, k) && !look(add(at, scale(way, k)), dir, 1)) return norm(add(scale(dir, 0.35), way));
     }
   return dir;
+}
+
+/** How long somebody pushes on without getting anywhere before they squirm, seconds, and how fast that goes, m/s. */
+const HELD = 0.1;
+const SQUIRM = 2;
+/** Slower than this is getting nowhere, m/s. */
+const NOWHERE = 0.3;
+/** How much thinner a bean can make itself, metres. */
+const THINNER = [0.01, 0.025, 0.045, 0.07, 0.1];
+
+/** Pressed from two sides that face each other. Only one side, or a corner, is just a wall in the way. */
+function squeezed(w: World, p: Player): boolean {
+  const sides: Vec[] = [];
+  w.phys.contactPairsWith(p.collider, (o) =>
+    w.phys.contactPair(p.collider, o, (m, flipped) => {
+      const n = m.normal();
+      if (m.numContacts() && Math.abs(n.y) < 0.5) sides.push(scale(n, flipped ? -1 : 1));
+    }),
+  );
+  return sides.some((a, i) => sides.slice(i + 1).some((b) => dot(a, b) < -0.5));
+}
+
+/**
+ * Two walls a little closer together than a bean is wide hold whoever ran in between them for good: each pushes as hard as the other, and the legs
+ * are too weak against both. There a bean makes itself thin and squirms the way it wants to go, but never to where it is narrower still.
+ * Returns where it gets to in this step.
+ */
+export function squirm(w: World, p: Player, dir: Vec, speed: number, dt: number): Vec | undefined {
+  p.pinned = speed < NOWHERE ? p.pinned + dt : 0;
+  if (p.pinned < HELD || !squeezed(w, p)) return undefined;
+  const { R, phys } = w;
+  const at = p.body.translation();
+  const to = addScaled(at, dir, SQUIRM * dt);
+  const fits = (q: Vec, thin: number): boolean => !phys.intersectionWithShape(v3(q.x, q.y + 0.05, q.z), FLAT, new R.Capsule(0.12, PLAYER_RADIUS - thin), undefined, GROUPS.bean >>> 0, undefined, p.body, (c) => !c.isSensor());
+  const thin = THINNER.find((t) => fits(at, t));
+  return thin !== undefined && fits(to, thin) ? to : undefined;
 }
 
 /** Where the feet feel for the floor: so far ahead, and so far to both sides, metres. What lies further down than that is a drop. */

@@ -11,7 +11,7 @@ import { fling, landing, stepHeld, type Grip } from './friends';
 import { haulShare, type Haul } from './haul';
 import { arrive, bound, dropRope, hangs, pullOff } from './rope';
 import { GROUPS, type Controls } from './machine';
-import { sidestep, surefoot } from './sidestep';
+import { sidestep, squirm, surefoot } from './sidestep';
 import { onTug } from './tug';
 import { groping } from './pots';
 import { onChild, onShoulders, prancing } from './lion';
@@ -107,6 +107,8 @@ export interface Player {
   /** When the jump key went down without a hop so far, and when the bean last stood on something it did not hop off. */
   asked: number;
   stood: number;
+  /** For how long the legs have pushed on without getting anywhere, seconds. */
+  pinned: number;
   /** Hangs under an open lantern. */
   glide: boolean;
   /** Came down with the jump key still held from the flight or the climb: that press is used up, or the bean would hop on. */
@@ -161,7 +163,7 @@ export function spawnPlayer(w: World, id: number, name: string, color: number, a
     R.ColliderDesc.capsule(0.12, PLAYER_RADIUS).setMass(PLAYER_KG).setFriction(0.1).setRestitution(0).setTranslation(0, 0.05, 0).setCollisionGroups(GROUPS.bean >>> 0).setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(8),
     body,
   );
-  return { id, folk: 0, name, color, hat: '', body, collider, input: idleInput(), face: Math.PI / 2, grounded: false, swim: false, wet: -9, jumpLock: 0, air: 0, seat: null, floor: null, carry: 0, since: -9, lift: 0, rope: 0, line: false, rod: false, angles: false, up: 0, flow: 0, leash: 0, freeAt: 0, emote: 0, emoteAt: -99, fx: {}, feel: 0, roof: false, puffs: 0, jumpWas: false, asked: -9, stood: -9, glide: false, spent: false, roll: false, curlAt: -9, rollAt: -9 };
+  return { id, folk: 0, name, color, hat: '', body, collider, input: idleInput(), face: Math.PI / 2, grounded: false, swim: false, wet: -9, jumpLock: 0, air: 0, seat: null, floor: null, carry: 0, since: -9, lift: 0, rope: 0, line: false, rod: false, angles: false, up: 0, flow: 0, leash: 0, freeAt: 0, emote: 0, emoteAt: -99, fx: {}, feel: 0, roof: false, puffs: 0, jumpWas: false, asked: -9, stood: -9, pinned: 0, glide: false, spent: false, roll: false, curlAt: -9, rollAt: -9 };
 }
 
 /** A floating capsule: a spring holds the bean above the ground, so small steps and slopes feel smooth. */
@@ -358,6 +360,9 @@ export function stepPlayer(w: World, p: Player, dt: number): void {
   if (ground || p.swim || !inp.jump) p.glide = false;
   nv.y = Math.max(nv.y, -38);
   if (ground && !rolling && drive > 0.3 && p.jumpLock <= 0) nv = push(w, p, dir, nv, Math.min(PUSH, grip * PLAYER_KG) * dt);
+  if (drive <= 0.3 || p.rope) p.pinned = 0;
+  const out = drive > 0.3 && !p.rope ? squirm(w, p, dir, Math.hypot(v.x - base.x, v.y - base.y, v.z - base.z), dt) : undefined;
+  if (out) b.setTranslation(out, true);
   b.setLinvel(nv, true);
   if (rolling && Math.hypot(nv.x, nv.z) > 1) p.face = Math.atan2(nv.x, nv.z);
   else if (p.haul) p.glide = false;
