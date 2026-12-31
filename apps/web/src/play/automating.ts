@@ -21,7 +21,9 @@ const BRIEF = 20;
 /** Where there is room for the drawings, at home and at the market, and how far around each of them has to be empty, m. */
 export const SHOPS: readonly Vec[] = [v3(-72, 3, 38), v3(-60, 3, 42), v3(-78, 3, 42), v3(-56, 3, 52)];
 export const YARDS: readonly Vec[] = [v3(-66, 3, 46), v3(-56, 3, 44), v3(-80, 3, 44), v3(-50, 3, 50), v3(16, 3, 52), v3(38, 3, 38), v3(30, 3, 50)];
-const ROOM = { works: 4.2, ferry: 2.8 } as const;
+const ROOM = { works: 4.2, ferry: 2.8, stove: 1.6 } as const;
+/** Where a stove stands in nobody's way: on the floor of the station it would stop the belt. */
+export const STOVES: readonly Vec[] = [v3(-66, 3, 38), v3(-66, 3, 34), v3(-60, 3, 36), v3(-76, 3, 33)];
 
 const ferry = {
   order: 'auto', plan: 'ferry', name: FERRY.name, short: 'máy chở hàng', needs: 'tám quạt đẩy quay lên trời, con quay, hai bộ lái tự động, pin và tay kẹp dưới bụng',
@@ -74,7 +76,7 @@ export function homing({ parts, wires }: Pick<ConView, 'parts' | 'wires'>): [out
  * those in the ring of the customer. What comes next is seen from what there is, so several can build at once and in any order.
  */
 export class Automating {
-  private readonly room: Record<'works' | 'ferry', Foot> = { works: SHOPS[0], ferry: YARDS[0] };
+  private readonly room: Record<keyof typeof ROOM, Foot> = { works: SHOPS[0], ferry: YARDS[0], stove: STOVES[0] };
   private roomAt = -1;
   private by: { key: string; trip: Carting };
   private said = '';
@@ -113,7 +115,7 @@ export class Automating {
     if (!shop.con.live) return { sign: sign('Cho trạm chạy', shop.at), line: ['Trạm chọn món xong rồi. Nhìn vào trạm, ', ...go, ' là nó tự lấy hàng trong kho ra đóng thùng.'] };
     // The first crate before the machine: that one leaves its yard with whatever lies there, and nobody wants to see it come empty.
     const packed = [...m.items.values()].some((i) => i.load?.mat === mat && !i.load.moved);
-    if (!packed && !t.sandbox && (t.bag[mat] ?? 0) < PACK) return cooking(m, mat, who, asked, hold) ?? { line: [`Kho có ${t.bag[mat] ?? 0}/${PACK} ${dish}, chưa đủ một thùng. Món này làm ở lò phản ứng.`] };
+    if (!packed && !t.sandbox && (t.bag[mat] ?? 0) < PACK) return cooking(m, mat, who, asked, hold, this.room.stove) ?? { line: [`Kho có ${t.bag[mat] ?? 0}/${PACK} ${dish}, chưa đủ một thùng. Món này làm ở lò phản ứng.`] };
     if (!('con' in plane)) return plane.line.some((l) => typeof l === 'string' && l.includes('còn thiếu chừng')) ? this.brief('poor-ferry', plane, time) : plane;
     const { con } = plane;
     for (const [p, cfg, to] of [[back!, home.cfg, 'về trạm'], [out!, want, `tới ${PLACE_NAMES[place]}`]] as const) {
@@ -168,7 +170,7 @@ export class Automating {
     const shop = shopOf(m)?.at;
     const yards = shop ? [...YARDS].sort((a, b) => flat(a, shop) - flat(b, shop)) : YARDS;
     // Where the sign stands it stays for as long as it can.
-    for (const [k, all] of [['works', SHOPS], ['ferry', yards]] as const) if (!free(this.room[k], ROOM[k]) || (k === 'ferry' && shop && flat(this.room[k], shop) > 30)) this.room[k] = all.find((q) => free(q, ROOM[k])) ?? all[0];
+    for (const [k, all] of [['works', SHOPS], ['ferry', yards], ['stove', STOVES]] as const) if (!free(this.room[k], ROOM[k]) || (k === 'ferry' && shop && flat(this.room[k], shop) > 30)) this.room[k] = all.find((q) => free(q, ROOM[k])) ?? all[0];
   }
 }
 const at = (con: ConView, p: Part): [number, number, number] => {

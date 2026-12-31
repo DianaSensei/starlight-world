@@ -105,15 +105,22 @@ export function dealing(m: Mirror, asked: Asked, hold: Hold): Aid | null {
   return { sign: signAt('Đóng thùng ở đây', near.x, near.y + 2, near.z), line: [`Đủ ${PACK} ${low(mat)} rồi. Về Bến Xưởng hoặc Chợ Đêm mà đóng thùng.`] };
 }
 
-/** Ten of a dish, from what has to be bought to the stove; null when there are enough, or when no stove can make it. */
-export function cooking(m: Mirror, mat: MatId, who: string, { me, touch, key }: Asked, hold: Hold): Aid | null {
+/**
+ * Ten of a dish, from what has to be bought to the stove; null when there are enough, or when no stove can make it. `spot`: where a stove is to go if there
+ * is none, for a yard with things that one must not stand in the way of.
+ */
+export function cooking(m: Mirror, mat: MatId, who: string, { me, touch, key }: Asked, hold: Hold, spot?: Vec): Aid | null {
   const t = m.town!;
   const next = t.sandbox ? null : toCook(mat, PACK, t.bag);
   if (!next || !me) return null;
   const less = lack(t.bag, shopping(m, mat));
   if (Object.keys(less).length) return { line: [`${who} cần một thùng ${low(mat)}, tức ${PACK} món. Bấm `, ['J'], `, chọn Khách quen rồi bấm Mua đủ: ${bagText(less)}.`] };
   const stoves = stovesOf(m).sort((a, b) => flat(a, me) - flat(b, me));
-  if (!stoves.length) return hold.tool.t === 'part' && hold.tool.kind === 'stove' ? { line: ['Nhìn xuống mặt đất chỗ trống rồi ', touch ? 'chạm Đặt.' : 'bấm chuột trái để đặt bếp.'] } : { line: ['Chưa có bếp. Bấm ', [key('stove')], ', chọn Bếp nấu trong mục Tủ, bếp, chế biến rồi đặt xuống đất.'] };
+  if (!stoves.length) {
+    const sign = spot && signAt('Đặt bếp ở đây', spot.x, spot.y + HIGH, spot.z);
+    if (hold.tool.t !== 'part' || hold.tool.kind !== 'stove') return { sign, line: ['Chưa có bếp. Bấm ', [key('stove')], `, chọn Bếp nấu trong mục Tủ, bếp, chế biến rồi đặt ${spot ? 'ở chỗ có nhãn vàng' : 'xuống đất'}.`] };
+    return { sign, foot: spot && { ...spot, part: 'stove' }, line: [spot ? 'Nhìn xuống chỗ có nhãn vàng rồi ' : 'Nhìn xuống mặt đất chỗ trống rồi ', touch ? 'chạm Đặt.' : 'bấm chuột trái để đặt bếp.'] };
+  }
   const s = stoves[0];
   const dish = next.r.name;
   return { sign: signAt(`Nấu ${dish.toLowerCase()}`, s.x, s.y + HIGH, s.z), line: flat(s, me) > COOKS ? [`Đủ nguyên liệu rồi. Tới bếp nấu ${next.times} mẻ ${dish.toLowerCase()}.`] : [...(touch ? ['Nhìn vào bếp, chạm Nấu ăn'] : ['Bấm ', ['E'], ' vào bếp']) as Line, `, cho ${bagText(next.r.in)} vào nồi, chọn ${next.heat} rồi bấm Nấu${next.times > 1 ? ` ${next.times} lần` : ''}.`] };

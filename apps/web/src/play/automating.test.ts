@@ -2,7 +2,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { DAY_SECONDS, dist, presetPlan, v3, ZONES, type PresetId } from '@starlight/sim';
 import { beforeAll, expect, test } from 'vitest';
 import { partPose } from '../view/machines';
-import { Automating, channel, homing, SHOPS, YARDS } from './automating';
+import { Automating, channel, homing, SHOPS, STOVES, YARDS } from './automating';
 import type { Aid } from './bridge';
 import { flat, town as townOf, words, type Follower, type Town } from './follower';
 
@@ -109,7 +109,19 @@ test('without goods it says what to cook, without money what is missing and then
   // A friend plants the flag while the other one builds.
   t.go(binh, RING.x + 4, RING.z);
   expect(binh.next()!.sign!.text).toBe('Cắm cờ hiệu ở đây');
-  expect(until(t, an, /Chưa có bếp/).at(-1)).toMatch(/^Chưa có bếp/);
+  // The stove goes beside the station: on its floor it would stop the belt.
+  expect(until(t, an, /Đặt bếp/).at(-1)).toBe('Đặt bếp ở đây');
+  expect(words(an.next())).toMatch(/^Chưa có bếp/);
+  an.hold.tool = { t: 'part', kind: 'stove' };
+  const { foot, sign } = an.next()!;
+  expect(foot).toMatchObject({ part: 'stove' });
+  expect(flat(foot!, sign!.p)).toBe(0);
+  t.go(an, foot!.x + 2, foot!.z);
+  expect(t.cmd(an, { c: 'place', kind: 'stove', con: 0, x: Math.floor(foot!.x * 2), y: Math.round(foot!.y * 2), z: Math.floor(foot!.z * 2), dir: 2, yaw: 0, paint: 0 })).toEqual([]);
+  an.hold.tool = { t: 'none' };
+  t.wait(30);
+  expect([...an.m.cons.values()].filter((c) => c.parts.some((p) => p.kind === 'stove')).map((c) => c.parts.length)).toEqual([1]);
+  expect(an.next()!.sign!.text).toMatch(/^Nấu cơm chiên/);
   g.bag.friedrice = 10;
   g.changed = true;
   t.wait(30);
@@ -147,6 +159,11 @@ test('there is room for the drawings wherever they are asked for', () => {
     expect(t.cmd(an, { c: 'stamp', plan: presetPlan(plan), x: x * 2, y: y * 2, z: z * 2, yaw: 0 }), `${plan} at ${x}, ${z}`).toEqual([]);
     t.w.removeConstruct([...t.w.constructs.keys()].at(-1)!);
     Object.assign(t.game.bag, { chip: 300, copper: 300, iron: 300 });
+  }
+  for (const { x, y, z } of STOVES) {
+    t.go(an, x + 2, z);
+    expect(t.cmd(an, { c: 'place', kind: 'stove', con: 0, x: x * 2, y: y * 2, z: z * 2, dir: 2, yaw: 0, paint: 0 }), `stove at ${x}, ${z}`).toEqual([]);
+    for (const q of SHOPS) if (flat({ x, y, z }, q) < 5) throw new Error(`the stove at ${x}, ${z} is in the way of a station`);
   }
   t.game.world.dispose();
 }, 60000);
