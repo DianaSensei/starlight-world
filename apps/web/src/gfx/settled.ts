@@ -41,11 +41,13 @@ export function settle(g: Pick<CascadedShadowGenerator, 'isReady'>): void {
 /**
  * The same for the picture itself: whether the shader of a thing is still the right one was found out anew for each of the hundreds of things in
  * every picture, by going through all that light, shadow and material could ask of it. The engine notes down when one of those has changed,
- * so until then the last yes holds. `stir` is called whenever it really had to look.
+ * so until then the last yes holds. `stir` is called whenever it really had to look. What is drawn twice in a picture, first only its depth and
+ * then its colours, has a shader for each and is asked about both times: with the first yes for both it is black.
  */
-export function settleSkin(m: Pick<Material, 'isReadyForSubMesh'>, stir: () => void): void {
+export function settleSkin(m: Pick<Material, 'isReadyForSubMesh' | 'checkReadyOnEveryCall'>, stir: () => void): void {
   const ask = m.isReadyForSubMesh.bind(m);
   m.isReadyForSubMesh = (mesh: AbstractMesh, part: SubMesh, copies?: boolean): boolean => {
+    if (m.checkReadyOnEveryCall) return ask(mesh, part, copies);
     const w = part._drawWrapper;
     if (w._wasPreviouslyReady && w._wasPreviouslyUsingInstances === !!copies && part.materialDefines?.isDirty === false && w.effect?.isReady()) return true;
     stir();

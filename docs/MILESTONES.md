@@ -141,6 +141,8 @@ Bản vá 0.1.1 ngày 26/12/2026, commit `e29faf72`: lời nói dài không còn
 
 Đã phát hành ngày 31/12/2026, thẻ `v0.5.0`. Từ bản này, cả 13 đơn chính có nhãn dẫn từng bước.
 
+Bản vá 0.5.1 ngày 31/12/2026, thẻ `v0.5.1`: khối và bản vẽ đang cầm hiện lại đúng màu (vàng khi đặt được, đỏ khi chưa), không còn là khối đen.
+
 **Mục tiêu:** từ phố cấp 4, người mới, một mình hay cùng bạn trong nhà, chơi trọn ba đơn cuối chỉ nhờ chỉ dẫn trên màn hình, thấy Đèn Lớn sáng lên cùng cả phố, rồi có việc muốn làm tiếp. Bay không say.
 
 | # | Loại | Việc | Xong khi | Tình trạng |
