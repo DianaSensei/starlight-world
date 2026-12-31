@@ -151,7 +151,7 @@ test('on a phone a part in the hand is put away before the yellow button can do 
   m.cons.set(7, { id: 7, parts: [{ id: 1, kind: 'stove', g: 0, x: 0, y: 0, z: 0, dir: 4, yaw: 0 }], bodies: new Map([[0, { p: v3(-39, 3.4, 41), q: { x: 0, y: 0, z: 0, w: 1 } }]]), wires: [] } as unknown as ConView);
   const says = (touch: boolean, tool: Hold['tool']): string => (new Coach({ touch }, way, terrain).say(m, [], 100, { tool, pulls: false }) ?? []).flat().join('');
   const wood = { t: 'part', kind: 'wood' } as const;
-  expect(says(true, { t: 'none' })).toMatch(/^Nhìn vào bếp, chạm Nấu ăn, cho/);
+  expect(says(true, { t: 'none' })).toMatch(/^Nhìn vào bếp, chạm Nấu ăn, chạm Cho vào nồi rồi chạm Nấu\.$/);
   expect(says(true, wood)).toBe('Tay còn cầm linh kiện. Chạm ô đang sáng ở thanh dưới để cất đi đã.');
   // With keys E does both at once, and what is said about building stays.
   expect(says(false, wood)).toMatch(/^Bấm E vào bếp/);
