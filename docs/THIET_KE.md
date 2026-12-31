@@ -723,6 +723,7 @@ Phần này nằm ở `play/calm.ts`, `play/hand.ts` và `packages/net/src/mirro
 
 - `npm test` chơi hết 13 đơn chính bằng bot dùng đúng luật như người chơi, cộng kiểm thử xe, thuyền, máy bay, lưu và tải, máy chủ.
 - `tools/play/reach.mjs` và `tools/play/fit.mjs` đo tỉ lệ dùng được đồ và lắp được linh kiện khi chỉ đứng gần và nhìn đại khái. Sửa cách ngắm thì chạy lại cả hai.
+- `tools/play/ghosts.mjs` cầm khối lẻ và bản vẽ, đủ đồ rồi thiếu đồ, và đếm điểm ảnh đen. Vật liệu vẽ hai lượt (độ sâu trước, màu sau) có hai shader: nhớ nhầm shader của lượt đầu thì hình mờ ra đen, như ở 0.5.0. Sửa cách vẽ thì chạy lại.
 - `tools/play/meter.mjs` đo card cần bao lâu cho một khung hình, chính xác tới khoảng 0,1 ms, và so được nhiều trang với nhau. Sửa shader hay mô hình thì đo lại chợ và rừng.
 - `tools/play/drive.mjs` mở Chrome và chơi bằng phím, chuột thật để chụp ảnh và đo tốc độ khung hình.
 
