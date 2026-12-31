@@ -614,7 +614,7 @@ Luật nằm ở `packages/sim/src/regulars.ts`, lời dẫn ở `apps/web/src/p
 
 ### Đảo lớn dần
 
-Giao đủ một nấc thì đảo đó có thêm sạp, nhà, người bán, người mua và dây đèn, mỗi đảo ba nấc. Chúng nhô lên khỏi mặt đất lần lượt từng món, có tiếng gõ, và ở lại luôn. Chỗ nào người chơi đã xây hoặc đang có ai đứng thì món đó đợi tới khi trống.
+Giao đủ một nấc thì đảo đó có thêm sạp, nhà, người bán, người mua và dây đèn, mỗi đảo ba nấc. Chúng nhô lên khỏi mặt đất lần lượt từng món, có tiếng gõ, và ở lại luôn. Chỗ nào người chơi đã xây hoặc đang có ai đứng thì món đó đợi tới khi trống. Mở lại phố cũng theo luật đó: món nào vừa có người xây sát bên, trong khoảng 0,6 m, thì lần mở sau nó nhường chỗ, dọn trống là nó lên lại.
 
 Phố nhớ từng món theo số thứ tự trong `packages/sim/src/growth.ts`, nên danh sách đó chỉ được thêm vào cuối, không chen giữa và không xoá.
 

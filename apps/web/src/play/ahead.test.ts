@@ -1,6 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { Host, Mirror, type ClientMsg, type ServerMsg } from '@starlight/net';
-import { Builder, buildPreset, girth, gridCentre, idleInput, resourceNodes, Terrain, type Player, type PlayerInput, type World } from '@starlight/sim';
+import { Builder, buildPreset, girth, gridCentre, GROWTH, idleInput, resourceNodes, Terrain, type Player, type PlayerInput, type World } from '@starlight/sim';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { Ahead } from './ahead';
 import type { Link } from './link';
@@ -217,6 +217,18 @@ describe('the own bean in a shared town', () => {
     expect(Math.max(...seen.map((s) => s.x))).toBeLessThan(most + 0.06);
     expect(Math.max(...seen.map((s) => s.x))).toBeGreaterThan(most - 0.06);
     expect(off(seen)).toBeLessThan(0.45);
+  });
+  it('nor into one that has come up on an island since', () => {
+    const b = GROWTH.find((g) => g.kind === 'stall' && g.pad === 'village')!;
+    const [s, c] = [Math.sin(b.yaw), Math.cos(b.yaw)];
+    const from = b.half![2] + 3;
+    const seen = play({ x: b.x + s * from, z: b.z + c * from }, 2.5, (t, i) => goes(i, b.yaw + Math.PI), (_w, _p, host) => {
+      host.game.regulars.village = { on: true, grade: 1, days: 0, got: 0, day: -1 };
+    });
+    const nearest = Math.min(...seen.map((q) => (q.x - b.x) * s + (q.z - b.z) * c));
+    expect(nearest).toBeGreaterThan(b.half![2] + 0.2);
+    expect(nearest).toBeLessThan(b.half![2] + 0.8);
+    expect(Math.max(...seen.map((q) => Math.hypot(q.x - q.town.x, q.z - q.town.z)))).toBeLessThan(0.3);
   });
   it('goes round trunks and rocks as the town does, running and hopping', () => {
     let seed = 11 * 48271;

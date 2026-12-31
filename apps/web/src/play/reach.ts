@@ -1,9 +1,9 @@
 import type { ConView, Mirror } from '@starlight/net';
-import { add, BED_REACH, bedCells, BUILDINGS, cargoDef, type CargoKind, CELL, clamp, DIRS, dot, isCritter, len, lifted, LIFT_LIMIT, norm, partDef, qConj, rotate, scale, sizeOf, sub, v3, weightOf, type Building, type Dir, type Part, type PartKind, type ResourceNode, type Terrain, type Vec } from '@starlight/sim';
+import { add, BED_REACH, bedCells, cargoDef, type CargoKind, CELL, clamp, DIRS, dot, isCritter, len, lifted, LIFT_LIMIT, norm, partDef, qConj, rotate, scale, sizeOf, sub, v3, weightOf, type Building, type Dir, type Part, type PartKind, type ResourceNode, type Terrain, type Vec } from '@starlight/sim';
 import { partPose } from '../view/machines';
 import { FOLK } from '../view/residents';
 import type { Board } from './bridge';
-import { groupBounds, pick, type Hit } from './pick';
+import { buildingsOf, groupBounds, pick, type Hit } from './pick';
 
 /** How far hands reach from the middle of the bean to the skin of a thing, metres. */
 const ARMS = 1.95;
@@ -247,7 +247,7 @@ export class Reach {
       const at = v3(p.x, p.y + 0.65, p.z);
       offer({ t: 'person', d: len(sub(at, me)), at, person: p }, at, 0.45, 0.1, CALL);
     }
-    for (const b of BUILDINGS) {
+    for (const b of buildingsOf(m)) {
       if (!opens(b) || !b.half || !close(b.x, b.z, 5)) continue;
       const half = b.kind === 'portal' ? [1.9, 1.8, 0.5] : b.half;
       const cs = Math.cos(b.yaw);
