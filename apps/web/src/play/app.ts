@@ -145,6 +145,8 @@ export class App {
     window.addEventListener('beforeunload', () => this.link.save());
     // No sound before the first touch, and a phone that slept has stopped it.
     window.addEventListener('pointerdown', () => this.mode === 'play' && this.sound.start());
+    // A finger anywhere takes the player back from the ending, and presses none of the buttons that are not seen then.
+    window.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch' && this.mode === 'play' && this.finale.skip()) e.stopPropagation(); }, true);
     // Another tab may be opened next: it finds the town as it is now.
     document.addEventListener('visibilitychange', () => (this.link.online ? stayIn(this.town) : this.link.save()));
     window.addEventListener('storage', () => this.link.check());

@@ -216,3 +216,43 @@ export class Height {
     return spring.at;
   }
 }
+
+/** Where the ground stops a lens that falls after its bean, and where it lets it go on, the lens gets faster and slower no quicker than the first, and begins to slow down in time for the second, m/s². */
+const SETS_OFF = 350;
+const STOPS = 120;
+/** Keeps a lens that goes down from doing so in jerks. */
+export class Sink {
+  private at = NaN;
+  private v = 0;
+  private goal = 0;
+  /** At once, for a view that nothing softens. */
+  put(goal: number): number {
+    this.at = this.goal = goal;
+    this.v = 0;
+    return goal;
+  }
+  /** `goal`: how high it wants to be now; `floor`: it must not go further down than that. */
+  step(goal: number, floor: number, dt: number): number {
+    const t = Math.max(dt, 0.004);
+    const way = goal - this.at;
+    const goes = (goal - this.goal) / t;
+    // Upwards there is something to be lifted over, and that does not wait.
+    const there = this.at === this.goal;
+    if (!(Math.abs(way) < LOST) || (way >= 0 && this.v >= 0 && there)) {
+      this.put(goal);
+      this.v = Math.abs(way) < LOST ? way / t : 0;
+      return goal;
+    }
+    this.goal = goal;
+    let v = way / t;
+    // Too sudden: it goes along with the goal, and makes up for the rest so that it can still stop there.
+    if (Math.abs(v - this.v) > SETS_OFF * t) v = goes + Math.sign(way) * Math.min(Math.abs(v), Math.sqrt(2 * STOPS * Math.abs(way)));
+    const room = Math.max(0, this.at - floor);
+    v = Math.max(v, -Math.min(room / t, Math.sqrt(2 * STOPS * room)));
+    this.v = clamp(v, this.v - SETS_OFF * t, this.v + SETS_OFF * t);
+    const to = Math.max(this.at + this.v * t, Math.min(goal, floor));
+    // All but there is there.
+    this.at = Math.abs(to - goal) < 1e-6 ? goal : to;
+    return this.at;
+  }
+}

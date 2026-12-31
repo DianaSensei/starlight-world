@@ -54,7 +54,8 @@ export class FlightComputer {
     if (Math.abs(c.fwd) > 0.1) {
       const from = this.tapped ?? this.spot ?? (slow ? v3(com.x, 0, com.z) : undefined);
       const to = from && sub(addScaled(from, fw, c.fwd * NUDGE * dt), com);
-      this.tapped = to && speed < TAPPED ? v3(com.x + to.x * reach(to), 0, com.z + to.z * reach(to)) : undefined;
+      // Once it has passed that itself the push is no tap: it would come back for it.
+      this.tapped = to && speed < TAPPED && dot(to, fw) * c.fwd > 0 ? v3(com.x + to.x * reach(to), 0, com.z + to.z * reach(to)) : undefined;
       this.spot = undefined;
       return scale(fw, c.fwd * 9);
     }

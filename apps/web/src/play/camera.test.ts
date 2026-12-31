@@ -406,6 +406,56 @@ describe('nothing that happens to the bean takes the lens along with a leap', ()
     expect(e.pos.y).toBeGreaterThan(0.3);
   });
 });
+describe('down with a bean that falls or dives', () => {
+  type State = 'stands' | 'falls' | 'floats' | 'dives';
+  /** The most that the lens gets faster or slower from one picture to the next, m/s, and how high it is once in every picture. */
+  const run = (path: (t: number) => { at: Vec; is: State }, secs: number, yaw: number, pitch: number): { jolt: number; high: (t: number) => number } => {
+    const me = { grounded: true, feet: 0, swim: false, dive: undefined as object | undefined };
+    const m = { ...nobody, players: new Map([[1, me]]), you: 1, time: 0, shown: 0 } as unknown as Mirror & { time: number; shown: number };
+    const e = lens();
+    [e.yaw, e.pitch] = [yaw, pitch];
+    let [was, v, jolt] = [v3(), v3(), 0];
+    const highs: number[] = [];
+    for (let i = -90; i < secs / STEP; i++) {
+      const { at, is } = path(Math.max(0, i * STEP));
+      Object.assign(me, { grounded: is === 'stands', swim: is === 'floats', dive: is === 'dives' ? {} : undefined });
+      e.diving = is === 'dives';
+      m.time = m.shown = 2 + i * STEP;
+      e.update(m, terrain, [], at, STEP, 0, 0, 0, false);
+      const go = v3((e.pos.x - was.x) / STEP, (e.pos.y - was.y) / STEP, (e.pos.z - was.z) / STEP);
+      if (i > -30) jolt = Math.max(jolt, Math.hypot(go.x - v.x, go.y - v.y, go.z - v.z));
+      if (i >= 0) highs.push(e.pos.y);
+      [was, v] = [{ ...e.pos }, go];
+    }
+    return { jolt, high: (t) => highs[Math.round(t / STEP)] };
+  };
+  test('past the edge of a quay the ground neither stops the lens with a jerk nor lets it go with one', () => {
+    for (const up of [0.6, 4, 11]) {
+      const hits = Math.sqrt((3.3 + up) / 13);
+      const { jolt, high } = run((t) => {
+        const s = Math.max(0, t - 0.3);
+        const d = s - hits;
+        const y = d < 0 ? 3 + up - 13 * s * s : d < 0.5 ? -0.3 - 2.4 * (1 - Math.exp(-7 * d)) : -2.6 + 2.2 * Math.min(1, (d - 0.5) / 0.9);
+        return { at: v3(-27 - 3 * s, y, 24), is: s <= 0 ? 'stands' : d < 0 ? 'falls' : 'floats' };
+      }, 4, -Math.PI / 2, -0.16);
+      expect(jolt, `${up}`).toBeLessThan(8);
+      expect(high(3.9), `${up}`).toBeGreaterThan(0.3);
+    }
+  });
+  test('it goes under water and comes up again without a leap, wherever it looks', () => {
+    for (const pitch of [-0.6, -0.16, 0.25]) {
+      const { jolt, high } = run((t) => {
+        const y = t < 0.5 ? -0.3 : t < 2.2 ? -0.3 - 1.9 * (t - 0.5) : Math.min(-0.3, -3.53 + 2.4 * Math.max(0, t - 2.6));
+        return { at: v3(6 + 3 * t, y, 96), is: y < -0.45 ? 'dives' : 'floats' };
+      }, 5, 0.3, pitch);
+      // The surface is passed in one picture: from 7 cm above to 7 cm below.
+      expect(jolt, `${pitch}`).toBeLessThan(10);
+      expect(high(0.4), `${pitch}`).toBeGreaterThan(0.1);
+      expect(high(1.6), `${pitch}`).toBeLessThan(-0.05);
+      expect(high(4.9), `${pitch}`).toBeGreaterThan(0.1);
+    }
+  });
+});
 describe('behind a bean in the air', () => {
   /** Runs along x over ground of its own making; `path` tells where the bean is and whether it is in the air. How near the lens came to it, m, and how fast, m/s. */
   const run = (ground: (x: number) => number, path: (t: number) => { at: Vec; air: boolean }, secs: number, pitch: number): { least: number; rate: number; goal: number } => {
