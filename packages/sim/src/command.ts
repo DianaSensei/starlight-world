@@ -5,6 +5,7 @@ import type { Dir } from './grid';
 import type { Vec } from './math';
 import type { Bag, MatId } from './materials';
 import type { PartKind } from './parts';
+import type { Job } from './regulars';
 import type { End } from './rope';
 import type { Cell } from './row';
 import type { Snap } from './snaps';
@@ -71,6 +72,8 @@ export type Command =
   | { c: 'mix'; con: number; part: number; mix: Bag; heat: string }
   /** Takes on a customer who wants goods every day, or stops. */
   | { c: 'deal'; place: string; on: boolean }
+  /** Says who makes the goods for a customer, or brings them, when several beans work together. */
+  | { c: 'job'; place: string; job: Job; on: boolean }
   /** What a packing machine puts into its crates. */
   | { c: 'choose'; con: number; part: number; mat: MatId }
   | { c: 'eat'; mat: MatId }

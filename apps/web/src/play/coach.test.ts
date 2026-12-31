@@ -8,7 +8,7 @@ const way = new Ashore(terrain);
 /** A town with one bean in it, as much of it as the coach looks at. */
 function town(): { m: Mirror; me: { swim: boolean; dive: boolean; seated: boolean; track: { p: ReturnType<typeof v3> } } } {
   const me = { swim: false, dive: false, seated: false, track: { p: v3(-40, 3.7, 40) } };
-  const t = { sandbox: false, orders: [], offers: [], done: ['first', 'bridge', 'cart'], level: 4, found: [], bag: {}, stats: { briefs: 1 } };
+  const t = { sandbox: false, orders: [], offers: [], done: ['first', 'bridge', 'cart'], level: 4, found: [], bag: {}, stats: { briefs: 1 }, regulars: {} };
   return { m: { town: t, players: new Map([[1, me]]), you: 1, cons: new Map(), items: new Map() } as unknown as Mirror, me };
 }
 

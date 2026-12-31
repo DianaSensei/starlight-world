@@ -129,7 +129,7 @@ export function pack(g: Game, pl: Player, mat: MatId): string | void {
   if ([...g.world.items.values()].filter((i) => i.load).length >= MOST_PACKS) return 'Đang có quá nhiều thùng hàng bán ở ngoài.';
   if (!g.take({ [mat]: PACK })) return `Cần ${PACK} ${MATS[mat].name.toLowerCase()} cho một thùng.`;
   const it = g.world.spawnItem('pack', v3(at.x + Math.sin(pl.input.yaw) * 0.9, at.y + 0.1, at.z + Math.cos(pl.input.yaw) * 0.9));
-  it.load = { mat, n: PACK };
+  it.load = { mat, n: PACK, ...(pl.folk && { made: pl.folk }) };
   g.world.emit({ t: 'grab', at });
 }
 /** Opens a crate and puts what is inside back into the store. */

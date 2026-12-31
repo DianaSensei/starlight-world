@@ -1,5 +1,5 @@
 import type { Mirror } from '@starlight/net';
-import { cratePay, dueNow, folkByName, gameDay, MATS, PACK, PAINTS, PLACE_NAMES, REGULARS, stepOf, wants, ZONES, type MatId, type Regular, type TownState, type Vec } from '@starlight/sim';
+import { cratePay, dueNow, folkByName, gameDay, JOBS, makerName, MATS, PACK, PAINTS, PLACE_NAMES, REGULARS, stepOf, wants, ZONES, type Job, type MatId, type Regular, type TownState, type Vec } from '@starlight/sim';
 import { beanFace, el, icon, num } from './dom';
 import type { Tag } from './hud';
 import type { PanelHost } from './panels';
@@ -8,6 +8,26 @@ import type { PanelHost } from './panels';
 const AT_HAND = 12;
 const cap = (s: string): string => s[0].toUpperCase() + s.slice(1);
 const NEW: Regular = { on: false, grade: 0, days: 0, got: 0, day: -1 };
+
+const own = (h: PanelHost): number => h.m.players.get(h.m.you)?.folk ?? 0;
+/** Who makes the goods and who brings them. Alone there is nothing to share out. */
+function jobsRow(h: PanelHost, t: TownState, place: string, r: Regular): HTMLElement | false {
+  if (h.m.players.size < 2) return false;
+  const me = own(h);
+  const here = new Set([...h.m.players.values()].map((p) => p.folk));
+  return el('div.jobs', ...(Object.keys(JOBS) as Job[]).map((job) => {
+    const who = r.jobs?.[job];
+    const taken = !!who && who !== me && here.has(who);
+    return el(`button${who === me && me ? '.on' : ''}`, { disabled: taken || !me, onclick: () => h.send({ c: 'job', place, job, on: who !== me }) }, JOBS[job], el('span', who === me && me ? 'Bạn lo' : taken ? makerName(t.deeds, who) : 'Để tôi'));
+  }));
+}
+/** Crates each of them has seen to, once there are several. */
+function shares(h: PanelHost, t: TownState, r: Regular): HTMLElement | false {
+  const by = Object.entries(r.by ?? {});
+  if (by.length < 2) return false;
+  const me = own(h);
+  return el('p.soft', by.map(([who, n]) => `${Number(who) === me ? 'Bạn' : makerName(t.deeds, Number(who))} ${[n.make && `làm ${n.make}`, n.bring && `chở ${n.bring}`].filter(Boolean).join(', ')} thùng`).join('. '), '.');
+}
 
 /** Customers who want goods every day: one card each, with how far it has come and what today still needs. */
 export function regularsBox(h: PanelHost, t: TownState): HTMLElement[] {
@@ -23,7 +43,8 @@ export function regularsBox(h: PanelHost, t: TownState): HTMLElement[] {
       el('p', def.text),
       el('p', icon(`m_${s.mat}`, 'mini'), ` ${s.crates} thùng ${dish} mỗi ngày`, r.grade < def.steps.length && el('span.soft', `, đủ ${s.days} ngày thưởng ${num(s.xu)} Xu`)),
       el('div.foot', el('span.soft', shut ? `Cần phố cấp ${def.level}` : !r.on ? 'Lỡ ngày nào cũng không mất gì.' : left ? `Hôm nay còn ${left} thùng${r.grade < def.steps.length ? `, đã đủ ${r.days}/${s.days} ngày` : ''}` : 'Hôm nay đủ rồi, mai giao tiếp.'),
-        el(`button${r.on ? '.quiet' : '.go'}`, { disabled: shut, onclick: () => h.send({ c: 'deal', place, on: !r.on }) }, r.on ? 'Tạm nghỉ' : 'Nhận mối')));
+        el(`button${r.on ? '.quiet' : '.go'}`, { disabled: shut, onclick: () => h.send({ c: 'deal', place, on: !r.on }) }, r.on ? 'Tạm nghỉ' : 'Nhận mối')),
+      r.on && jobsRow(h, t, place, r), shares(h, t, r));
   });
   return [
     el('div.list', el('h3', 'Khách quen'), el('p.soft', `Họ cần hàng đều mỗi ngày trong game, tức 24 phút. Đóng ${PACK} món thành một thùng ở Túi hoặc bằng Máy đóng thùng, rồi đưa vào vòng sáng của họ. Xe, thuyền hay máy bay tự chạy chở tới cũng được.`), ...cards.slice(0, 2)),
@@ -31,12 +52,28 @@ export function regularsBox(h: PanelHost, t: TownState): HTMLElement[] {
   ];
 }
 
-/** What is still owed today, for the list at the side of the screen. */
-export const owed = (m: Mirror, me: Vec): { id: string; title: string; count: string; line: string }[] =>
-  dueNow(m.town!.regulars, gameDay(m.shown)).map(({ place, step, left }) => {
+/** A card in the list at the side of the screen: with a line of text, or a row for each customer. */
+export interface Owed {
+  id: string;
+  title: string;
+  count: string;
+  line: string;
+  rows?: { text: string; count: string }[];
+}
+/** So many customers are named there, the nearest first. */
+const ROWS = 3;
+/** What is still owed today. Several customers share one card, or five of them would fill the side of a phone. */
+export function owed(m: Mirror, me: Vec): Owed[] {
+  const all = dueNow(m.town!.regulars, gameDay(m.shown)).map(({ place, step, left }) => {
     const z = ZONES[place];
-    return { id: `regular-${place}`, title: `${REGULARS[place].who}: ${MATS[step.mat].name.toLowerCase()}`, count: `${step.crates - left}/${step.crates}`, line: `Thùng hàng bán tới ${cap(PLACE_NAMES[place])}, còn ${Math.round(Math.hypot(z.x - me.x, z.y - me.y, z.z - me.z) / 5) * 5} m` };
-  });
+    const far = Math.round(Math.hypot(z.x - me.x, z.y - me.y, z.z - me.z) / 5) * 5;
+    return { place, step, far, got: step.crates - left, title: `${REGULARS[place].who}: ${MATS[step.mat].name.toLowerCase()}`, count: `${step.crates - left}/${step.crates}` };
+  }).sort((a, b) => a.far - b.far);
+  if (all.length < 2) return all.map((r) => ({ id: `regular-${r.place}`, title: r.title, count: r.count, line: `Thùng hàng bán tới ${cap(PLACE_NAMES[r.place])}, còn ${r.far} m` }));
+  const sum = (f: (r: (typeof all)[number]) => number): number => all.reduce((n, r) => n + f(r), 0);
+  const more = all.length - ROWS;
+  return [{ id: 'regulars', title: 'Khách quen hôm nay', count: `${sum((r) => r.got)}/${sum((r) => r.step.crates)}`, rows: all.slice(0, ROWS).map((r) => ({ text: r.title, count: r.count })), line: more > 0 ? `và ${more} mối nữa trong Sổ đơn` : '' }];
+}
 
 /** Whose ring is shown: that of everybody who wants what somebody near here has packed. */
 export function regularTags(m: Mirror, me: Vec): Tag[] {

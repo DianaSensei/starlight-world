@@ -30,6 +30,8 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .order .top b { font-size: 15px; }
 .order .count { color: var(--lamp); font-weight: 700; white-space: nowrap; }
 .order p { font-size: 13px; color: #cfd3f4; margin-top: 1px; text-wrap: pretty; }
+.order .row { display: flex; justify-content: space-between; gap: 10px; }
+.order .row .count { font-weight: 600; }
 .coach { background: var(--glass); border-radius: var(--r); padding: 9px 13px 10px 15px; font-weight: 600; font-size: 14.5px; text-wrap: pretty; position: relative; overflow: hidden; }
 .coach::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--lamp); }
 
@@ -422,6 +424,11 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .steps { display: flex; gap: 5px; margin-top: 3px; }
 .steps i { width: 22px; height: 7px; border-radius: 4px; background: #34386f; }
 .steps i.on { background: var(--lamp); }
+.jobs { display: flex; gap: 8px; margin: 8px 0 4px; }
+.jobs button { flex: 1; display: flex; justify-content: space-between; gap: 8px; }
+.jobs button span { color: var(--soft); font-weight: 500; }
+.jobs .on span { color: inherit; }
+#ui .jobs button.on { background: #b4512c; }
 
 .tallies { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .tally { display: flex; gap: 10px; align-items: center; background: rgb(12 14 38 / .4); border-radius: 13px; padding: 6px 13px 6px 8px; font-size: 14px; }

@@ -1,6 +1,10 @@
 import type { Game } from './game';
+import type { Load } from './cargo';
+import { makerName } from './deeds';
 import { crew } from './haul';
+import { dist } from './math';
 import { MATS, type MatId } from './materials';
+import type { Player } from './players';
 import { DAY_SECONDS, START_HOUR } from './terrain';
 import { PLACE_NAMES, ZONES } from './town';
 import { MARKETS, PACK } from './trade';
@@ -27,6 +31,9 @@ export const REGULARS: Record<string, RegularDef> = {
   forge: { who: 'Chị Than', level: 3, text: 'Đứng lò cả ngày, mồ hôi với muội than. Giúp chị thứ mát, thứ sạch.', steps: [{ mat: 'icetea', crates: 1, days: 2, xu: 200 }, { mat: 'soap', crates: 2, days: 3, xu: 400 }, { mat: 'pop', crates: 3, days: 3, xu: 800 }] },
   sky: { who: 'Sư thầy Mây', level: 4, text: 'Khách đi mây về gió, lên tới nơi chỉ ước có chén trà.', steps: [{ mat: 'hottea', crates: 1, days: 2, xu: 300 }, { mat: 'candy', crates: 2, days: 3, xu: 600 }, { mat: 'friedrice', crates: 3, days: 3, xu: 1200 }] },
 };
+/** Work that beans can share: one cooks and packs, one drives. */
+export const JOBS = { make: 'Làm hàng', bring: 'Chở hàng' } as const;
+export type Job = keyof typeof JOBS;
 /** How things stand with one customer. */
 export interface Regular {
   on: boolean;
@@ -39,6 +46,9 @@ export interface Regular {
   day: number;
   /** The day a step was finished: nothing more is wanted before the next one. */
   rest?: number;
+  /** Who has said they would see to it, and crates that each bean has made and brought so far, by the number of the bean. */
+  jobs?: Partial<Record<Job, number>>;
+  by?: Record<number, Record<Job, number>>;
 }
 export type Regulars = Record<string, Regular>;
 
@@ -71,12 +81,47 @@ export function deal(g: Game, place: string, on: boolean): string | void {
   if (on) g.note(0, 'good', `Đã nhận mối hàng ${PLACE_NAMES[place]}.`, `${def.who} cần ${s.crates} thùng ${MATS[s.mat].name.toLowerCase()} mỗi ngày. Lỡ ngày nào cũng không mất gì.`);
 }
 
+/** Somebody says they make the goods, or bring them. It is theirs until they stop or leave the town. */
+export function setJob(g: Game, pl: Player, place: string, job: Job, on: boolean): string | void {
+  if (!Object.hasOwn(REGULARS, place) || !Object.hasOwn(JOBS, job) || !pl.folk) return;
+  const l = g.regulars[place];
+  if (!l?.on) return 'Chưa nhận mối này.';
+  const has = l.jobs?.[job];
+  if (on === (has === pl.folk)) return;
+  const here = [...g.world.players.values()].some((p) => p.folk === has);
+  if (has && has !== pl.folk && here) return on ? `${makerName(g.deeds, has)} đang lo khâu này.` : undefined;
+  l.jobs = { ...l.jobs, [job]: on ? pl.folk : undefined };
+  g.changed = true;
+  if (on) for (const p of g.world.players.values()) if (p !== pl) g.note(p.id, 'info', `${pl.name} lo khâu ${JOBS[job].toLowerCase()} cho ${REGULARS[place].who}.`);
+}
+
+/** As near as this to somebody who drives, a crate that moves is on their machine, m, m/s. */
+const ABOARD = 5;
+const MOVES = 1;
+/** Remembers who has a crate in hand, or drives it. */
+function carried(g: Game, id: number, load: Load, held: number | null | undefined): void {
+  const w = g.world;
+  const who = held ? w.players.get(held) : undefined;
+  if (who) load.moved = who.folk || undefined;
+  if (who || ![...w.players.values()].some((p) => p.seat)) return;
+  const v = w.itemBody(id)!.linvel();
+  if (Math.hypot(v.x, v.y, v.z) < MOVES) return;
+  const p = w.itemPos(id);
+  for (const pl of w.players.values()) if (pl.seat && pl.folk && w.speedOf(pl.seat.c) > MOVES && dist(pl.body.translation(), p) < ABOARD) load.moved = pl.folk;
+}
+const credit = (l: Regular, who: number | undefined, job: Job): void => {
+  if (!who) return;
+  l.by ??= {};
+  (l.by[who] ??= { make: 0, bring: 0 })[job]++;
+};
+
 /** Crates that come to rest in the ring of a customer are taken in, four times a second. What is too much for today waits there for tomorrow. */
 export function stepRegulars(g: Game, dt: number): void {
   const w = g.world;
   const day = gameDay(w.time);
   for (const it of [...w.items.values()]) {
     if (!it.load) continue;
+    carried(g, it.id, it.load, it.held);
     const p = w.itemPos(it.id);
     const place = Object.keys(g.regulars).find((k) => g.regulars[k].on && Math.hypot(p.x - ZONES[k].x, p.z - ZONES[k].z) < ZONES[k].r + 0.3 && Math.abs(p.y - ZONES[k].y - 1.9) < 3.1);
     if (!place || it.held || crew(w, it.id)) {
@@ -107,6 +152,9 @@ function take(g: Game, place: string, l: Regular, s: Step, id: number, day: numb
   const xu = cratePay(place, s.mat);
   if (l.day !== day) Object.assign(l, { day, got: 0 });
   l.got++;
+  const { made, moved } = w.items.get(id)!.load!;
+  credit(l, made, 'make');
+  credit(l, moved, 'bring');
   g.xu += xu;
   g.stats.earned += xu;
   g.stats.delivered++;

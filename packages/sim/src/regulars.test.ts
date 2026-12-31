@@ -1,10 +1,13 @@
 import { expect, test } from 'vitest';
+import { enrol } from './deeds';
 import type { Game } from './game';
-import { v3 } from './math';
+import { dist, v3 } from './math';
 import type { MatId } from './materials';
+import { buildPreset } from './presets';
 import { cratePay, gameDay, REGULARS, wants } from './regulars';
 import { start, wait } from './stallkit';
 import { DAY_SECONDS } from './terrain';
+import { drive, drop, find } from './testkit';
 import { ZONES } from './town';
 
 const bring = (g: Game, place: string, mat: MatId, n = 1): void => {
@@ -80,4 +83,51 @@ test('a town that is too small is told so', async () => {
   g.command(1, { c: 'deal', place: 'sky', on: true });
   expect(g.regulars.sky?.on ?? false).toBe(false);
   expect(g.notes.at(-1)?.kind).toBe('bad');
+});
+
+test('several share the work: each half has one bean, and the crates tell who did what', async () => {
+  const g = await start();
+  const [an, binh] = [g.world.players.get(1)!, g.world.addPlayer(2, 'Bình', 2)];
+  enrol(g, an, 'an');
+  enrol(g, binh, 'binh');
+  const job = (who: number, j: 'make' | 'bring', on = true): void => g.command(who, { c: 'job', place: 'hill', job: j, on });
+  job(1, 'make');
+  expect(g.notes.at(-1)).toMatchObject({ kind: 'bad', text: 'Chưa nhận mối này.' });
+  g.command(1, { c: 'deal', place: 'hill', on: true });
+  job(1, 'make');
+  job(2, 'make');
+  expect(g.notes.at(-1)).toMatchObject({ to: 2, kind: 'bad', text: 'Đậu đang lo khâu này.' });
+  job(2, 'bring');
+  expect(g.regulars.hill.jobs).toEqual({ make: 1, bring: 2 });
+  // An packs it, Bình drives it: whose cart it is, and who put it there, does not matter.
+  const w = g.world;
+  const cart = drop(w, buildPreset('cart'), -146, 7, 72);
+  const m = w.machines.get(cart.id)!;
+  an.body.setTranslation(v3(-70, 4, 32), true);
+  g.bag = { riceball: 10 };
+  g.command(1, { c: 'crate', mat: 'riceball' });
+  const it = [...w.items.values()].find((i) => i.load)!;
+  expect(it.load).toEqual({ mat: 'riceball', n: 10, made: 1 });
+  const seat = m.posOf(find(cart, 'seat'));
+  const floor = m.posOf(cart.parts.filter((p) => p.kind === 'wood').sort((a, b) => dist(m.posOf(b), seat) - dist(m.posOf(a), seat))[0]);
+  w.itemBody(it.id)!.setTranslation({ x: floor.x, y: floor.y + 0.7, z: floor.z }, true);
+  wait(g, 1);
+  w.sit(binh, cart.id, find(cart, 'seat').id);
+  wait(g, 1);
+  expect(it.load!.moved).toBeUndefined();
+  drive(binh, { fwd: 1 });
+  wait(g, 2);
+  expect(it.load!.moved).toBe(2);
+  drive(binh, {});
+  const z = ZONES.hill;
+  w.itemBody(it.id)!.setTranslation(v3(z.x, z.y + 0.6, z.z), true);
+  w.itemBody(it.id)!.setLinvel(v3(), true);
+  wait(g, 3);
+  expect(g.regulars.hill.by).toEqual({ 1: { make: 1, bring: 0 }, 2: { make: 0, bring: 1 } });
+  // Somebody who has left no longer holds the job back.
+  w.removePlayer(1);
+  job(2, 'make');
+  expect(g.regulars.hill.jobs).toEqual({ make: 2, bring: 2 });
+  job(2, 'make', false);
+  expect(g.regulars.hill.jobs!.make).toBeUndefined();
 });

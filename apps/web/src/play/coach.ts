@@ -4,6 +4,7 @@ import type { Tag } from '../ui/hud';
 import { partPose } from '../view/machines';
 import { crossing, HIGH, ROW, signAt, span, take, type Aid, type Asked, type Board, type Crossing, type Foot, type Lead, type Line } from './bridge';
 import { Carting, type Hold } from './carting';
+import { dealing, unshared } from './dealing';
 import { Ghosting } from './ghosting';
 import { hoisting } from './hoisting';
 import { Lifting } from './lifting';
@@ -180,9 +181,16 @@ export class Coach {
       this.board = aid.board ?? null;
       return aid.line;
     }
+    if (unshared(m) && once('jobs', 24)) return ['Đông người thì chia khâu cho nhanh. Bấm ', ['J'], ', chọn Khách quen, rồi mỗi người nhận Làm hàng hoặc Chở hàng.'];
+    const customer = dealing(m, asked, hold);
+    if (customer) {
+      [this.signs, this.later] = [customer.sign ? [customer.sign] : [], 'regulars'];
+      return customer.line;
+    }
     const job = t.orders.find((o) => o.story && o.id !== 'bridge' && o.id !== 'cart' && !kitOf(o.id).every((k) => bar.includes(k) || partDef(k).level > t.level));
     if (job && once(job.id, 25)) return ['Bấm ', ['J'], ' rồi chọn Xếp vào ô nhanh để có sẵn linh kiện cho đơn này.'];
     if (!t.orders.length && t.done.includes('bridge') && !this.roped && !t.found.includes('zipline') && once('rope', 24)) return touch ? ['Chạm Dây thừng rồi buộc hai đầu vào đâu cũng được. Nối chòi gác xuống đất là có đường trượt.'] : ['Bấm ', ['U'], ' cầm dây thừng, buộc hai đầu vào đâu cũng được. Nối chòi gác xuống đất là có đường trượt.'];
+    if (!t.orders.length && t.done.includes('boat') && !Object.keys(t.regulars).length && once('deal', 24)) return ['Có người ở đảo khác muốn mua hàng đều mỗi ngày. Bấm ', ['J'], ', chọn Khách quen rồi nhận một mối.'];
     const quay = me && HARBOURS.some((h) => Math.hypot(h.x - me.track.p.x, h.z - me.track.p.z) < QUAY);
     if (quay && !me.rod && !t.orders.length && !Object.keys(t.book ?? {}).length && once('fish', 24)) return touch ? ['Đang đứng ở bến: chạm hình phao câu để lấy cần. Giữ Quăng câu lấy đà rồi thả, phao chìm hẳn thì giật.'] : ['Đang đứng ở bến: bấm ', ['I'], ' lấy cần câu. Giữ chuột trái lấy đà rồi thả, phao chìm hẳn thì giật.'];
     return null;

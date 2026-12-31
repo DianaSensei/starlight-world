@@ -86,6 +86,6 @@ function crate(g: Game, m: Machine, p: Part): string | undefined {
   if (!g.take({ [p.good]: PACK })) return `Kho còn ${g.bag[p.good] ?? 0} ${MATS[p.good].name.toLowerCase()}, một thùng cần ${PACK}.`;
   const at = outlet(m, p);
   const it = w.spawnItem('pack', at);
-  it.load = { mat: p.good, n: PACK };
+  it.load = { mat: p.good, n: PACK, ...(m.con.owner && { made: m.con.owner }) };
   w.emit({ t: 'drop', at });
 }
