@@ -41,11 +41,7 @@ test('left alone they crawl towards the town and end up at the stakes', async ()
 
 test('a lamp in the shallows shows them the sea, and the town pays for all of them once', async () => {
   const b = await dusk();
-  const k = new Builder(v3());
-  k.put('foundation', 0, 0, 0);
-  k.put('battery', 0, 1, 0);
-  k.put('lamp', 0, 2, 0);
-  drop(b.g.world, k.con, Math.round(NEST.x * 2), -2, Math.round((NEST.z + 13.4) * 2));
+  lamp(b, 0, 13.4);
   const xu = b.g.xu;
   b.run(75);
   expect(b.g.clutch.safe).toBe(HATCH);
@@ -56,6 +52,26 @@ test('a lamp in the shallows shows them the sea, and the town pays for all of th
   clock(b, 5);
   b.run(2);
   expect(b.g.xu - xu).toBe(paid);
+});
+
+/** A lamp by itself, so far east and south of the nest, m. */
+function lamp(b: Bot, x: number, z: number): void {
+  const k = new Builder(v3());
+  k.put('foundation', 0, 0, 0);
+  k.put('battery', 0, 1, 0);
+  k.put('lamp', 0, 2, 0);
+  drop(b.g.world, k.con, Math.round((NEST.x + x) * 2), -2, Math.round((NEST.z + z) * 2));
+}
+
+// Where the map tells people to put it, and a little to both sides of that.
+test.each([0, -5, 5])('a lamp by the water %i m to the side calls back those that are at the stakes already', async (x) => {
+  const b = await dusk();
+  b.run(60);
+  expect(b.g.clutch.safe).toBe(0);
+  for (const id of turtles(b)) expect(b.g.world.itemPos(id).z).toBeLessThan(NEST.z);
+  lamp(b, x, 13.4);
+  b.run(90);
+  expect(b.g.clutch.safe).toBe(HATCH);
 });
 
 test('one that is carried to the water swims off as well', async () => {
