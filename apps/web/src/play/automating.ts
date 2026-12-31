@@ -6,7 +6,7 @@ import { Carting, type Hold } from './carting';
 import { cooking } from './dealing';
 import { flagsOf, type Flag } from './flags';
 import { friends } from './friends';
-import { flagIn, flat, planting, tune } from './planting';
+import { flagIn, flat, inTheWay, planting, tune } from './planting';
 import type { Trip } from './trips';
 
 const [WORKS, FERRY] = ['works', 'ferry'].map((id) => presetPlan(id as PresetId));
@@ -104,6 +104,8 @@ export class Automating {
     const want = channel(flags, there, home?.cfg, out?.cfg);
     // Whoever is with the customer sees to the flag there first: it is a long way back.
     if (marketAt(me) === place) {
+      const old = inTheWay(m, ring);
+      if (old) return this.shove(old, hold);
       if (!there) return planting(m, ring, flags, asked, hold);
       if (there.cfg !== want) return this.turned(there, want, flags, touch);
     }
@@ -136,6 +138,11 @@ export class Automating {
   private brief(key: string, aid: Aid, time: number): Aid | null {
     if (this.said !== key) [this.said, this.saidAt] = [key, time];
     return time - this.saidAt < BRIEF ? aid : null;
+  }
+  /** An old machine stands where the new one is to come down. */
+  private shove({ con, at: p }: NonNullable<ReturnType<typeof inTheWay>>, { ride }: Hold): Aid {
+    const how: Line = ride === con ? ['Lái nó ra khỏi vòng rồi xuống.'] : [...(ride ? ['Bấm ', ['E'], ' xuống đã. '] as Line : []), con.parts.some((x) => x.kind === 'seat') ? 'Lái nó đi, hoặc nhìn vào nó, bấm ' : 'Nhìn vào nó, bấm ', ['B'], ', chọn Của bạn, Tháo cả máy để lấy lại nguyên liệu.'];
+    return { sign: signAt('Dời máy này ra', p.x, p.y + HIGH, p.z), line: ['Máy cũ đang đứng giữa vòng sáng, máy bay không có chỗ đáp. ', ...how] };
   }
   private turned(f: Flag, cfg: number, flags: readonly Flag[], touch: boolean): Aid {
     const twin = flags.some((o) => o !== f && o.cfg === f.cfg);

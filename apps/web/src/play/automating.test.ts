@@ -110,6 +110,15 @@ test('without goods it says what to cook, without money what is missing and then
   t.wait(30);
   // A friend plants the flag while the other one builds.
   t.go(binh, RING.x + 4, RING.z);
+  // The cart that once brought goods here still stands in the ring: a flag would go on top of it.
+  expect(t.cmd(binh, { c: 'stamp', plan: presetPlan('cart'), x: Math.floor(RING.x * 2), y: Math.round(RING.y * 2), z: Math.floor(RING.z * 2), yaw: 0 })).toEqual([]);
+  t.wait(60);
+  const cart = binh.next()!;
+  expect(cart.sign!.text).toBe('Dời máy này ra');
+  expect(flat(cart.sign!.p, RING)).toBeLessThan(2.6);
+  expect(words(cart)).toMatch(/Lái nó đi, hoặc nhìn vào nó, bấm B, chọn Của bạn, Tháo cả máy/);
+  t.cmd(binh, { c: 'scrap', con: [...binh.m.cons.values()].find((c) => c.parts.some((p) => p.kind === 'seat'))!.id });
+  t.wait(30);
   expect(binh.next()!.sign!.text).toBe('Cắm cờ hiệu ở đây');
   // The stove goes beside the station: on its floor it would stop the belt.
   expect(until(t, an, /Đặt bếp/).at(-1)).toBe('Đặt bếp ở đây');
