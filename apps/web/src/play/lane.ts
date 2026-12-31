@@ -1,5 +1,6 @@
 import type { ConView, Mirror } from '@starlight/net';
 import { addScaled, BUILDINGS, clamp, cross, norm, PLAYER_RADIUS, scale, sub, v3, type Building, type Terrain, type Vec } from '@starlight/sim';
+import { derived } from '../view/standing';
 import { groupBounds, pickPart } from './pick';
 
 /** A thing of the town stops the lens from this width and height on, m. Posts, rails, trunks, crates and people do not: turning round beside them must not move the lens. */
@@ -7,7 +8,11 @@ const WIDE = 1.3;
 const HIGH = 1.6;
 /** And it looks through these, which are hardly wider than that (`KITSEE`). */
 const THIN: ReadonlySet<string> = new Set(['board', 'zoetrope', 'pagoda']);
-export const WALLS: readonly Building[] = BUILDINGS.filter((b) => b.half && b.kind !== 'net' && !THIN.has(b.kind) && Math.max(b.half[0], b.half[2]) * 2 >= WIDE && b.half[1] * 2 > HIGH);
+const stops = (b: Building): boolean => !!b.half && b.kind !== 'net' && !THIN.has(b.kind) && Math.max(b.half[0], b.half[2]) * 2 >= WIDE && b.half[1] * 2 > HIGH;
+/** Those that were always there. */
+export const WALLS: readonly Building[] = BUILDINGS.filter(stops);
+/** And with those that have come up since, once they are seen: the lens does not go round what is not there yet. */
+const walls = derived((all) => all.filter(stops));
 /** The lens keeps this far from walls, m, or their near side is cut open. */
 const OFF = 0.24;
 /** Beside a bean that is nearer to a wall than that, the lens may come so much nearer itself, as a share of what the bean has. */
@@ -70,7 +75,7 @@ function wall(b: Building, a: Vec, way: Vec): number {
 
 /** How deep a place lies in a wall, with the room the lens keeps from it, m; below 0 outside. */
 function within(head: Vec, reach: number): ((p: Vec) => number) | null {
-  const near = WALLS.flatMap((b) => {
+  const near = walls().flatMap((b) => {
     if (Math.hypot(b.x - head.x, b.z - head.z) > reach + Math.hypot(b.half![0], b.half![2])) return [];
     const h = hull(b, head);
     return h ? [{ b, h }] : [];
@@ -114,7 +119,7 @@ function blocks(cons: readonly ConView[], a: Vec, way: Vec, long: number): numbe
 }
 
 /** Whether a place lies in a house or another big thing of the town. */
-export const indoors = (p: Vec): boolean => WALLS.some((b) => Math.hypot(b.x - p.x, b.z - p.z) < Math.hypot(b.half![0], b.half![2]) && !hull(b, p));
+export const indoors = (p: Vec): boolean => walls().some((b) => Math.hypot(b.x - p.x, b.z - p.z) < Math.hypot(b.half![0], b.half![2]) && !hull(b, p));
 
 /** Part of the straight way from the head to where the lens wants to be that no wall cuts off. */
 export function free(cons: readonly ConView[], head: Vec, lens: Vec): number {
@@ -122,7 +127,7 @@ export function free(cons: readonly ConView[], head: Vec, lens: Vec): number {
   const long = Math.hypot(way.x, way.y, way.z);
   if (long < 0.05) return 1;
   let t = blocks(cons, head, way, long);
-  for (const b of WALLS) if (Math.abs(b.x - head.x) + Math.abs(b.z - head.z) < long + 8) t = Math.min(t, wall(b, head, way));
+  for (const b of walls()) if (Math.abs(b.x - head.x) + Math.abs(b.z - head.z) < long + 8) t = Math.min(t, wall(b, head, way));
   return t;
 }
 

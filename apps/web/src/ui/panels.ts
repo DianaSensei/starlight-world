@@ -9,6 +9,7 @@ import { albumBox } from './album';
 import { beanFace, el, fill, icon, num } from './dom';
 import { briefsDone, dailyBox } from './daily';
 import { findsDone, journalBox } from './journal';
+import { regularsBox } from './regulars';
 import { recordsBox } from './records';
 import { seasonNow, skyBox } from './sky';
 
@@ -107,7 +108,7 @@ function kitRow(h: PanelHost, t: TownState, kit: readonly PartKind[]): HTMLEleme
   return el('div.kit', el('div.kinds', ...open.map((k) => el('span', { title: partDef(k).name }, icon(k), partDef(k).name))), el('button', { onclick: () => { h.lineUp(open); h.close(); } }, 'Xếp vào ô nhanh'));
 }
 
-type Tab = 'orders' | 'daily' | 'records' | 'finds' | 'album';
+type Tab = 'orders' | 'regulars' | 'daily' | 'records' | 'finds' | 'album';
 let book: Tab = 'orders';
 let mark = '';
 /** Opens the book there the next time it is shown, or at a page of discoveries. */
@@ -119,7 +120,7 @@ export function ordersPanel(h: PanelHost): HTMLElement {
   const box = el('div.split.scroll');
   const tabs = el('div.tabs');
   const draw = (t: TownState): void => {
-    fill(tabs, ...([['orders', 'Đơn'], ['daily', `Đề hôm nay ${briefsDone(t)}/3`], ['records', 'Đua và kỷ lục'], ['finds', `Khám phá ${findsDone(t)}/${FINDS.length}`], ['album', `Album ${kept}`]] as const).map(([k, n]) => el(`button${book === k ? '.on' : ''}`, { onclick: () => { book = k; draw(h.m.town!); } }, n)));
+    fill(tabs, ...([['orders', 'Đơn'], ['regulars', 'Khách quen'], ['daily', `Đề hôm nay ${briefsDone(t)}/3`], ['records', 'Đua và kỷ lục'], ['finds', `Khám phá ${findsDone(t)}/${FINDS.length}`], ['album', `Album ${kept}`]] as const).map(([k, n]) => el(`button${book === k ? '.on' : ''}`, { onclick: () => { book = k; draw(h.m.town!); } }, n)));
     box.classList.toggle('wide', book === 'daily' || book === 'finds' || book === 'album');
     // News from the town does not close the picture somebody looks at.
     if (book === 'album') return void (box.firstElementChild?.className === 'album' || fill(box, albumBox(h.touch, () => draw(h.m.town!))));
@@ -132,6 +133,7 @@ export function ordersPanel(h: PanelHost): HTMLElement {
     }
     if (book === 'records') return fill(box, ...recordsBox(h, t));
     if (book === 'daily') return fill(box, ...dailyBox(h, t));
+    if (book === 'regulars') return fill(box, ...regularsBox(h, t));
     const act = t.orders.filter((o) => !o.brief).map((o) => el('div.card',
       el('div.head', faceOf(o.who), el('div', el('h3', o.title), el('div.soft', `${o.who}, ${PLACE_NAMES[o.to]}`)), el('span.pay.num', `${num(o.xu)} Xu`)),
       el('p', o.text), el('p.soft', o.tip), kitOf(o.id).length > 0 && kitRow(h, t, kitOf(o.id)),

@@ -325,6 +325,60 @@ export const PRESETS = {
       for (const [x, z] of spots) b.wire(pilot, b.put('fan', x, 1, z));
     },
   },
+  works: {
+    name: 'Trạm đóng thùng',
+    text: 'Máy đóng thùng, băng chuyền và sàn đáp. Có thùng ở cuối băng thì mắt thần dừng băng lại đợi. Bấm E vào máy để chọn món, bấm F là chạy. Cờ hiệu kênh 2 gọi Máy bay chở hàng về đây.',
+    build(b) {
+      b.box('foundation', -6, 0, 0, 6, 0, 0);
+      b.box('wood', -6, 1, 0, -5, 1, 0);
+      b.put('packer', -5, 2, 0, { yaw: 1 });
+      const belts = [-4, -3, -2, -1, 0].map((x) => b.put('belt', x, 1, 0, { yaw: 1 }));
+      // A deck as high as the belt: a machine stands over the last crate with its legs on both sides of it.
+      b.box('wood', 1, 1, 0, 4, 1, 0);
+      for (const s of [1, -1]) b.box('wood', -3, 1, s, 3, 1, 3 * s);
+      // It looks along the belt from further away than any leg comes down, whichever way the machine is turned.
+      const eye = b.put('eye', 4, 2, 0, { dir: 1, cfg: 2 });
+      const not = b.put('not', -4, 1, 1);
+      b.wire(eye, not);
+      for (const belt of belts) b.wire(not, belt);
+      // Behind the machine: whoever wants to choose what it packs gets to it from both sides.
+      b.put('battery', -6, 2, 0);
+      b.put('charger', -4, 1, -1);
+      b.put('beacon', 6, 1, 0, { cfg: 2 });
+    },
+  },
+  ferry: {
+    name: 'Máy bay chở hàng',
+    text: 'Tự bay đi bay về giữa cờ hiệu kênh 2 ở nhà và cờ kênh 1 ở nơi giao, mỗi đầu đậu 5 giây. Đặt cạnh Trạm đóng thùng rồi bấm F.',
+    build(b) {
+      b.box('bamboo', -1, 0, -1, 1, 0, 1);
+      for (const s of [1, -1]) {
+        b.box('bamboo', 2 * s, 0, 0, 3 * s, 0, 0);
+        b.box('bamboo', 0, 0, 2 * s, 0, 0, 3 * s);
+      }
+      const spots = [[3, 1], [3, -1], [-3, 1], [-3, -1], [1, 3], [-1, 3], [1, -3], [-1, -3]] as const;
+      for (const [x, z] of spots) b.put('bamboo', x, 0, z);
+      const out = b.put('autopilot', 1, 1, 0, { yaw: 1, cfg: 1 });
+      const home = b.put('autopilot', 1, 1, 1, { yaw: 1, cfg: 2 });
+      b.put('gyro', -1, 1, 0);
+      b.put('balloon', 0, 1, 0);
+      for (const [x, z] of [[0, 1], [0, -1], [-1, 1], [-1, -1]]) b.put('battery', x, 1, z);
+      const clamp = b.put('clamp', 0, -1, 0, { dir: 3 });
+      const memory = b.put('memory', 1, 1, -1);
+      const wait = b.put('timer', 2, 1, 0, { cfg: 5 });
+      const not = b.put('not', -2, 1, 0);
+      const or = b.put('or', 0, 1, 2);
+      const holds = b.put('or', 0, 1, -2);
+      // Legs at the corners: a belt runs in between them.
+      for (const x of [2, -2]) for (const z of [1, -1]) b.box('bamboo', x, -2, z, x, 0, z);
+      for (const [x, z] of spots) {
+        const fan = b.put('fan', x, 1, z);
+        b.wire(out, fan).wire(home, fan);
+      }
+      // Whichever of them has got there: five seconds later the memory changes over. The clamp closes as soon as it stands at home, and opens when it leaves again out there.
+      b.wire(out, or).wire(home, or).wire(or, wait).wire(wait, memory).wire(memory, out).wire(home, holds).wire(memory, holds).wire(holds, clamp).wire(memory, not).wire(not, home);
+    },
+  },
   lifter: {
     name: 'Máy bay cẩu',
     text: 'Mười sáu quạt, một bóng heli, tay kẹp dưới bụng: nhấc được lõi đèn 45 kg. Bay tới trên lõi rồi giữ C, máy tự canh và kẹp.',

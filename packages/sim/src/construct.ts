@@ -1,7 +1,7 @@
 import type { Coat } from './coat';
 import { cellKey, DIRS, opposite, type Dir, CELL, partRot } from './grid';
 import { add, QID, rotate, scale, v3, type Quat, type Vec } from './math';
-import type { Bag } from './materials';
+import type { Bag, MatId } from './materials';
 import { isJoint, isWheel, partDef, type PartKind } from './parts';
 
 export interface Part {
@@ -31,6 +31,10 @@ export interface Part {
   /** Stall: goods on the counter, and what it has taken so far. */
   stock?: Bag;
   earned?: number;
+  /** Stove and reactor: the last mix that worked and how many times over it went in, to go on with when wired. */
+  job?: { mix: Bag; n: number; heat: string };
+  /** Packing machine: what goes into its crates. */
+  good?: MatId;
 }
 export interface Wire {
   a: number;

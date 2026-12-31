@@ -1,5 +1,5 @@
 import type { Mirror } from '@starlight/net';
-import { addScaled, FIELDS, len, QID, qYaw, sub, v3, wind, ZONES, type Spot, type Terrain, type Vec } from '@starlight/sim';
+import { addScaled, dueNow, FIELDS, gameDay, len, QID, qYaw, sub, v3, wind, ZONES, type Spot, type Terrain, type Vec } from '@starlight/sim';
 import type { LampSpot } from '../gfx/air';
 import type { Veils } from '../gfx/veil';
 import type { Vector3 } from '@babylonjs/core/Maths/math.vector';
@@ -52,7 +52,7 @@ function sown(t: Terrain, id: keyof typeof FIELDS): Vec[] {
 /** Rings where goods are awaited light up, with a few sparks rising out of them. Orders without goods have no ring to stand in. */
 export function drawPlaces(b: Batches, veils: Veils, t: Terrain, m: Mirror, eye: Vector3, time: number, night: number, spots: LampSpot[]): void {
   const orders = m.town?.orders ?? [];
-  const open = new Set<Spot>(orders.filter((o) => !(o.id in FIELDS)).map((o) => ZONES[o.to]));
+  const open = new Set<Spot>([...orders.filter((o) => !(o.id in FIELDS)).map((o) => o.to), ...dueNow(m.town?.regulars ?? {}, gameDay(m.shown)).map((d) => d.place)].map((k) => ZONES[k]));
   const blow = wind(FIELDS.wind.x, 26, FIELDS.wind.z, m.shown, m.sky);
   for (const o of orders) {
     if (!(o.id in FIELDS)) continue;

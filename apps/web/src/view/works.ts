@@ -1,5 +1,5 @@
 import type { ConView } from '@starlight/net';
-import { add, airTemp, AXLE, bellSize, CALM, clamp, dist, frontOf, helmAngle, hourAt, len, lerp, localCentre, localRot, qAxis, qConj, qMul, rotate, smoothstep, sub, sunlight, trimOf, v3, wind, yawOf, type Climate, type Dir, type MatId, type Part, type PartKind, type Quat, type Terrain, type Vec } from '@starlight/sim';
+import { add, airTemp, AXLE, bellSize, CALM, clamp, CRATE, dist, frontOf, helmAngle, hourAt, len, lerp, localCentre, localRot, qAxis, qConj, qMul, rotate, smoothstep, sub, sunlight, trimOf, v3, wind, yawOf, type Climate, type Dir, type MatId, type Part, type PartKind, type Quat, type Terrain, type Vec } from '@starlight/sim';
 import type { Batches } from './batches';
 import type { BellView } from './bells';
 import { idle, type GearPose } from './gear';
@@ -305,6 +305,7 @@ const MOVES: Partial<Record<PartKind, (w: Works, j: Job) => void>> = {
   fan: (w, { e }) => w.piece('fan.spin', qAxis(Y, w.spin(w.ease(4, e, 2.4) * 46))),
   prop: (w, { e, raw }) => w.piece('prop.spin', qAxis(Y, w.spin(w.ease(4, Math.sign(raw) * e, 2.4) * 26))),
   drill: (w, { e }) => w.piece('drill.spin', qAxis(Y, w.spin(w.ease(4, e, 3) * 14))),
+  packer: (w, { e }) => w.piece('packer.press', undefined, 0, 1, -0.0145 * (1 - Math.cos(w.spin((w.ease(4, e, 3) * 2 * Math.PI) / CRATE)))),
   gyro: (w, { c }) => w.piece('gyro.spin', qAxis(Y, w.spin(w.ease(4, c.live ? 22 : 1, 12)))),
   turbine: (w, { e }) => w.piece('turbine.spin', qAxis(Z, w.spin(0.4 + w.ease(4, e, 1.2) * 11))),
   cooler: (w, { e }) => w.piece('cooler.spin', qAxis(Z, w.spin(w.ease(4, e, 1.6) * 15))),

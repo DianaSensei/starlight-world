@@ -1,7 +1,7 @@
 import type { Camera } from '@babylonjs/core/Cameras/camera';
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Mirror } from '@starlight/net';
-import { airTemp, FINDS, FLAMES, DEPOTS, FX_NAMES, HARBOURS, hourAt, partDef, PLACE_NAMES, QUAY_H, RULES, ZONES, wind, type MatId, type Note, type PartKind, type Vec, type WorldEvent } from '@starlight/sim';
+import { airTemp, FINDS, FLAMES, DEPOTS, FX_NAMES, HARBOURS, hourAt, partDef, PLACE_NAMES, QUAY_H, RULES, ZONES, wind, type MatId, type Note, type PartKind, type RuleDef, type Vec, type WorldEvent } from '@starlight/sim';
 import type { Tip, Tool } from '../play/tool';
 import { loadUsed, saveUsed } from '../play/store';
 import { FOLK } from '../view/residents';
@@ -16,6 +16,7 @@ import { heatTags } from './heats';
 import { isleTags, lampTags, nestTags } from './isles';
 import { marchTags, mateTags, Pings } from './mates';
 import { eventTags, pickUp, RaceBox, strayed } from './race';
+import { owed, regularTags, type Owed } from './regulars';
 import { beside, boxOf, dodge, lies, type Box } from './room';
 import { SkyPill } from './sky';
 import { TugBox } from './tug';
@@ -378,16 +379,17 @@ export class Hud {
   }
 
   private drawOrders(m: Mirror, me: Vec): void {
-    const list = m.town!.orders.map((o) => {
+    const list: { id: string; title: string; count: string; line: string; rule?: RuleDef; tip?: string; rows?: Owed['rows'] }[] = m.town!.orders.map((o) => {
       const z = ZONES[o.to];
       const d = Math.hypot(z.x - me.x, z.y - me.y, z.z - me.z);
       const unit = o.now !== undefined || !o.from;
       return { id: o.id, title: o.title, count: unit ? `${o.now ?? 0}/${o.total}${o.id === 'wind' ? ' W' : ''}` : `${o.done}/${o.total}`, line: o.from ? `${PLACE_NAMES[o.from]} tới ${PLACE_NAMES[o.to]}, còn ${Math.round(d / 5) * 5} m` : o.id === 'lamps' ? `Đèn sáng đêm: ${o.night ? 'đạt' : 'chưa'}. Tắt ngày: ${o.day ? 'đạt' : 'chưa'}` : 'Dựng đâu trên đỉnh Đồi Gió cũng tính, giữ đủ tám giây', rule: o.brief && RULES[o.brief.rule], tip: o.story && this.fresh(o.id) && this.coachBox.hidden ? o.tip : '' };
     });
+    list.push(...owed(m, me));
     const key = JSON.stringify(list);
     if (key === this.orderKey) return;
     this.orderKey = key;
-    fill(this.orderList, ...list.map((o) => el('div.order', el('div.top', el('b', o.title), el('span.count.num', o.count)), o.rule && el('p', el('span.rule', o.rule.name), ` ${o.rule.text}`), el('p', o.line), o.tip && el('p', o.tip))));
+    fill(this.orderList, ...list.map((o) => el('div.order', el('div.top', el('b', o.title), el('span.count.num', o.count)), o.rule && el('p', el('span.rule', o.rule.name), ` ${o.rule.text}`), ...(o.rows ?? []).map((r) => el('p.row', el('span', r.text), el('span.count.num', r.count))), o.line && el('p', o.line), o.tip && el('p', o.tip))));
   }
 
   /** True for the first half minute after an order came. */
@@ -404,6 +406,7 @@ export class Hud {
 
   private drawTags(m: Mirror, cam: Camera, me: Vec, seat: Drive | null, dt: number): void {
     const list = eventTags(m, me, this.guide);
+    if (!m.run && !this.alone && this.later !== 'regulars') list.push(...regularTags(m, me));
     for (const x of this.pays) x.t += dt;
     this.pays = this.pays.filter((x) => x.t < 1.6);
     const seen = new Set<string>();

@@ -7,7 +7,7 @@ const track = (x: number, y: number, z: number): { p: { x: number; y: number; z:
 const parts = (...kinds: Part['kind'][]): Part[] => kinds.map((kind, id) => ({ id, kind, x: id, y: 0, z: 0, dir: 0, yaw: 0, g: 0, paint: 0, cfg: 0 }));
 const con = (id: number, kinds: Part['kind'][], at: [number, number, number], more = {}): [number, unknown] => [id, { id, parts: parts(...kinds), bodies: new Map([[0, track(...at)]]), anchored: false, owner: 0, rev: 0, ...more }];
 const bean = (id: number, name: string, at: [number, number, number], more = {}): [number, unknown] => [id, { id, name, color: id, folk: id, away: false, track: track(...at), ...more }];
-const world = (more = {}): Mirror => ({ you: 1, players: new Map([bean(1, 'Mai', [-60, 3, 40])]), cons: new Map(), items: new Map(), town: { found: [], best: {}, offers: [], orders: [], deeds: { folk: [{ name: 'Mai', pals: [] }, { name: 'Bin', pals: [] }] } }, ...more }) as unknown as Mirror;
+const world = (more = {}): Mirror => ({ you: 1, players: new Map([bean(1, 'Mai', [-60, 3, 40])]), cons: new Map(), items: new Map(), town: { found: [], best: {}, offers: [], orders: [], regulars: {}, grown: [], deeds: { folk: [{ name: 'Mai', pals: [] }, { name: 'Bin', pals: [] }] } }, ...more }) as unknown as Mirror;
 
 test('the map has its north at the top, and the arrow turns with whoever looks', () => {
   expect(onChart({ x: -170, z: -180 })).toEqual([0, 0]);
@@ -47,6 +47,12 @@ test('friends, machines, goods that wait and where they go are on the map', () =
   // Once the goods are on their way there is nothing left to fetch.
   m.items.clear();
   expect(marksOf(m, 0, null).some((x) => x.kind === 'from')).toBe(false);
+  // A customer is there as long as something is owed today.
+  Object.assign(m, { shown: 0 });
+  m.town!.regulars.village = { on: true, grade: 0, days: 0, got: 0, day: 0 };
+  expect(marksOf(m, 0, null).find((x) => x.id === 'regular-village')!.name).toBe('Ông Năm đợi hàng');
+  m.town!.regulars.village.got = 1;
+  expect(marksOf(m, 0, null).some((x) => x.id === 'regular-village')).toBe(false);
 });
 
 test('what lies under water keeps its name until somebody has been down there', () => {
@@ -107,7 +113,7 @@ test('signs that lie on each other: what matters more stays, and small things ha
 });
 
 test('the lighthouse is a place of its own on the map, and says what it gets', () => {
-  const m = world({ town: { found: [], best: {}, offers: [], orders: [], deeds: { folk: [] }, lamp: { w: 60, wh: 0, lit: false } } });
+  const m = world({ town: { found: [], best: {}, offers: [], orders: [], regulars: {}, grown: [], deeds: { folk: [] }, lamp: { w: 60, wh: 0, lit: false } } });
   const k = marksOf(m, 0, null).find((x) => x.id === 'place-light')!;
   expect(k.name).toBe('Hòn Hải Đăng');
   expect(k.line).toContain('đang có 60 W.');

@@ -1,8 +1,9 @@
 import type { Material } from '@babylonjs/core/Materials/material';
-import { BUILDINGS, v3, type Building, type BuildingKind, type Vec } from '@starlight/sim';
+import { v3, type Building, type BuildingKind, type Vec } from '@starlight/sim';
 import type { Batches } from './batches';
 import { SETS } from './dress';
 import { between, type Through } from './machines';
+import { derived } from './standing';
 
 /** What stands in the town for good and is wide enough to hide a bean from the lens. */
 export const WIDE_KINDS: readonly BuildingKind[] = ['board', 'zoetrope', 'pagoda', 'house', 'hut', 'igloo', 'smithy', 'photowall'];
@@ -10,7 +11,7 @@ export const WIDE_KINDS: readonly BuildingKind[] = ['board', 'zoetrope', 'pagoda
 const EAVES = 1.2;
 /** A kind that is no longer in the way keeps the shader for so long, s: the lens may be back in a moment. */
 const KEEPS = 2;
-const WALLS = BUILDINGS.filter((b) => WIDE_KINDS.includes(b.kind)).map((b) => ({ kind: b.kind, ...ball(b) }));
+const WALLS = derived((list) => list.filter((b) => WIDE_KINDS.includes(b.kind)).map((b) => ({ kind: b.kind, ...ball(b) })));
 /** The middle of a building and how far it reaches from there. */
 export function ball(b: Building): { at: Vec; wide: number } {
   const [x, y, z] = b.half!;
@@ -28,7 +29,7 @@ export class Hiders {
   frame(through: Pick<Through, 'at' | 'k'> | undefined, eye: Vec, time: number, town: Batches, dress: Batches | null): void {
     const { until } = this;
     if (through && through.k > 0)
-      for (const w of WALLS)
+      for (const w of WALLS())
         if (between(w.at, w.wide, eye, through.at)) {
           if (!until.has(w.kind)) this.paint(w.kind, town, dress, this.mat);
           until.set(w.kind, time + KEEPS);

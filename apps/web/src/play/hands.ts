@@ -35,7 +35,7 @@ import { wallSeen } from '../view/wall';
 const headed = (yaw: number, pitch: number): Vec => v3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
 
 /** Parts whose direction matters enough to draw an arrow. */
-const ARROW = new Set<PartKind>(['fan', 'prop', 'rocket', 'piston', 'hinge', 'rotor', 'clamp', 'drill', 'eye', 'belt', 'seat', 'turbine', 'firework', 'autopilot', 'sail']);
+const ARROW = new Set<PartKind>(['fan', 'prop', 'rocket', 'piston', 'hinge', 'rotor', 'clamp', 'drill', 'eye', 'belt', 'seat', 'turbine', 'firework', 'autopilot', 'sail', 'packer']);
 /** Parts a vehicle has on both sides: they go down in pairs unless told otherwise. */
 const PAIRS = new Set<PartKind>(['wheel', 'motor', 'fan', 'float', 'rocket']);
 const DIR_NAMES = ['Đông', 'Tây', 'lên', 'xuống', 'Nam', 'Bắc'];
@@ -439,7 +439,7 @@ export class Hands {
     const s = this.cmd?.c === 'place' ? this.strengthFor(this.cmd, [this.cmd]) : null;
     this.ghosts.push({ model: kind, p, q, ok: !bad, paint, heat: s?.each[0] });
     this.frame = { p, q: this.start.grid, h: v3(CELL / 2, CELL / 2, CELL / 2), look: bad ? 'bad' : s && s.kg < WALKER ? 'warn' : 'ok' };
-    if (ARROW.has(kind)) this.arrow = { p, d: rotate(q, kind === 'belt' || kind === 'seat' || kind === 'turbine' || kind === 'autopilot' || kind === 'sail' ? v3(0, 0, 1) : v3(0, 1, 0)) };
+    if (ARROW.has(kind)) this.arrow = { p, d: rotate(q, kind === 'belt' || kind === 'seat' || kind === 'turbine' || kind === 'autopilot' || kind === 'sail' || kind === 'packer' ? v3(0, 0, 1) : v3(0, 1, 0)) };
     this.tip = { title: def.name, lines: [], bad, keys: [['Chuột trái', 'Đặt'], ['Giữ, kéo', 'Cả dãy'], ['Chuột phải', 'Tháo'], ['R', 'Xoay'], ['Shift R', 'Đổi hướng']] };
     // The part goes somewhere beside the reticle: the label goes there too.
     if (slid) {

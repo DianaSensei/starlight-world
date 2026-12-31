@@ -101,7 +101,7 @@ export class FlightComputer {
     // Comes down slower and slower near the ground.
     const room = com.y - m.env.surface(com.x, com.y, com.z);
     // Coming down with an empty clamp it slides over the goods below, and waits above them until they fit.
-    const goods = c.down > 0 && Math.abs(c.fwd) < 0.1 ? m.env.below(m) : undefined;
+    const goods = c.down > 0 && Math.abs(c.fwd) < 0.1 ? c.over ?? m.env.below(m) : undefined;
     const beside = goods && goods.y > -1.6 && Math.hypot(goods.x, goods.z) > 0.25;
     const vy = c.act > 0 ? 3.4 : c.down > 0 && !beside ? -clamp((room - 1.5) * 0.7, 0.8, 2.8) : 0;
     if (vy) this.hold = com.y;
@@ -174,6 +174,7 @@ export class FlightComputer {
     // Rotor drag turns the craft.
     const yawRate = -c.turn * 1.5;
     body.applyTorqueImpulse(v3(0, clamp((yawRate - w.y) * inertia * 1.5, -260, 260) / 60, 0), true);
-    if (c.down > 0 && com.y - m.env.surface(com.x, com.y, com.z) < 1.6 && Math.abs(v.y) < 0.4) this.hold = undefined;
+    // While it waits beside the goods the wind would push it further away with its fans off.
+    if (c.down > 0 && !beside && com.y - m.env.surface(com.x, com.y, com.z) < 1.6 && Math.abs(v.y) < 0.4) this.hold = undefined;
   }
 }

@@ -440,6 +440,69 @@ def drill__spin(s):
 
 
 @model
+def packer(s):
+    # An iron portal over a bed of rollers. A crate stands half nailed under the press; it leaves to the front.
+    feet(s, .48, .48, r=.015, inset=.034)
+    for x in (-.222, .222):
+        s.box((x, -.03, 0), (.034, .37, .4), 'm_runner', .008)
+        for z in (-.186, .186):
+            s.box((x, -.03, z), (.046, .39, .046), 'm_cast', .006)
+        panel(s, (x + math.copysign(.017, x), -.05, 0), 'x' if x > 0 else '-x', .2, .22, 'm_enamel')
+    # Rollers, a little prouder at the front where a crate rolls off.
+    for i in range(6):
+        z = -.17 + i * .078
+        s.cyl((0, -.196, z), .021, .392, 'm_zinc', 'x', 14, .003)
+        for x in (-.19, .19):
+            s.cyl((x, -.196, z), .027, .008, 'm_black', 'x', 12, .002)
+    s.box((0, -.215, .236), (.4, .02, .014), 'm_cast2', .003)
+    stripes(s, (0, -.2045, .236), 'y', .38, .013, 14)
+    # The crate: slats with gaps, corner posts and a lid that is not down yet.
+    y0, h, w = -.172, .19, .29
+    s.box((0, y0 + h / 2, -.012), (w - .03, h - .012, w - .03), 'm_hollow', 0)
+    for k in range(3):
+        y = y0 + .031 + k * .0635
+        for d in (-1, 1):
+            s.box((0, y, -.012 + d * w / 2), (w, .052, .014), 'wood' if k % 2 else 'wood2', .003)
+            s.box((d * w / 2, y, -.012), (.014, .052, w), 'wood2' if k % 2 else 'wood', .003)
+    for x in (-1, 1):
+        for z in (-1, 1):
+            s.box((x * (w / 2 - .006), y0 + h / 2, -.012 + z * (w / 2 + .009)), (.036, h, .01), 'wood', .003)
+            for y in (y0 + .03, y0 + h - .03):
+                rivet(s, (x * (w / 2 - .006), y, -.012 + z * (w / 2 + .014)), 'z' if z > 0 else '-z', .006, 'nail')
+    for i in range(4):
+        s.box((-.108 + i * .072, y0 + h + .013, -.012), (.066, .013, w + .02), 'wood' if i % 2 else 'wood2', .003)
+    # The beam on top, with the hopper goods fall into.
+    s.box((0, .17, 0), (.49, .05, .42), 'm_runner', .012)
+    s.box((0, .197, 0), (.4, .008, .33), 'm_cast2', .003)
+    for x in (-.222, .222):
+        for z in (-.18, .18):
+            bolt(s, (x, .195, z), 'y', .013)
+    s.lathe((0, .198, -.01), [(.105, 0), (.112, .004), (.15, .05), (.157, .052), (.157, .047), (.146, .044), (.1, .002)], 'm_zinc', 4, 0, (0, PI / 4, 0))
+    s.box((0, .2025, -.01), (.13, .002, .13), 'm_hollow', 0)
+    # What it is, and which way things go.
+    label(s, (-.045, .17, .211), 'z', .25, .036, 'ĐÓNG THÙNG', 'brass', 'ink')
+    led(s, (.135, .17, .211), 'z', 'cyan', .011)
+    led(s, (.175, .17, .211), 'z', 'm_yellow', .011)
+    # Behind: the motor and its cable.
+    s.cyl((0, .1, -.225), .062, .17, 'm_cast', 'x', 20, .006)
+    louvre(s, (0, -.06, -.206), '-z', .24, .13, 5)
+    gland(s, (.13, .1, -.215), 'x', .012)
+    cable(s, [(.145, .1, -.215), (.19, .09, -.235), (.2, .0, -.238), (.19, -.12, -.236), (.2, -.23, -.225)], .008)
+
+
+@model
+def packer__press(s):
+    # The press, up: a plate on two guides with a screw between them. It comes down three centimetres onto the lid.
+    s.box((0, .084, -.012), (.27, .022, .24), 'm_cast2', .006)
+    for x in (-.12, .12):
+        s.cyl((x, .14, -.012), .0125, .1, 'm_zinc', 'y', 12, .002)
+        s.cyl((x, .1, -.012), .022, .012, 'brass', 'y', 12, .002)
+    s.cyl((0, .14, -.012), .021, .1, 'm_zinc', 'y', 14, 0)
+    for i in range(4):
+        s.torus((0, .1 + i * .013, -.012), .0212, .0034, 'm_cast2', 'y', 14, 4)
+
+
+@model
 def table(s):
     # Five boards on a frame, legs that taper, and a runner of cloth across the middle.
     for i in range(5):

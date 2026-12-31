@@ -119,6 +119,13 @@ export function weightOf(i: Sized): number {
 export const lengthOf = (i: Sized): number => sizeOf(i) * 5;
 export const girthOf = (kind: FishKind, kg: number): number => (CARGO[kind].long * Math.cbrt(kg)) / 5;
 
+/** What is in a crate for sale, and the numbers of the bean who packed it and the one who last carried or drove it. */
+export interface Load {
+  mat: MatId;
+  n: number;
+  made?: number;
+  moved?: number;
+}
 export interface Cargo {
   id: number;
   kind: CargoKind;
@@ -131,7 +138,7 @@ export interface Cargo {
   /** Water got in, so it no longer floats. */
   soaked?: boolean;
   /** What is inside a crate for a stall. */
-  load?: { mat: MatId; n: number };
+  load?: Load;
   /** Radius of a snowball or a fish, and whether the ball is the head of a snow bean. */
   r?: number;
   face?: boolean;

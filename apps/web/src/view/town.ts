@@ -1,4 +1,4 @@
-import { add, BUILDINGS, clamp, FOLKS, HOMES, HULLS, MOORED, RESIDENTS, qAxis, qMul, qYaw, rotate, SKY, smoothstep, v3, ZONES, type Building, type Vec } from '@starlight/sim';
+import { add, BUILDINGS, clamp, FOLKS, GROWTH, HOMES, HULLS, MOORED, RESIDENTS, qAxis, qMul, qYaw, rotate, SKY, smoothstep, STRINGS, v3, ZONES, type Building, type Vec } from '@starlight/sim';
 import type { LampSpot } from '../gfx/air';
 import { PAINT_RGB } from '../gfx/kit';
 import { topOf } from '../gfx/material';
@@ -8,6 +8,8 @@ import { aim } from './aim';
 import { band } from './band';
 import type { Batches } from './batches';
 import { drawBean, room } from './beans';
+import { stringKey } from './growth';
+import { standing } from './standing';
 import type { Street } from './street';
 import { outfit, passer } from './wear';
 
@@ -22,6 +24,8 @@ interface Hang {
   ember: number;
   /** Stands on a pole of its own, and only once it is lit. */
   pole?: Vec;
+  /** Hangs on a string that is not there before it is lit. */
+  late?: boolean;
   /** Hangs below the top of this gate, and is gone together with it. */
   gate?: Building;
   /** Shape of the paper. */
@@ -33,6 +37,8 @@ interface Hang {
 interface Rope {
   a: Vec;
   b: Vec;
+  /** Is there only once this is. */
+  by?: string;
 }
 /** Paper tints the flame inside it. */
 export function lampColor(paint: number): [number, number, number] {
@@ -122,6 +128,7 @@ export class TownView {
         const by = b.pad === 'home' ? 'bridge' : b.x < 0 ? 'bridge' : 'pho';
         for (const s of [-1.35, 1.35]) this.hangs.push({ at: v3(b.x + Math.cos(b.yaw) * s, b.y + 2.62, b.z - Math.sin(b.yaw) * s), size: 0.9, paint: 1, by, sway: s, ember: 0.45, gate: b });
       } else if (b.kind === 'stall') for (const s of [-0.8, 0.8]) this.hangs.push({ at: v3(b.x + Math.cos(b.yaw) * s + Math.sin(b.yaw) * 1.1, b.y + 2.35, b.z - Math.sin(b.yaw) * s + Math.cos(b.yaw) * 1.1), size: 0.6, paint: b.paint, by: 'bridge', sway: s + b.x, ember: 0 });
+    STRINGS.forEach((s, i) => this.rope(top(GROWTH[s.a]), top(GROWTH[s.b]), Math.round(Math.hypot(GROWTH[s.a].x - GROWTH[s.b].x, GROWTH[s.a].z - GROWTH[s.b].z) / 1.5), stringKey(i), 1 + (i % 8), true));
     this.pals();
   }
 
@@ -172,27 +179,27 @@ export class TownView {
     });
   }
 
-  private rope(a: Vec, b: Vec, n: number, by: string, paint: number): void {
+  private rope(a: Vec, b: Vec, n: number, by: string, paint: number, late = false): void {
     const sag = Math.hypot(b.x - a.x, b.z - a.z) * 0.032 + 0.1;
     let last = a;
     for (let i = 1; i <= n + 1; i++) {
       const t = i / (n + 1);
       const p = v3(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t - sag * 4 * t * (1 - t), a.z + (b.z - a.z) * t);
-      this.ropes.push({ a: last, b: p });
-      if (i <= n) this.hangs.push({ at: v3(p.x, p.y - 0.54, p.z), size: 0.82, paint: i % 2 ? paint : 3, by, sway: i * 0.7, ember: 0, shape: (i * 3 + n) % 4 });
+      this.ropes.push({ a: last, b: p, by: late ? by : undefined });
+      if (i <= n) this.hangs.push({ at: v3(p.x, p.y - 0.54, p.z), size: 0.82, paint: i % 2 ? paint : 3, by, sway: i * 0.7, ember: 0, shape: (i * 3 + n) % 4, late });
       last = p;
     }
   }
 
-  /** Things that never move: filled once. */
-  still(b: Batches, more: () => void): void {
+  /** Things that never move: filled once, and again when something has been put up. `lit`: the strings that hang. */
+  still(b: Batches, lit: readonly string[], more: () => void): void {
     b.begin();
-    for (const x of BUILDINGS) {
+    for (const x of standing.list) {
       const n = `t_${x.kind}`;
       if (b.has(n) && (x.kind in SLIM || x.kind in SHY)) Object.assign(b.get(n), { shy: SLIM[x.kind] ?? SHY[x.kind], slim: x.kind in SLIM });
       if (b.has(n)) b.lay(n, v3(x.x, x.y, x.z), qYaw(x.yaw), 1, x.kind === 'post' ? TALL : 1, 1, x.kind === 'zoetrope' ? 3 : x.paint, x.kind === 'zoetrope' ? 1.9 : 1);
     }
-    for (const r of this.ropes) rod(b, r.a, r.b, 0.012, 10, 0);
+    for (const r of this.ropes) if (!r.by || lit.includes(r.by)) rod(b, r.a, r.b, 0.012, 10, 0);
     more();
     b.end();
   }
@@ -223,7 +230,7 @@ export class TownView {
     const great = done.includes('great');
     const next: Hang[] = [];
     for (const h of this.hangs) {
-      const on = (great && !h.pole) || done.includes(h.by);
+      const on = (great && !h.pole && !h.late) || done.includes(h.by);
       if (h.k === undefined || !on) {
         h.k = on ? 1 : 0;
         h.wait = undefined;
@@ -252,6 +259,7 @@ export class TownView {
     this.street?.draw(b, done, dt, time, night, eye, me, spots);
     for (const h of this.hangs) {
       const k = h.k ?? 0;
+      if (h.late && !k) continue;
       if (h.pole) {
         if (!k) continue;
         rod(b, h.pole, v3(h.pole.x, h.pole.y + 1.95 * Math.min(1, k * 3), h.pole.z), 0.03, 0, 0);
