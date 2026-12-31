@@ -1,6 +1,6 @@
 import type { ConView, Mirror } from '@starlight/net';
 import {
-  bagText, CATEGORY_NAMES, FINDS, FLAME_STEP, LIFT_LIMIT, LIFT_STRONG, FLAMES, folkByName, FOODS, haulLimit, HEATS, kgOf, kitOf, lack, MAT_IDS, MATS, PAINTS, PART_KINDS, partDef, PLACE_NAMES, priceOf, RACES, REACTIONS, ROD, SEASONS, STORY, STOVE_HEATS,
+  bagText, CATEGORY_NAMES, FINDS, FLAME_STEP, LIFT_LIMIT, LIFT_STRONG, FLAMES, folkByName, FOODS, haulLimit, HEATS, kgOf, kitOf, MAT_IDS, MATS, PAINTS, PART_KINDS, partDef, PLACE_NAMES, RACES, REACTIONS, ROD, SEASONS, STORY, STOVE_HEATS,
   type Bag, type Blueprint, type Category, type Command, type HeatId, type MatId, type PartKind, type TownState,
 } from '@starlight/sim';
 import type { Smear } from '../play/tool';
@@ -8,6 +8,7 @@ import { kept } from '../play/album';
 import { albumBox } from './album';
 import { beanFace, el, fill, icon, num } from './dom';
 import { briefsDone, dailyBox } from './daily';
+import { buyRest, frame } from './frame';
 import { findsDone, journalBox } from './journal';
 import { regularsBox } from './regulars';
 import { recordsBox } from './records';
@@ -46,14 +47,6 @@ export interface PanelHost {
   film(): void;
 }
 const faceOf = (who: string): HTMLElement => beanFace(PAINTS[folkByName(who)?.color ?? 4]);
-export const frame = (title: string, head: Node | null, body: Node, close: () => void): HTMLElement => el('div.panel', el('header', el('h2', title), head, el('button.quiet', { onclick: close }, 'Đóng', el('span.esc', ' (Esc)'))), body);
-/** One button that buys everything still missing. */
-export const buyRest = (h: PanelHost, cost: Bag): HTMLElement | false => {
-  const t = h.m.town!;
-  const short = lack(t.bag, cost);
-  const price = priceOf(short);
-  return !t.sandbox && price > 0 && el('button', { disabled: price > t.xu, title: bagText(short), onclick: () => h.send({ c: 'shop', goods: short }) }, 'Mua đủ', el('span.xu', ` ${num(price)} Xu`));
-};
 const costRow = (cost: Bag, bag: Bag, free: boolean): HTMLElement => el('div.cost', ...(Object.keys(cost) as MatId[]).map((k) => el(`span${free || (bag[k] ?? 0) >= cost[k]! ? '' : '.no'}`, icon(`m_${k}`, 'mini'), `${MATS[k].name} ${free ? '' : `${bag[k] ?? 0}/`}${cost[k]}`)));
 
 let category: Category = 'frame';

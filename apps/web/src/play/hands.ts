@@ -19,7 +19,7 @@ import { adrift, belly, pierSpot, Slowly, spanOf, strengthOf, type PlaceCmd, typ
 import { ponding } from './pond';
 import { boxBy, emptyBoxes, machineBy, markOf, Reach, spoils } from './reach';
 import { knotOn, meantRope, ropeNear, ropeOnMe, ropeWork, underfoot, type RopeWork } from './rope';
-import { aboutThing, strong, type Say } from './things';
+import { aboutThing, type Say } from './things';
 import type { Smear, Tip, Tool } from './tool';
 import { myCloth, potting } from './pots';
 import { lioning, myLion } from './lion';
@@ -651,7 +651,7 @@ export class Hands {
     if (you.lifting) {
       this.tip = { title: 'Đang nhấc bạn', lines: ['Nhìn cao thì ném xa hơn.'], keys: [['E', 'Đặt xuống'], THROW] };
       this.cmd = { c: 'drop' };
-      if (this.winding) this.arc = flight(m, this.terrain, v3(this.me.x, this.me.y + 1, this.me.z), this.own, this.eye.yaw, this.eye.pitch, 'friend', strong(m));
+      if (this.winding) this.arc = flight(m, this.terrain, v3(this.me.x, this.me.y + 1, this.me.z), this.own, this.eye.yaw, this.eye.pitch, 'friend');
       if (hit?.t === 'part' && hit.part.kind === 'seat') {
         this.tip.keys[0] = ['E', 'Đặt vào ghế'];
         this.cmd = { c: 'use', con: hit.con.id, part: hit.part.id };
@@ -691,7 +691,7 @@ export class Hands {
         if (this.winding) {
           // The label stays, or the button under a thumb would be made anew.
           this.tip.keys[0] = ['E', this.setLabel];
-          this.arc = flight(m, this.terrain, it.track.p, this.own, this.eye.yaw, this.eye.pitch, it, strong(m));
+          this.arc = flight(m, this.terrain, it.track.p, this.own, this.eye.yaw, this.eye.pitch, it);
           return;
         }
         this.land = landing(m, this.terrain, view.nodes, this.me, this.eye.yaw, hit, it);

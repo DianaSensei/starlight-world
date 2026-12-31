@@ -4,7 +4,8 @@ import {
 } from '@starlight/sim';
 import { loadPlans, savePlans } from '../play/store';
 import { copy, el, fill, icon } from './dom';
-import { buyRest, frame, type PanelHost } from './panels';
+import { buyRest, frame } from './frame';
+import type { PanelHost } from './panels';
 
 const READY = (Object.keys(PRESETS) as PresetId[]).map((id) => ({ id, text: PRESETS[id].text, plan: presetPlan(id) }));
 const size = (b: Blueprint): string => ` ${b.parts.length} linh kiện${b.ropes ? `, ${b.ropes.length} dây` : ''}`;

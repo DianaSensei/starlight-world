@@ -1,5 +1,6 @@
 import type { ConView, ItemView, Mirror } from '@starlight/net';
 import { bedCells, bedRoom, bedSlot, LOB, LOB_FRIEND, norm, PLAYER_RADIUS, PUT_REACH, qYaw, sizeOf, snowAt, sub, throwDir, throwSpeed, v3, weightOf, ZONES, type Part, type Quat, type ResourceNode, type Spot, type Terrain, type Vec } from '@starlight/sim';
+import { strong } from './arms';
 import { pick, type Hit } from './pick';
 
 /** Where goods in hand come to rest when set down now. */
@@ -152,10 +153,10 @@ export const lostAt = (terrain: Pick<Terrain, 'at'>, me: Vec, l: Landing | null)
   !l || (l.yaw === undefined && !l.home && (l.foot.y < me.y - BELOW || l.foot.y < RIM) && terrain.at(l.foot.x, l.foot.z) < l.foot.y - WADE);
 
 /** The path something thrown now would take, up to the first thing in its way. */
-export function flight(m: Mirror, terrain: Terrain, from: Vec, own: Vec, yaw: number, pitch: number, what: ItemView | 'friend', strong: boolean): Vec[] {
+export function flight(m: Mirror, terrain: Terrain, from: Vec, own: Vec, yaw: number, pitch: number, what: ItemView | 'friend'): Vec[] {
   const friend = what === 'friend';
   const d = throwDir(yaw, pitch, friend ? LOB_FRIEND : LOB);
-  const s = friend ? (strong ? 13 : 9) : throwSpeed(weightOf(what), what.kind);
+  const s = friend ? (strong(m) ? 13 : 9) : throwSpeed(weightOf(what), what.kind);
   let v = v3(own.x + d.x * s, d.y * s, own.z + d.z * s);
   let p = { ...from };
   const out = [p];

@@ -3,6 +3,7 @@ import { DEPOTS, dist, laneOf, SHY, v3, ZONES, type Part, type Terrain, type Vec
 import { partPose } from '../view/machines';
 import { HIGH, signAt, take, type Aid, type Asked } from './bridge';
 import { GRIPS, Carting, mouths, type Cart, type Hold } from './carting';
+import { flagsOf, type Flag } from './flags';
 import { friends, sitter } from './friends';
 import { landward, Soar } from './soar';
 import { homeward, onward, swims, type Trip } from './trips';
@@ -40,12 +41,6 @@ const POST: Trip = {
 /** The same way by boat, for whoever would rather sail. */
 const LANE = { road: laneOf('frost').road, past: 11, afloat: true, yard: v3(52.2, 0, 49.2), stock: DEPOTS.market };
 
-export interface Flag {
-  at: Vec;
-  cfg: number;
-}
-/** Every beacon of the town. */
-export const flagsOf = (m: Mirror): Flag[] => [...m.cons.values()].flatMap((c) => c.parts.filter((p) => p.kind === 'beacon').map((p) => ({ at: partPose(c, p).p, cfg: p.cfg })));
 /** The order that nobody goes along with: a flag where it is to arrive, and a machine that finds its way there alone. */
 export class Ghosting {
   private readonly out: Carting;

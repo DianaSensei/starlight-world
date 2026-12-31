@@ -1,8 +1,8 @@
 import type { ConView, Mirror } from '@starlight/net';
 import { cargoDef, dist, heatById, isPlank, kgOf, MATS, partDef, PLACE_NAMES, react, type CargoKind, type Command, type MatId, type Part } from '@starlight/sim';
 import { partPose } from '../view/machines';
+import { flagsOf } from './flags';
 import { sitter } from './friends';
-import { flagsOf } from './ghosting';
 import { placeAt } from './music';
 import type { Tip } from './tool';
 import { still } from './pick';

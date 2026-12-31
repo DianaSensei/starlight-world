@@ -1,7 +1,8 @@
 import type { ItemView, Mirror } from '@starlight/net';
-import { beansToLift, cargoDef, earNames, isCritter, isFish, lifted, LIFT_LIMIT, LIFT_STRONG, MATS, weightOf, type CargoKind, type Command, type Terrain } from '@starlight/sim';
+import { beansToLift, cargoDef, earNames, isCritter, isFish, lifted, MATS, weightOf, type CargoKind, type Command, type Terrain } from '@starlight/sim';
 import { band } from '../view/band';
 import { wallTip } from '../view/wall';
+import { lifts } from './arms';
 import type { Eye } from './camera';
 import { snowy } from './carry';
 import { aboutFish, aboutScale } from './catch';
@@ -16,8 +17,6 @@ export interface Say {
 /** Up to this weight one bean can still drag a thing along, kg. */
 const DRAG = 50;
 
-/** Something it ate or drank makes it lift more. */
-export const strong = (m: Mirror): boolean => m.me.fx.some(([k]) => k === 'strong');
 export const beanName = (m: Mirror, id: number): string => m.players.get(id)?.name || 'bạn';
 /** The animal under the reticle. */
 export function petAt(m: Mirror, hit: Hit | null): ItemView | undefined {
@@ -36,7 +35,7 @@ function aboutGoods(m: Mirror, id: number): Say {
   }
   if (isFish(it.kind)) return aboutFish(m, it);
   const kg = Math.round(weightOf(it) - lifted(it, it.track.p.y));
-  const heavy = kg > (strong(m) ? LIFT_STRONG : LIFT_LIMIT);
+  const heavy = kg > lifts(m);
   const keys: [string, string][] = [['E', heavy ? 'Khiêng chung' : 'Ôm']];
   const lines = [`${kg} kg${d.t0 !== undefined ? `, ${it.temp.toFixed(0)} °C` : ''}. ${d.text}`];
   if (it.load) keys.push(['G', 'Mở thùng, cất vào túi']);

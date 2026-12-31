@@ -3,7 +3,8 @@ import { bagText, cratePay, dueNow, folkByName, gameDay, JOBS, lack, makerName, 
 import { shopping } from '../play/dealing';
 import { beanFace, el, icon, num } from './dom';
 import type { Tag } from './hud';
-import { buyRest, type PanelHost } from './panels';
+import { buyRest } from './frame';
+import type { PanelHost } from './panels';
 
 /** A crate so close is one the player means to bring, m. */
 const AT_HAND = 12;

@@ -1,6 +1,7 @@
 import { MAT_IDS, MATS, PACK, partDef, sells, type TownState } from '@starlight/sim';
 import { el, fill, icon } from './dom';
-import { frame, type PanelHost } from './panels';
+import { frame } from './frame';
+import type { PanelHost } from './panels';
 
 /** What a packing machine puts into its crates, one press to change it. */
 export function packerPanel(h: PanelHost, con: number, part: number): HTMLElement {

@@ -1,7 +1,8 @@
 import { COATS, eats, FOODS, isBrush, MAT_IDS, MATS, PACK, pays, REACTIONS, sells, type MatId, type TownState } from '@starlight/sim';
 import { el, fill, icon, num } from './dom';
 import { hatShelf } from './hats';
-import { frame, type PanelHost } from './panels';
+import { frame } from './frame';
+import type { PanelHost } from './panels';
 
 const SOURCE: Partial<Record<MatId, string>> = {
   bamboo: 'Bụi tre ở Bến Xưởng, chân Đồi Gió', wood: 'Cây ở Bến Xưởng, Làng Chài', stone: 'Tảng đá phía nam Bến Xưởng', ironore: 'Mỏ phía đông Chợ Đêm', copperore: 'Mỏ xanh đông Đồi Gió, Đảo Lửa', sand: 'Bãi cát gần kênh', latex: 'Cây cao su nam Chợ Đêm',
