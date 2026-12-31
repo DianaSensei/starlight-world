@@ -119,7 +119,7 @@ export function weightOf(i: Sized): number {
 export const lengthOf = (i: Sized): number => sizeOf(i) * 5;
 export const girthOf = (kind: FishKind, kg: number): number => (CARGO[kind].long * Math.cbrt(kg)) / 5;
 
-/** What is in a crate for sale, and the numbers of the bean who packed it and the one who last carried or drove it. */
+/** What is in a crate for sale, and the numbers of the bean who packed it and the one who last carried or drove it, below nought for one without a number. */
 export interface Load {
   mat: MatId;
   n: number;

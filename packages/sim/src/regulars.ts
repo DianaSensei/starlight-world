@@ -109,19 +109,21 @@ export function setJob(g: Game, pl: Player, place: string, job: Job, on: boolean
 /** As near as this to somebody who drives, a crate that moves is on their machine, m, m/s. */
 const ABOARD = 5;
 const MOVES = 1;
-/** Remembers who has a crate in hand, or drives it. */
+/** Somebody without a number: whoever plays alone has none. */
+const SOMEBODY = -1;
+/** Remembers who has a crate in hand, alone or with others, or drives it. */
 function carried(g: Game, id: number, load: Load, held: number | null | undefined): void {
   const w = g.world;
-  const who = held ? w.players.get(held) : undefined;
-  if (who) load.moved = who.folk || undefined;
+  const who = held ? w.players.get(held) : [...w.players.values()].find((p) => p.haul?.id === id);
+  if (who) load.moved = who.folk || SOMEBODY;
   if (who || ![...w.players.values()].some((p) => p.seat)) return;
   const v = w.itemBody(id)!.linvel();
   if (Math.hypot(v.x, v.y, v.z) < MOVES) return;
   const p = w.itemPos(id);
-  for (const pl of w.players.values()) if (pl.seat && pl.folk && w.speedOf(pl.seat.c) > MOVES && dist(pl.body.translation(), p) < ABOARD) load.moved = pl.folk;
+  for (const pl of w.players.values()) if (pl.seat && w.speedOf(pl.seat.c) > MOVES && dist(pl.body.translation(), p) < ABOARD) load.moved = pl.folk || SOMEBODY;
 }
 const credit = (l: Regular, who: number | undefined, job: Job): void => {
-  if (!who) return;
+  if (!who || who === SOMEBODY) return;
   l.by ??= {};
   (l.by[who] ??= { make: 0, bring: 0 })[job]++;
 };

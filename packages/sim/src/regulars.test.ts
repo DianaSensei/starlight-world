@@ -132,6 +132,50 @@ test('several share the work: each half has one bean, and the crates tell who di
   expect(g.regulars.hill.jobs!.make).toBeUndefined();
 });
 
+test('whoever plays alone carries goods too: in the arms, by an end, or on a cart, that is no find', async () => {
+  for (const how of ['arms', 'end', 'cart'] as const) {
+    const g = await start();
+    const w = g.world;
+    const pl = w.players.get(1)!;
+    expect(pl.folk).toBe(0);
+    g.command(1, { c: 'deal', place: 'hill', on: true });
+    const cart = how === 'cart' ? drop(w, buildPreset('cart'), -146, 7, 72) : undefined;
+    pl.body.setTranslation(v3(-70, 4, 32), true);
+    g.bag = { riceball: 10 };
+    g.command(1, { c: 'crate', mat: 'riceball' });
+    const it = [...w.items.values()].find((i) => i.load)!;
+    wait(g, 1);
+    if (cart) {
+      const m = w.machines.get(cart.id)!;
+      const seat = find(cart, 'seat');
+      const floor = m.posOf(cart.parts.filter((p) => p.kind === 'wood').sort((a, b) => dist(m.posOf(b), m.posOf(seat)) - dist(m.posOf(a), m.posOf(seat)))[0]);
+      w.itemBody(it.id)!.setTranslation({ x: floor.x, y: floor.y + 0.7, z: floor.z }, true);
+      wait(g, 1);
+      w.sit(pl, cart.id, seat.id);
+      wait(g, 1);
+      drive(pl, { fwd: 1 });
+      wait(g, 2);
+    } else {
+      const { x, y, z } = w.itemPos(it.id);
+      pl.body.setTranslation(v3(x + 0.8, y + 0.3, z), true);
+      wait(g, 0.5);
+      g.notes = [];
+      g.command(1, { c: how === 'arms' ? 'grab' : 'haul', item: it.id });
+      expect(g.notes.filter((n) => n.kind === 'bad'), how).toEqual([]);
+      wait(g, 1);
+      g.command(1, { c: 'drop' });
+    }
+    expect(it.load!.moved, how).toBeLessThan(0);
+    const z = ZONES.hill;
+    w.itemBody(it.id)!.setTranslation(v3(z.x, z.y + 0.6, z.z), true);
+    w.itemBody(it.id)!.setLinvel(v3(), true);
+    wait(g, 3);
+    expect(g.regulars.hill, how).toMatchObject({ got: 1 });
+    expect(g.regulars.hill.by, how).toBeUndefined();
+    expect(g.found, how).not.toContain('auto');
+  }
+});
+
 test('goods that nobody has carried are a find, and the signs that led there are done with', async () => {
   const g = await start();
   g.notes = [];
