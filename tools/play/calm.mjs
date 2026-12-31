@@ -53,8 +53,8 @@ async function page() {
       R.push({ dt, me: p?.y ?? 0, x: c.position.x, y: c.position.y, z: c.position.z, up: c.rotation.x, to: c.rotation.y, roll: c.rotation.z, yaw, pitch, dark: document.getElementById('ui').classList.contains('dark') });
     };
   }, sim);
-  /** Runs a scene and measures from `lead` seconds after its start on. */
-  g.scene = async (name, start, act, lead = 0.6) => {
+  /** Runs a scene and measures from `lead` seconds after its start on. `least`: so far the lens has to come, m, or nothing was tried. */
+  g.scene = async (name, start, act, lead = 0.6, least = 0) => {
     if (process.env.ONLY && !new RegExp(process.env.ONLY).test(name)) return;
     if (start) await start();
     await g.wait(lead * 1000);
@@ -93,6 +93,7 @@ async function page() {
     g.lines.push(`${bad ? 'NOT CALM' : 'calm    '} ${name.padEnd(26)} speed changes by ${r.jolt.toFixed(1).padStart(5)} m/s, turns by itself ${r.turn.toFixed(2)} rad/s, leans ${((r.roll * 180) / Math.PI).toFixed(1)}°, lens went ${r.way.toFixed(0)} m in ${r.n} pictures${r.late ? `, ${r.late} late` : ''}${bad ? ` (at ${r.at})` : ''}`);
     if (process.env.TRACE) g.lines.push(...r.trace.map((t) => `          ${t}`));
     g.bad += bad ? 1 : 0;
+    if (r.way < least) g.lines.push(`NOT DONE  ${name}: ${least} m were expected`), g.bad++;
   };
   /** Goes along these points on the ground until the time is up. */
   g.along = (pts) => g.ev((pts) => {
@@ -103,25 +104,29 @@ async function page() {
     };
   }, pts);
   g.free = () => g.ev(() => void (window.steer = null));
-  /** Puts up a ready-made machine and sits down in it. */
+  /** Puts up a ready-made machine at a place, m, and sits down in it. */
   g.sit = async (id, x, y, z) => {
+    const fail = (why) => void (g.lines.push(`NOT DONE  ${id}: ${why}`), g.bad++);
     await g.ev(([id, x, y, z]) => {
       G.command(me.id, { c: 'stand' });
-      put(x + 4, z, 2, y);
-      G.command(me.id, { c: 'stamp', plan: S.toBlueprint(S.buildPreset(id), id), x, y, z, yaw: 0 });
+      put(x + 2, z, 2, Math.max(y, 0));
+      // The rules count in blocks of half a metre.
+      G.command(me.id, { c: 'stamp', plan: S.toBlueprint(S.buildPreset(id), id), x: x * 2, y: y * 2, z: z * 2, yaw: 0 });
     }, [id, x, y, z]);
     await g.wait(900);
-    const seat = await g.ev(() => {
-      const m = [...W.machines.values()].at(-1);
+    const seat = await g.ev((id) => {
+      // Not one from an earlier scene: a drawing that did not fit would go unnoticed.
+      const m = [...W.machines.values()].filter((o) => o.con.name === id).at(-1);
       const s = m?.con.parts.find((p) => p.kind === 'seat');
       if (!s) return null;
       const a = m.posOf(s);
       put(a.x, a.z, 0.9, a.y);
       return { c: 'use', con: m.con.id, part: s.id };
-    });
+    }, id);
+    if (!seat) return fail('it could not be put up there');
     await g.wait(500);
-    await g.scene(`sit down in the ${id}`, null, async () => { await g.ev((u) => void (u && G.command(me.id, u)), seat); await g.wait(900); }, 0);
-    if (!(await g.ev(() => !!window.pd.app.mirror.players.get(window.pd.app.mirror.you).seated))) g.lines.push(`NOT DONE  nobody sits in the ${id}`), g.bad++;
+    await g.scene(`sit down in the ${id}`, null, async () => { await g.ev((u) => void G.command(me.id, u), seat); await g.wait(900); }, 0);
+    if ((await g.ev(() => me.seat?.c)) !== seat.con) fail('nobody sits in it');
   };
   g.stand = (id) => g.scene(`get up from the ${id}`, null, async () => { await g.ev(() => G.command(me.id, { c: 'stand' })); await g.wait(900); }, 0);
   g.hold = async (keys, ms) => {
@@ -146,19 +151,38 @@ const PAGES = {
     await g.scene('fall into the sea', () => g.ev(() => put(-30, 40, 14)), () => g.wait(2600), 0.05);
     await g.scene('swim and dive', async () => { await g.ev(() => { put(6, 92, 0.2, 0); window.pd.app.eye.yaw = 0.3; }); await g.down('w'); await g.wait(900); }, async () => { await g.wait(1500); await g.hold(['c'], 1800); await g.hold(['Space'], 1500); });
     await g.up('w');
+    // Up the stairs that wind round the lighthouse, and once around on its gallery, with the tower between the lens and the bean.
+    await g.scene('climb the lighthouse', async () => {
+      await g.ev(() => {
+        const { x, y, z } = S.LIGHTHOUSE;
+        const a0 = -0.5;
+        put(x + Math.sin(a0) * 2.1, z + Math.cos(a0) * 2.1, 0.7, y);
+        window.pd.app.eye.yaw = a0 + Math.PI / 2;
+        window.steer = (p, dt) => {
+          const a = Math.atan2(p.x - x, p.z - z) + 0.45;
+          turn(Math.atan2(x + Math.sin(a) * 2.1 - p.x, z + Math.cos(a) * 2.1 - p.z), -0.12, dt);
+        };
+      });
+    }, () => g.hold(['w'], 5600));
+    if (!process.env.ONLY && !(await g.ev(() => me.body.translation().y > S.LIGHTHOUSE.y + S.LIGHTHOUSE.floor))) g.lines.push('NOT DONE  nobody came up the lighthouse'), g.bad++;
+    await g.scene('look around up there', () => g.ev(() => {
+      let to = window.pd.app.eye.yaw;
+      window.steer = (p, dt) => turn((to += 1.4 * dt), -0.12, dt);
+    }), () => g.wait(5000));
+    await g.free();
   },
   wheels: async (g) => {
-    await g.sit('cart', -150, 6, 104);
-    await g.scene('drive and turn', () => g.down('w'), async () => { await g.wait(1800); await g.hold(['a'], 1500); await g.wait(600); await g.hold(['d'], 1500); await g.wait(500); });
+    await g.sit('cart', -75, 3, 52);
+    await g.scene('drive and turn', () => g.down('w'), async () => { await g.wait(1800); await g.hold(['a'], 1500); await g.wait(600); await g.hold(['d'], 1500); await g.wait(500); }, 0.6, 20);
     await g.up('w');
     await g.scene('brake', null, () => g.hold(['s'], 1300), 0);
     await g.stand('cart');
-    await g.sit('boat', 6, 1, 104);
-    await g.scene('sail and turn', () => g.down('w'), async () => { await g.wait(2200); await g.hold(['a'], 2000); await g.wait(800); });
+    await g.sit('boat', 6, 0.5, 92);
+    await g.scene('sail and turn', () => g.down('w'), async () => { await g.wait(2200); await g.hold(['a'], 2000); await g.wait(800); }, 0.6, 12);
     await g.up('w');
     await g.stand('boat');
-    await g.sit('drone', -150, 6, 104);
-    await g.scene('fly up, on and round', null, async () => { await g.hold(['Space'], 2200); await g.down('w'); await g.wait(1600); await g.hold(['a'], 1500); await g.wait(500); await g.up('w'); await g.wait(1200); });
+    await g.sit('drone', -75, 3, 52);
+    await g.scene('fly up, on and round', null, async () => { await g.hold(['Space'], 2200); await g.down('w'); await g.wait(1600); await g.hold(['a'], 1500); await g.wait(500); await g.up('w'); await g.wait(1200); }, 0.6, 15);
     await g.scene('fly down', null, () => g.hold(['c'], 2200), 0);
     await g.stand('drone');
   },
