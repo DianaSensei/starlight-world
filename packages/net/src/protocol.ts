@@ -1,7 +1,7 @@
 import { parseCommand } from './command';
 import type { Cargo, CastState, Command, Construct, Controls, End, FxId, LionsState, Note, PlayerInput, PotsState, Run, TownState, TugState, WorldEvent } from '@starlight/sim';
 
-export const PROTOCOL = 35;
+export const PROTOCOL = 36;
 
 /** One moving rigid body of a construct: construct id, group id, position, rotation. */
 export type BodyRow = [c: number, g: number, x: number, y: number, z: number, qx: number, qy: number, qz: number, qw: number];

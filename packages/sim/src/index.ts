@@ -81,4 +81,6 @@ export * from './blueprint';
 export * from './game';
 export * from './deeds';
 export * from './save';
+export { LAMP_REACH, LAMP_WATTS, type Lamp } from './lighthouse';
+export { HATCH, type Brood } from './turtles';
 export { blocked, PARKED } from './building';

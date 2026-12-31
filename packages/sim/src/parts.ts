@@ -85,7 +85,7 @@ export const PARTS = {
   solar: { name: 'Pin mặt trời', cat: 'energy', kg: 4, strength: 300, vol: 0.003, cost: { glass: 1, chip: 1 }, level: 3, text: 'Cấp 110 W lúc giữa trưa, ban đêm bằng 0. Phần dư nạp vào pin.', supply: 110 },
   turbine: { name: 'Tua-bin gió', cat: 'energy', kg: 9, strength: 900, vol: 0.006, cost: { iron: 2, copper: 2 }, level: 3, text: 'Công suất tăng theo luỹ thừa ba của tốc độ gió. Càng cao càng nhiều điện.', supply: 900 },
   generator: { name: 'Máy phát than', cat: 'energy', kg: 25, strength: 900, vol: 0.02, cost: { iron: 3, copper: 2 }, level: 2, text: 'Đốt than củi, cấp 2.500 W. Bấm E để nạp than: mỗi phần than cho 400 Wh.', supply: 2500 },
-  charger: { name: 'Trạm sạc', cat: 'energy', kg: 20, strength: 900, vol: 0.02, cost: { iron: 1, copper: 2, chip: 1 }, level: 1, text: 'Sạc đầy pin của mọi máy đỗ trong vòng 6 m. Phải gắn vào công trình có móng.' },
+  charger: { name: 'Trạm sạc', cat: 'energy', kg: 20, strength: 900, vol: 0.02, cost: { iron: 1, copper: 2, chip: 1 }, level: 1, text: 'Sạc đầy pin của mọi máy đỗ trong vòng 6 m. Phải gắn vào công trình có móng, ở nơi có điện lưới: ngoài các hòn nhỏ giữa biển thì không.' },
 
   seat: { name: 'Ghế lái', cat: 'logic', kg: 6, strength: 500, vol: 0.006, cost: { wood: 1, chip: 1 }, level: 1, text: 'Bấm E để ngồi. W A S D lái, Space và C để lên, xuống. Tự nối dây tới bánh mô-tơ, quạt, chân vịt.', output: true },
   autopilot: { name: 'Lái tự động', cat: 'logic', kg: 3, strength: 500, vol: 0.003, cost: { chip: 3, copper: 1 }, level: 4, text: 'Như ghế lái không người: tự tìm tới cờ hiệu cùng kênh, tới nơi thì phát tín hiệu.', output: true, input: true, use: 20, cfg: CHANNEL },

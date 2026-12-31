@@ -9,9 +9,10 @@ import { BlindBox, CallBar, Calls } from './blind';
 import { CheckCard } from './check';
 import { el, fill, icon, kbd, num, show, text } from './dom';
 import { Gauge, type Drive } from './gauge';
+import { flagTag, type Flag } from './marks';
 import { Breath } from './dive';
 import { heatTags } from './heats';
-import { isleTags } from './isles';
+import { isleTags, lampTags, nestTags } from './isles';
 import { marchTags, mateTags, Pings } from './mates';
 import { eventTags, pickUp, RaceBox, strayed } from './race';
 import { beside, boxOf, dodge, lies, type Box } from './room';
@@ -22,7 +23,7 @@ import { KiteBox } from './kite';
 import { RodBox } from './rod';
 import type { Angling } from '../play/rod';
 
-const KEYS = [['KeyQ', 'Q', 'Linh kiện'], ['KeyX', 'X', 'Nối dây'], ['KeyU', 'U', 'Dây thừng'], ['KeyB', 'B', 'Bản vẽ'], ['Tab', 'Tab', 'Túi'], ['KeyJ', 'J', 'Sổ đơn'], ['KeyO', 'O', 'Máy ảnh'], ['KeyH', 'H', 'Trợ giúp']] as const;
+const KEYS = [['KeyQ', 'Q', 'Linh kiện'], ['KeyX', 'X', 'Nối dây'], ['KeyU', 'U', 'Dây thừng'], ['KeyB', 'B', 'Bản vẽ'], ['Tab', 'Tab', 'Túi'], ['KeyJ', 'J', 'Sổ đơn'], ['KeyM', 'M', 'Bản đồ'], ['KeyO', 'O', 'Máy ảnh'], ['KeyH', 'H', 'Trợ giúp']] as const;
 /** Two fingers on a trackpad do what a wheel does by going apart. */
 const PINCH: Record<string, string> = { 'Lăn chuột': 'Chụm ngón' };
 /** What the buttons are called where there are no keys. */
@@ -42,7 +43,7 @@ const BY_SEA = new Set(['boat', 'cream']);
 const ROUTINE = new Set(['Đặt', 'Cả dãy', 'Tháo', 'Xoay', 'Đổi hướng', 'Nâng, hạ', 'Cả hai bên', 'Chỉ một bên', 'Soi lực', 'Tắt soi lực', 'Thôi', 'Thu dây', 'Thả dây', 'Nhìn từ diều', 'Quăng câu', 'Quăng', 'Đổi mồi', 'Cất cần', 'Giật', 'Quấn dây', 'Nhả dây', 'Thu câu', 'Bỏ cá, thu câu']);
 const ENOUGH = 4;
 /** Signs that show a way or an errand keep clear of each other, the coach's own first. */
-const WAYS = new Set(['from', 'dock', 'ask', 'ring', 'star', 'ping', 'isle']);
+const WAYS = new Set(['flag', 'from', 'dock', 'ask', 'ring', 'star', 'ping', 'isle']);
 /** What is written on goods and friends makes way for a sign by so much at most, px. */
 const STAYS = 34;
 const rank = (t: Tag): number => { const c = t.cls.split(' ')[0]; return c === 'goal' ? 0 : WAYS.has(c) ? 1 : 2; };
@@ -54,6 +55,8 @@ export class Hud {
   onSlot: (i: number) => void = () => {};
   /** Race the player asked the way to. */
   guide = '';
+  /** Where the player put a flag on the map. */
+  flag: Flag | null = null;
   /** What the coach points at. */
   private signs: Tag[] = [];
   /** Order whose goods can wait. */
@@ -388,6 +391,11 @@ export class Hud {
     return this.clockT - t < 35;
   }
 
+  /** Lights that stand over what friends point at, and over the player's own flag. */
+  lights(m: Mirror): { at: Vec; left: number; paint: number }[] {
+    return [...this.pings.signs(m), ...(this.flag ? [{ at: this.flag.at, left: 1, paint: 8 }] : [])];
+  }
+
   private drawTags(m: Mirror, cam: Camera, me: Vec, seat: Drive | null, dt: number): void {
     const list = eventTags(m, me, this.guide);
     for (const x of this.pays) x.t += dt;
@@ -422,6 +430,12 @@ export class Hud {
         if (dock && wait.length && far > 9) list.push({ cls: 'dock', text: `Bến thuyền ${far.toFixed(0)} m`, p: { x: dock.x - dock.dir, y: QUAY_H + 2.2, z: dock.z }, edge: true });
       }
     }
+    if (this.flag) {
+      const t = flagTag(m, this.flag, me);
+      if (t === 'there') this.note({ kind: 'good', text: `Tới nơi rồi: ${this.flag.name}.` });
+      if (!t || t === 'there') this.flag = null;
+      else if (!m.run && !this.alone) list.push(t);
+    }
     // Whoever has work to give waves a sign; the first of them is pointed out while the player has nothing to do.
     const asks = (m.town?.offers ?? []).filter((o) => o.story && !m.town?.sandbox && !m.run);
     asks.forEach((o, i) => {
@@ -437,7 +451,7 @@ export class Hud {
       const w = !o.story && FOLK.find((x) => x.name === o.who);
       if (w && Math.hypot(w.x - me.x, w.z - me.z) < 17 && !asks.some((x) => x.who === o.who)) list.push({ cls: 'ask', text: `${w.name} nhờ chút`, p: { x: w.x, y: w.y + 1.75, z: w.z } });
     }
-    list.push(...heatTags(m, me), ...isleTags(m, me, seat), ...mateTags(m, me), ...this.pings.tags(m, me, dt), ...marchTags(m, me), ...this.kite.tags(m, me), ...this.rod.tags(m, me), ...this.calls.tags(m, dt), ...this.signs);
+    list.push(...heatTags(m, me), ...isleTags(m, me, seat).filter((t) => !this.flag || !t.text.startsWith(this.flag.name)), ...lampTags(m, me), ...nestTags(m, me), ...mateTags(m, me), ...this.pings.tags(m, me, dt), ...marchTags(m, me), ...this.kite.tags(m, me), ...this.rod.tags(m, me), ...this.calls.tags(m, dt), ...this.signs);
     for (const x of this.pays) if (Math.hypot(x.p.x - me.x, x.p.z - me.z) < 40) list.push({ cls: 'pay', text: `+${x.xu} Xu`, p: { x: x.p.x, y: x.p.y + 0.95 + x.t * 0.45, z: x.p.z } });
     const w = this.root.clientWidth;
     const h = this.root.clientHeight;

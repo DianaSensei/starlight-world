@@ -63,7 +63,8 @@ at(134, 6.9, 64);
 at(166, 1, 96);
 at(80, 1, 66);
 at(64, 1, 4);
-at(-60, 1, -34);
+// High up on the lighthouse, on the far side of its gallery.
+at(-66, 11.4, -40.55);
 at(-6, 1, -92);
 // The island in the sky.
 at(SKY.x + 14, SKY.h + 0.9, SKY.z + 9);

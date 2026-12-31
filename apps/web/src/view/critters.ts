@@ -1,5 +1,5 @@
 import type { ItemView } from '@starlight/net';
-import { cargoDef, qAxis, qMul, rotate, v3, type CritterKind, type Quat, type Vec } from '@starlight/sim';
+import { add, cargoDef, qAxis, qMul, rotate, v3, type CritterKind, type Quat, type Vec } from '@starlight/sim';
 import type { Batches } from './batches';
 
 interface Gait {
@@ -14,11 +14,12 @@ interface Gait {
   bow: number;
 }
 const X = v3(1, 0, 0);
+const Y = v3(0, 1, 0);
 const Z = v3(0, 0, 1);
 /** Paper of each bird, by its number. */
-const COATS: Record<CritterKind, readonly number[]> = { hen: [9, 6, 9, 3, 1], duck: [3, 9, 3, 7], pig: [0] };
+const COATS: Record<CritterKind, readonly number[]> = { hen: [9, 6, 9, 3, 1], duck: [3, 9, 3, 7], pig: [0], turtle: [4, 7, 3, 4, 8, 7] };
 
-/** Hens, ducks and pigs: legs, wings and heads move with what the body does. */
+/** Hens, ducks, pigs and turtles: legs, wings and heads move with what the body does. */
 export class CritterView {
   private readonly gaits = new Map<number, Gait>();
 
@@ -52,6 +53,7 @@ export class CritterView {
       const d = rotate(spin, o);
       return v3(p.x + d.x, p.y + bob + d.y, p.z + d.z);
     };
+    if (kind === 'turtle') return this.crawl(b, i, g, held, wet, time);
     const coats = COATS[kind];
     const paint = coats[i.id % coats.length];
     const breath = 1 + 0.014 * Math.sin(time * 2.6 + i.id);
@@ -72,6 +74,26 @@ export class CritterView {
       const hang = held || g.flap > 0.8 ? 0.02 : 0;
       b.get('c_foot').add(at(v3(x * 0.052, -r - hang + Math.max(0, s) * 0.04, 0.02 + s * 0.06), i.track.q), qMul(i.track.q, qAxis(X, hang ? 0.7 : -s * 0.6)));
     }
+  }
+
+  /** Hatchlings row over the sand, one front flipper with the hind one across, and beat both together in the water or in the arms. */
+  private crawl(b: Batches, i: ItemView, g: Gait, held: boolean, wet: boolean, time: number): void {
+    const p = i.track.p;
+    const paint = COATS.turtle[i.id % COATS.turtle.length];
+    const swims = held || wet;
+    const beat = swims ? time * (held ? 11 : 6) + i.id : g.phase * 1.6;
+    const go = swims ? 1 : Math.min(1, g.speed / 0.3);
+    const q = qMul(i.track.q, qMul(qAxis(Z, swims ? 0.05 * Math.sin(beat) : 0.13 * go * Math.sin(beat)), qAxis(Y, swims ? 0 : 0.12 * go * Math.sin(beat))));
+    const at = (o: Vec): Vec => add(p, rotate(q, o));
+    // The shell glows a little, as every paper lantern of this town does.
+    b.lay('c_turtle', add(p, v3(0, swims ? 0.012 * Math.sin(time * 2.2 + i.id) : 0.012 * go * Math.abs(Math.sin(beat)), 0)), q, 1, 1, 1, paint, 0.55);
+    for (const x of [-1, 1])
+      for (const front of [true, false]) {
+        const s = Math.sin(beat + (swims ? 0 : (x > 0) === front ? 0 : Math.PI)) * go;
+        const turn = qMul(qAxis(Y, x * (front ? 0.15 - 0.5 * s : 0.75 - 0.3 * s)), qAxis(Z, x * (swims ? 0.45 * Math.cos(beat) : 0.18 * Math.max(0, s))));
+        const k = front ? 1 : 0.62;
+        b.get('c_flipper').add(at(v3(x * 0.1, -0.075, front ? 0.095 : -0.105)), qMul(q, turn), x * k, k, k);
+      }
   }
 
   keep(has: (id: number) => boolean): void {

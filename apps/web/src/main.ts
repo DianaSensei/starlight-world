@@ -18,6 +18,7 @@ import { App } from './play/app';
 import { regain } from './play/regain';
 import { loadSettings, loadSize, loadTop, saveSize, saveTop } from './play/store';
 import './ui/style.css';
+import './ui/chart.css';
 import { WorldView } from './view/world';
 
 const bootBox = document.getElementById('boot')!;

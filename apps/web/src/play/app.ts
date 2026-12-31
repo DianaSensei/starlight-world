@@ -9,6 +9,7 @@ import { Hud } from '../ui/hud';
 import { pausePanel, startMenu } from '../ui/menu';
 import { bagPanel } from '../ui/bag';
 import { owns } from '../ui/hats';
+import { chartPanel } from '../ui/chart';
 import { benchPanel, endingPanel, helpPanel, ordersPanel, palettePanel, reactorPanel, turnTo, type PanelHost } from '../ui/panels';
 import { plansPanel } from '../ui/plans';
 import { skyBox } from '../ui/sky';
@@ -51,7 +52,7 @@ import { atHome, codeOf, linkTo, Neighbours } from './where';
 
 const START_BAR: (PartKind | null)[] = ['foundation', 'wood', 'bamboo', 'wedge', 'motor', 'seat', 'battery', 'lamp', null];
 
-type Panel = 'parts' | 'orders' | 'bag' | 'plans' | 'help' | 'bench' | 'reactor' | 'stove' | 'stall' | 'pause' | 'ending';
+type Panel = 'chart' | 'parts' | 'orders' | 'bag' | 'plans' | 'help' | 'bench' | 'reactor' | 'stove' | 'stall' | 'pause' | 'ending';
 
 /** Ties the world, the hands, the camera and the screens together. */
 export class App {
@@ -386,7 +387,7 @@ export class App {
     if (!t && p !== 'pause') return;
     this.talk.close();
     this.lens.close();
-    const node = p === 'parts' ? palettePanel(h) : p === 'orders' ? ordersPanel(h) : p === 'bag' ? bagPanel(h) : p === 'plans' ? plansPanel(h) : p === 'help' ? helpPanel(h) : p === 'bench' ? benchPanel(h) : p === 'reactor' || p === 'stove' ? reactorPanel(h, con, part, p === 'stove') : p === 'stall' ? stallPanel(h, con, part) : p === 'ending' ? endingPanel(h) : pausePanel({
+    const node = p === 'chart' ? chartPanel({ ...h, yaw: () => this.eye.yaw, ground: (x, z) => this.terrain.at(x, z), flag: { get: () => this.hud.flag, set: (f) => (this.hud.flag = f) } }) : p === 'parts' ? palettePanel(h) : p === 'orders' ? ordersPanel(h) : p === 'bag' ? bagPanel(h) : p === 'plans' ? plansPanel(h) : p === 'help' ? helpPanel(h) : p === 'bench' ? benchPanel(h) : p === 'reactor' || p === 'stove' ? reactorPanel(h, con, part, p === 'stove') : p === 'stall' ? stallPanel(h, con, part) : p === 'ending' ? endingPanel(h) : pausePanel({
       settings: this.settings, pace: this.stage.pace, apply: () => this.apply(), known: !!t, sandbox: !!t?.sandbox, sky: t?.sandbox ? skyBox(t, (c) => this.cmd(c)) : null, folk: t && this.link.online ? { m: this.mirror, code: this.town, link: linkTo(this.town, location, this.near.at), toast: this.panels.toast, send: (c) => this.cmd(c), out: (who) => this.link.send({ t: 'out', who }), visit: (who) => (this.closePanel(true), this.cmd({ c: 'visit', who })) } : null,
       bring: SERVER && t && this.link instanceof SoloLink ? { m: this.mirror, suggest: () => codeFor(this.settings.name), bring: (code) => this.bring(code) } : null,
       more: t && this.keys.touch ? ([['Hoàn tác', 'KeyZ'], ['Biểu cảm', 'KeyV'], ['Nhắn tin', 'Enter'], ['Trợ giúp', 'KeyH']] as const).map(([n, code]): [string, () => void] => [n, () => {
@@ -453,7 +454,7 @@ export class App {
     const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
     const digit = /^Digit([1-9])$/.exec(code);
     if (this.panel) {
-      const same: Partial<Record<Panel, string>> = { parts: 'KeyQ', orders: 'KeyJ', bag: 'Tab', plans: 'KeyB', help: 'KeyH' };
+      const same: Partial<Record<Panel, string>> = { chart: 'KeyM', parts: 'KeyQ', orders: 'KeyJ', bag: 'Tab', plans: 'KeyB', help: 'KeyH' };
       if (code === 'Escape' || (!typing && code === same[this.panel])) this.closePanel(true);
       else if (digit && this.panel === 'parts') this.veil.firstElementChild?.dispatchEvent(new CustomEvent('phodau-digit', { detail: Number(digit[1]) - 1 }));
       return;
@@ -480,7 +481,7 @@ export class App {
       else h.setTool({ t: 'part', kind: k });
       return;
     }
-    this.hud.learned(code);
+    if (code !== 'KeyM' || !h.tip?.short) this.hud.learned(code);
     this.hud.did(`${e.shiftKey ? 'Shift ' : ''}${code.replace('Key', '')}`, this.offers);
     switch (code) {
       case 'KeyQ': return this.open('parts');
@@ -508,8 +509,7 @@ export class App {
         return this.rod.toggle();
       case 'KeyU': return h.setTool(h.tool.t === 'rope' || this.roped ? { t: 'none' } : { t: 'rope' });
       case 'KeyM':
-        if (h.tip?.short) this.cmd({ c: 'shop', goods: h.tip.short });
-        return;
+        return h.tip?.short ? this.cmd({ c: 'shop', goods: h.tip.short }) : this.open('chart');
       case 'KeyN': return this.lastFood ? this.eat(this.lastFood) : this.hud.note({ kind: 'info', text: 'Mở túi (Tab) để ăn hoặc uống một món trước đã.' });
       case 'KeyZ': return this.cmd({ c: 'undo' });
       case 'KeyG': {
@@ -761,7 +761,7 @@ export class App {
     const who = this.talk.who?.name ?? '';
     hud.talking = view.folk.talking = who;
     const tip = !playing || looks || (who && (meeting.leads || !hands.hit || hands.hit.t === 'person' || hands.hit.t === 'ground')) ? null : hands.tip;
-    view.frame(m, dt, this.time, filming ? stage.camera.position : eye.pos, { ghosts: hands.ghosts, frame: hands.frame, spot: hands.spot, arrow: hands.arrow, land: hands.land, arc: this.rod.path.length ? this.rod.path : hands.arc, rod: this.rod.own, ride: ride?.con.id, through: filming || looks || this.mode !== 'play' ? undefined : eye.through, below: looks ? null : this.riding.drop, pings: looks ? [] : hud.pings.signs(m), posing: looks, face: this.lens.self ? eye.yaw + Math.PI : meeting.face, target: !looks && !hands.building && hands.hit?.t === 'item' ? hands.hit.id : 0, wires, from: hands.wiring.from?.part, ends: hands.wiring.ends, loose: hands.wiring.loose, hideMe: this.mode === 'play' && eye.inside && !filming, yaw: eye.yaw });
+    view.frame(m, dt, this.time, filming ? stage.camera.position : eye.pos, { ghosts: hands.ghosts, frame: hands.frame, spot: hands.spot, arrow: hands.arrow, land: hands.land, arc: this.rod.path.length ? this.rod.path : hands.arc, rod: this.rod.own, ride: ride?.con.id, through: filming || looks || this.mode !== 'play' ? undefined : eye.through, below: looks ? null : this.riding.drop, pings: looks ? [] : hud.lights(m), posing: looks, face: this.lens.self ? eye.yaw + Math.PI : meeting.face, target: !looks && !hands.building && hands.hit?.t === 'item' ? hands.hit.id : 0, wires, from: hands.wiring.from?.part, ends: hands.wiring.ends, loose: hands.wiring.loose, hideMe: this.mode === 'play' && eye.inside && !filming, yaw: eye.yaw });
     this.sea.update(stage.sky.state, stage.camera.position, this.time, dt);
     const t = m.town;
     if (this.keys.touch) this.touch.frame(playing && document.activeElement !== hud.chatInput, looks ? this.lens.pads : ride ? helm(ride.con, ride.part).more : who && !tip ? [['E', this.talk.label]] : [...this.rod.pads, ...(this.hands.tip?.keys ?? [])].filter(([, x]) => x !== 'Thu dây'), !!ride, m.players.size > 1, ride ? helm(ride.con, ride.part).pads : myPlace(m) >= 0 ? ['', 'HÒ DÔ'] : myCloth(m) ? ['', 'ĐẬP'] : myLion(m) ? [myLion(m)!.tail ? '' : 'Đứng vai', 'Nhún'] : p?.swim || p?.rides ? ['Lặn', 'Ngoi'] : p?.rope ? (!hanging(p) ? [this.roped === 'line' ? 'Thu dây' : 'Kéo', 'Nhảy'] : m.ropes.get(p.rope)?.b ? ['Phanh', 'Leo'] : ['Tụt', 'Leo']) : undefined);

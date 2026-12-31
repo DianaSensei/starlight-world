@@ -1,6 +1,7 @@
-import { HARBOURS, QUAY_H, rawHeight, roadX, SKY } from './terrain';
+import { HARBOURS, isletById, QUAY_H, rawHeight, roadX, SKY } from './terrain';
 
 export type BuildingKind = 'house' | 'stall' | 'board' | 'gate' | 'shrine' | 'hut' | 'igloo' | 'smithy' | 'greatlamp' | 'dock' | 'post' | 'crates' | 'bench' | 'portal' | 'banyan' | 'trunk' | 'blossom' | 'fence' | 'planter' | 'barrel' | 'banner' | 'table' | 'cart' | 'toro' | 'dango' | 'workbench' | 'zoetrope' | 'drum' | 'kumquat' | 'sacks'
+  | 'lighthouse' | 'lamphouse' | 'tread' | 'gallery' | 'rail' | 'nest' | 'stakes'
   | 'brazier' | 'obsidian' | 'anvil' | 'minecart' | 'icecrystal' | 'snowbean' | 'campfire' | 'sledge' | 'rack' | 'parasol' | 'net' | 'shells' | 'pool' | 'rill' | 'crane' | 'pagoda' | 'photowall' | 'step' | 'scale';
 export interface Building {
   kind: BuildingKind;
@@ -17,11 +18,12 @@ export interface Building {
 }
 
 const HALF: Partial<Record<BuildingKind, readonly [number, number, number]>> = {
+  lighthouse: [1.36, 3.75, 1.36], lamphouse: [0.92, 1.3, 0.92], tread: [0.66, 0.15, 0.36], gallery: [0.88, 0.12, 0.74], rail: [0.05, 0.36, 0.74], stakes: [0.94, 0.4, 0.09],
   house: [2.4, 2, 2], stall: [1.5, 0.55, 0.8], board: [1, 1.1, 0.15], photowall: [3.6, 1.5, 0.16], shrine: [2, 0.25, 2], hut: [1.9, 1.6, 1.7], igloo: [1.8, 1.2, 1.8], smithy: [2.2, 1.8, 1.8], greatlamp: [1.6, 0.6, 1.6], post: [0.14, 1.8, 0.14], crates: [0.8, 0.5, 0.6], portal: [0.3, 1.6, 0.3], bench: [0.9, 0.25, 0.3],
   banyan: [2.5, 0.25, 2.5], trunk: [0.7, 2, 0.7], blossom: [0.22, 1.1, 0.22], fence: [1.02, 0.46, 0.07], planter: [0.78, 0.26, 0.28], barrel: [0.3, 0.36, 0.3], banner: [0.12, 1.8, 0.12], table: [0.6, 0.42, 0.6], cart: [1, 0.6, 0.6], toro: [0.22, 0.7, 0.22], dango: [0.45, 1.2, 0.1], workbench: [1.05, 0.43, 0.4], zoetrope: [0.9, 1.5, 0.9], drum: [0.5, 0.85, 0.45], step: [0.36, 0.17, 0.25], kumquat: [0.3, 0.7, 0.3], sacks: [0.55, 0.36, 0.45],
   brazier: [0.42, 0.52, 0.42], obsidian: [0.42, 0.7, 0.42], anvil: [0.36, 0.42, 0.3], minecart: [0.62, 0.45, 0.5], icecrystal: [0.45, 0.9, 0.45], snowbean: [0.5, 0.85, 0.5], campfire: [0.6, 0.12, 0.6], sledge: [0.95, 0.45, 0.45], rack: [1.2, 0.8, 0.3], parasol: [0.08, 1.15, 0.08], net: [1.35, 0.8, 0.08], crane: [0.16, 0.7, 0.16], pagoda: [0.95, 1.5, 0.95], scale: [0.15, 1.5, 0.15],
 };
-const ROUND = new Set<BuildingKind>(['igloo', 'greatlamp', 'post', 'banyan', 'trunk', 'blossom', 'barrel', 'banner', 'table', 'toro', 'zoetrope', 'kumquat', 'brazier', 'obsidian', 'icecrystal', 'snowbean', 'campfire', 'parasol', 'crane', 'pagoda', 'scale']);
+const ROUND = new Set<BuildingKind>(['lighthouse', 'lamphouse', 'igloo', 'greatlamp', 'post', 'banyan', 'trunk', 'blossom', 'barrel', 'banner', 'table', 'toro', 'zoetrope', 'kumquat', 'brazier', 'obsidian', 'icecrystal', 'snowbean', 'campfire', 'parasol', 'crane', 'pagoda', 'scale']);
 const list: Building[] = [];
 const put = (kind: BuildingKind, pad: string, y: number, x: number, z: number, yaw = 0, paint = 0): void => {
   list.push({ kind, pad, x, z, y, yaw, paint, half: HALF[kind], round: ROUND.has(kind) });
@@ -180,6 +182,44 @@ lay('icecrystal', 'frost', [[-103.6, -114.6], [-101.4, -119.8], [-102.8, -106.4]
 put('scale', 'market', QUAY_H, 48.2, 55, Math.PI / 2, 2);
 put('scale', 'village', QUAY_H, 108.3, 67.6, -Math.PI / 2, 7);
 lay('scale', 'home', [[-80, 77.5, 5.11, 6]]);
+/**
+ * The lighthouse on its islet. Treads of stone wind once round the tower, from the side of the sand up to a gallery under the lamp.
+ * The gallery stays open over the last of them, or whoever climbs would knock their head.
+ */
+const ISLET = isletById('light');
+export const LIGHTHOUSE = { x: ISLET.x, y: ISLET.h, z: ISLET.z - 0.6, floor: 7.5, lamp: 8.75 } as const;
+const TREADS = 25;
+const TURN = 0.25;
+const GALLERY = 12;
+/** How far from the middle of the tower a tread and a piece of the gallery have their own middle, m. */
+const [ON_STAIR, ON_FLOOR, ON_EDGE] = [2.02, 1.92, 2.72];
+function raiseLighthouse(): void {
+  const { x, y, z, floor } = LIGHTHOUSE;
+  /** Round the tower: 0 is the side of the sand. Things look outwards along their own x. */
+  const round = (kind: BuildingKind, a: number, r: number, high: number): void => put(kind, 'light', y + high, x + Math.sin(a) * r, z + Math.cos(a) * r, a - Math.PI / 2);
+  // Its paint is what the lime takes on: white.
+  put('lighthouse', 'light', y, x, z, 0, 9);
+  put('lamphouse', 'light', y + floor, x, z);
+  for (let i = 0; i < TREADS; i++) round('tread', i * TURN, ON_STAIR, (i + 1) * (floor / TREADS) - 0.3);
+  const last = (TREADS - 1) * TURN;
+  for (let i = 0; i < GALLERY; i++) {
+    const a = last + (i + 0.85) * ((Math.PI * 2) / GALLERY);
+    if (i > GALLERY - 4) continue;
+    round('gallery', a, ON_FLOOR, floor - 0.24);
+    round('rail', a, ON_EDGE, floor);
+  }
+}
+raiseLighthouse();
+const DUNE = isletById('dune');
+export const NEST = { x: DUNE.x, y: DUNE.h, z: DUNE.z } as const;
+/** Old stakes against the surf stand between the nest and the lights of the market. */
+const TO_TOWN = Math.atan2(15 - NEST.x, 45 - NEST.z);
+put('nest', 'dune', NEST.y, NEST.x, NEST.z, TO_TOWN);
+for (let i = 0; i < 8; i++) {
+  const a = TO_TOWN + (i - 3.5) * 0.272;
+  const [x, z] = [NEST.x + Math.sin(a) * 6.6, NEST.z + Math.cos(a) * 6.6];
+  put('stakes', 'dune', rawHeight(x, z, true) - 0.05, x, z, a, i);
+}
 export const BUILDINGS: readonly Building[] = list;
 /** Where the hooks of the scales hang: so far out from their post, so high above its foot. */
 const ARM = 0.8;

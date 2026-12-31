@@ -36,6 +36,7 @@ import { holds, TugView } from './tug';
 import { PotsView } from './pots';
 import { kitesOf } from './flying';
 import { KitesView } from './kites';
+import { LighthouseView } from './lighthouse';
 import { lionsOf, LionView } from './lion';
 import { LuckView } from './luck';
 import { Seasons } from './seasons';
@@ -141,6 +142,7 @@ export class WorldView {
   private readonly still: Batches;
   private readonly critters = new CritterView();
   readonly town = new TownView();
+  private readonly lighthouse: LighthouseView;
   readonly pops = new Pops();
   /** Pictures that wait for their moment. */
   private readonly shooting = new Map<number, number>();
@@ -206,6 +208,7 @@ export class WorldView {
       this.wreck.still(this.still);
     });
     this.town.dry = new Dry(stage.scene, kit);
+    this.lighthouse = new LighthouseView(stage);
     this.town.street = new Street(terrain, this.cover.over);
     this.seasons = new Seasons(stage, kit, terrain, this.still);
     this.springs = new Springs(stage.scene, stage.air);
@@ -272,6 +275,7 @@ export class WorldView {
     // Best friends put a lantern of their own up.
     const lit = m.town ? [...m.town.done, ...m.town.found.filter((f) => f.startsWith('pal'))] : [];
     this.town.draw(dyn, lit, dt, time, stage.sky.state.night, eye, own, spots, this.wake, cheer, m.sky.rain > 0.2, m.sky.season[3] > 0.5);
+    this.lighthouse.draw(dyn, m.town?.lamp, eye, time, dt, stage.sky.state.night, Math.max(seasons.weather.rain * 0.6, seasons.weather.gloom), spots);
     drawHearths(dyn, stage, time, stage.sky.state.night, eye, spots);
     this.folk.draw(dyn, m, dt, time, eye, own, cheer);
     this.dress.draw(dyn, stage.smoke, m, dt, time, stage.sky.state.night, eye, spots);
