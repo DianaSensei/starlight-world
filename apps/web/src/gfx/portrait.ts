@@ -32,39 +32,62 @@ vec3 l=a*(1.-.75*s.y)*(vec3(1.,.93,.8)*nl*1.55+up*.62*k.x)+f0*(vec3(1.,.93,.8)*s
 l=l/(1.+max(max(l.r,l.g),l.b)*.32);l=pow(l,vec3(1./2.2));float v=veil<1.?max(veil,.12+.5*pow(face,3.)):1.;px=vec4(l*v,v);}`;
 
 interface Solid {
-  at(x: number, y: number, z: number): number;
+  /** Cells along each edge of the cube that holds the whole machine. */
+  m: number;
+  grid: Float32Array;
 }
-/** Which cells are filled, asked by place in metres. */
+/** Which cells are filled. */
 function solidOf(b: Blueprint): Solid {
   const m = Math.max(...b.parts.map((p) => Math.max(p.x, p.y, p.z))) + 1;
   const grid = new Float32Array(m ** 3);
   for (const p of b.parts) grid[(p.y * m + p.z) * m + p.x] = isWheel(p.kind) ? 0.5 : THIN.has(p.kind) ? 0.3 : 1;
-  return {
-    at(x, y, z) {
-      const [i, j, k] = [Math.floor(x / CELL), Math.floor(y / CELL), Math.floor(z / CELL)];
-      return i < 0 || j < 0 || k < 0 || i >= m || j >= m || k >= m ? 0 : grid[(j * m + k) * m + i];
-    },
-  };
+  return { m, grid };
 }
-/** Open sky and sunlight at a point of a surface, 0..1 each. */
-function sight(s: Solid, p: Vec, n: Vec): [sky: number, sun: number] {
-  let shut = 0;
-  let all = 0;
-  for (const [x, y, z] of ROUND) {
-    const d = x * n.x + y * n.y + z * n.z;
-    if (d < 0.25) continue;
-    all += d * 2;
-    for (const l of [0.3, 0.62]) shut += d * s.at(p.x + n.x * 0.04 + x * l, p.y + n.y * 0.04 + y * l, p.z + n.z * 0.04 + z * l);
-  }
-  let sun = 1;
-  for (let l = 0.24; l < 3 && sun > 0.1; l += 0.2) sun *= 1 - 0.55 * s.at(p.x + n.x * 0.1 + LIGHT.x * l, p.y + n.y * 0.1 + LIGHT.y * l, p.z + n.z * 0.1 + LIGHT.z * l);
-  return [1 - 0.85 * (all ? shut / all : 0), sun];
+/** How full a place is, metres. */
+function full(grid: Float32Array, m: number, x: number, y: number, z: number): number {
+  if (x < 0 || y < 0 || z < 0) return 0;
+  const i = (x / CELL) | 0;
+  const j = (y / CELL) | 0;
+  const k = (z / CELL) | 0;
+  return i >= m || j >= m || k >= m ? 0 : grid[(j * m + k) * m + i];
 }
-const ROUND: readonly (readonly [number, number, number])[] = Array.from({ length: 26 }, (_, i) => {
+/** Directions all around, the two places that are looked at along each, and those on the way to the light. Bare numbers in a row: a page of plans asks for them a million times. */
+const RAYS = Float64Array.from(Array.from({ length: 26 }, (_, i) => {
   const y = 1 - (i + 0.5) / 13;
   const r = Math.sqrt(1 - y * y);
-  return [Math.cos(i * 2.399) * r, y, Math.sin(i * 2.399) * r] as const;
-});
+  return [Math.cos(i * 2.399) * r, y, Math.sin(i * 2.399) * r];
+}).flat());
+const NEAR = RAYS.map((x) => x * 0.3);
+const WIDER = RAYS.map((x) => x * 0.62);
+const SUNWARD = ((): Float64Array => {
+  const out: number[] = [];
+  for (let l = 0.24; l < 3; l += 0.2) out.push(LIGHT.x * l, LIGHT.y * l, LIGHT.z * l);
+  return Float64Array.from(out);
+})();
+/** Open sky and sunlight at a point of a surface, 0..1 each. */
+const seen = { sky: 0, sun: 0 };
+/** Finds them for a place `p` and the way `n` the surface faces there. */
+function sight({ m, grid }: Solid, px: number, py: number, pz: number, nx: number, ny: number, nz: number): void {
+  let shut = 0;
+  let all = 0;
+  let ox = px + nx * 0.04;
+  let oy = py + ny * 0.04;
+  let oz = pz + nz * 0.04;
+  for (let i = 0; i < RAYS.length; i += 3) {
+    const d = RAYS[i] * nx + RAYS[i + 1] * ny + RAYS[i + 2] * nz;
+    if (d < 0.25) continue;
+    all += d * 2;
+    shut += d * full(grid, m, ox + NEAR[i], oy + NEAR[i + 1], oz + NEAR[i + 2]);
+    shut += d * full(grid, m, ox + WIDER[i], oy + WIDER[i + 1], oz + WIDER[i + 2]);
+  }
+  let sun = 1;
+  ox = px + nx * 0.1;
+  oy = py + ny * 0.1;
+  oz = pz + nz * 0.1;
+  for (let i = 0; i < SUNWARD.length && sun > 0.1; i += 3) sun *= 1 - 0.55 * full(grid, m, ox + SUNWARD[i], oy + SUNWARD[i + 1], oz + SUNWARD[i + 2]);
+  seen.sky = 1 - 0.85 * (all ? shut / all : 0);
+  seen.sun = sun;
+}
 
 /** Length of the model of a rope, metres. */
 const PIECE = 0.3;
@@ -102,6 +125,9 @@ function cordsOf(b: Blueprint, gears: Gears): { way: Vec[]; hook: boolean }[] {
 
 /** Numbers of one corner: place, normal, colour, surface, open sky and sun, place on its own part. */
 const WIDE = 18;
+/** So long a picture may be worked on in one go, ms, and so many corners between two looks at the clock. The game goes on behind the panel. */
+const SLICE = 4;
+const CORNERS = 64;
 
 interface Shot {
   pic: HTMLCanvasElement;
@@ -122,7 +148,7 @@ export class Portraits {
   private readonly gl: WebGL2RenderingContext;
   private readonly prog: WebGLProgram;
   private readonly done = new Map<string, Shot>();
-  private queue: (() => void)[] = [];
+  private readonly queue: Iterator<void>[] = [];
 
   constructor(private readonly kit: ReadonlyMap<string, Model>) {
     this.canvas.width = PIC.w * 2;
@@ -141,7 +167,7 @@ export class Portraits {
     gl.linkProgram(p);
   }
 
-  /** A picture of a plan. A new one is painted a moment later, one each frame. */
+  /** A picture of a plan. A new one is painted a moment later, a little of it in each frame. */
   of(b: Blueprint): HTMLCanvasElement {
     const key = JSON.stringify([b.parts.map((p) => [p.kind, p.x, p.y, p.z, p.dir, p.yaw, p.paint]), b.ropes]);
     const c = blank();
@@ -153,20 +179,30 @@ export class Portraits {
     }
     const one: Shot = { pic: blank(), wait: [c] };
     this.done.set(key, one);
-    this.queue.push(() => {
-      this.shoot(b);
-      for (const x of [one.pic, ...one.wait!]) x.getContext('2d')!.drawImage(this.canvas, 0, 0);
-      one.wait = null;
-    });
+    this.queue.push(this.paint(b, one));
     if (this.queue.length === 1) requestAnimationFrame(this.next);
     return c;
   }
   private readonly next = (): void => {
-    this.queue.shift()?.();
-    if (this.queue.length) requestAnimationFrame(this.next);
+    const until = performance.now() + SLICE;
+    let done: boolean | undefined;
+    // One that fails says it is done when it is asked again, and the others get their turn.
+    try {
+      do done = this.queue[0].next().done;
+      while (!done && performance.now() < until);
+    } finally {
+      if (done) this.queue.shift();
+      if (this.queue.length) requestAnimationFrame(this.next);
+    }
   };
+  private *paint(b: Blueprint, one: Shot): Generator<void, void> {
+    yield* this.shoot(b);
+    for (const x of [one.pic, ...one.wait!]) x.getContext('2d')!.drawImage(this.canvas, 0, 0);
+    one.wait = null;
+  }
 
-  private shoot(b: Blueprint): void {
+  /** Whoever goes on with it may stop for the next frame at every step. */
+  private *shoot(b: Blueprint): Generator<void, void> {
     const { gl } = this;
     const s = solidOf(b);
     type Thing = { m: Model; p: Vec; q: Quat; paint: readonly number[]; long?: number; size?: number };
@@ -214,37 +250,70 @@ export class Portraits {
     let i = 0;
     const lo = v3(1e9, 1e9, 1e9);
     const hi = v3(-1e9, -1e9, -1e9);
-    const mesh = ({ m, p, q, paint, long = 1, size = 1 }: Thing): void => {
+    const mesh = function* ({ m, p, q, paint, long = 1, size = 1 }: Thing): Generator<void, void> {
       const first = n;
-      for (let k = 0; k < m.pos.length / 3; k++, n++) {
-        const own = v3(m.pos[k * 3], m.pos[k * 3 + 1], m.pos[k * 3 + 2]);
-        const a = rotate(q, v3(own.x * size, own.y * long * size, own.z * size));
-        const at = v3(a.x + p.x, a.y + p.y, a.z + p.z);
-        const nor = rotate(q, v3(m.nor[k * 3], m.nor[k * 3 + 1], m.nor[k * 3 + 2]));
-        const w = m.surf[k * 4 + 3];
-        const col = [0, 1, 2].map((j) => m.col[k * 3 + j] * (1 + (paint[j] - 1) * w));
-        const [sky, sun] = sight(s, at, nor);
-        v.set([at.x, at.y, at.z, nor.x, nor.y, nor.z, col[0], col[1], col[2], m.surf[k * 4], m.surf[k * 4 + 1], m.surf[k * 4 + 2], w, sky, sun, own.x, own.y, own.z], n * WIDE);
-        for (const e of ['x', 'y', 'z'] as const) {
-          lo[e] = Math.min(lo[e], at[e]);
-          hi[e] = Math.max(hi[e], at[e]);
-        }
+      const { pos, nor, col, surf } = m;
+      const [r, g, bl] = [paint[0] - 1, paint[1] - 1, paint[2] - 1];
+      for (let k = 0; k < pos.length / 3; k++, n++) {
+        if (k % CORNERS === 0) yield;
+        const [ox, oy, oz] = [pos[k * 3], pos[k * 3 + 1], pos[k * 3 + 2]];
+        // The turning of `rotate`, for the place and for the normal, without a new object for each of them.
+        const [ax, ay, az] = [ox * size, oy * long * size, oz * size];
+        let [tx, ty, tz] = [2 * (q.y * az - q.z * ay), 2 * (q.z * ax - q.x * az), 2 * (q.x * ay - q.y * ax)];
+        const x = ax + q.w * tx + q.y * tz - q.z * ty + p.x;
+        const y = ay + q.w * ty + q.z * tx - q.x * tz + p.y;
+        const z = az + q.w * tz + q.x * ty - q.y * tx + p.z;
+        const [bx, by, bz] = [nor[k * 3], nor[k * 3 + 1], nor[k * 3 + 2]];
+        [tx, ty, tz] = [2 * (q.y * bz - q.z * by), 2 * (q.z * bx - q.x * bz), 2 * (q.x * by - q.y * bx)];
+        const nx = bx + q.w * tx + q.y * tz - q.z * ty;
+        const ny = by + q.w * ty + q.z * tx - q.x * tz;
+        const nz = bz + q.w * tz + q.x * ty - q.y * tx;
+        sight(s, x, y, z, nx, ny, nz);
+        const w = surf[k * 4 + 3];
+        const o = n * WIDE;
+        v[o] = x;
+        v[o + 1] = y;
+        v[o + 2] = z;
+        v[o + 3] = nx;
+        v[o + 4] = ny;
+        v[o + 5] = nz;
+        v[o + 6] = col[k * 3] * (1 + r * w);
+        v[o + 7] = col[k * 3 + 1] * (1 + g * w);
+        v[o + 8] = col[k * 3 + 2] * (1 + bl * w);
+        v[o + 9] = surf[k * 4];
+        v[o + 10] = surf[k * 4 + 1];
+        v[o + 11] = surf[k * 4 + 2];
+        v[o + 12] = w;
+        v[o + 13] = seen.sky;
+        v[o + 14] = seen.sun;
+        v[o + 15] = ox;
+        v[o + 16] = oy;
+        v[o + 17] = oz;
+        lo.x = Math.min(lo.x, x);
+        lo.y = Math.min(lo.y, y);
+        lo.z = Math.min(lo.z, z);
+        hi.x = Math.max(hi.x, x);
+        hi.y = Math.max(hi.y, y);
+        hi.z = Math.max(hi.z, z);
       }
       for (const x of m.idx) idx[i++] = first + x;
     };
-    list.forEach(mesh);
+    for (const x of list) yield* mesh(x);
     // The floor only shows the shadow that falls on it.
     const wide = 1.6;
     const g0 = n;
-    for (let z = 0; z < 40; z++)
+    for (let z = 0; z < 40; z++) {
+      yield;
       for (let x = 0; x < 40; x++, n++) {
         const at = v3(lo.x - wide + ((hi.x - lo.x + wide * 2) * x) / 39, lo.y, lo.z - wide + ((hi.z - lo.z + wide * 2) * z) / 39);
-        const [sky, sun] = sight(s, at, v3(0, 1, 0));
-        v.set([at.x, at.y, at.z, 0, 1, 0, 0, 0, 0, 2, 0, 0, 0, sky, 0.45 + 0.55 * sun], n * WIDE);
+        sight(s, at.x, at.y, at.z, 0, 1, 0);
+        v.set([at.x, at.y, at.z, 0, 1, 0, 0, 0, 0, 2, 0, 0, 0, seen.sky, 0.45 + 0.55 * seen.sun], n * WIDE);
         if (x < 39 && z < 39) for (const o of [0, 1, 40, 40, 1, 41]) idx[i++] = g0 + z * 40 + x + o;
       }
+    }
     const whole = i;
-    thin.forEach(mesh);
+    for (const x of thin) yield* mesh(x);
+    yield;
     const { cam, eye } = frameOf(lo, hi);
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     gl.clearColor(0, 0, 0, 0);
