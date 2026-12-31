@@ -51,6 +51,10 @@ export const cratePay = (place: string, mat: MatId): number => Math.round((MATS[
 /** Crates still wanted today. */
 export const wants = (place: string, l: Regular, day: number): number => (l.rest === day ? 0 : Math.max(0, stepOf(place, l.grade).crates - (l.day === day ? l.got : 0)));
 
+/** Everything that is still owed today. */
+export const dueNow = (all: Regulars, day: number): { place: string; step: Step; left: number }[] =>
+  Object.entries(all).filter(([k, r]) => r.on && wants(k, r, day)).map(([place, r]) => ({ place, step: stepOf(place, r.grade), left: wants(place, r, day) }));
+
 /** Customers of a saved town; one this version does not know is left out. */
 export const loadRegulars = (s: Regulars | undefined): Regulars => Object.fromEntries(Object.entries(s ?? {}).filter(([k]) => Object.hasOwn(REGULARS, k)));
 

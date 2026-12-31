@@ -1,5 +1,5 @@
 import type { ConView, Mirror } from '@starlight/net';
-import { DEPOTS, isletById, ISLANDS, ISLETS, LAMP_REACH, LAMP_WATTS, MAP, MAP_D, MAP_W, makerName, MATS, MEDALS, NODES, PADS, PLACE_NAMES, RACES, REEFS, seaway, SKY, v3, ZONES, type Brood, type Lamp, type LaneId, type MatId, type Part, type Vec } from '@starlight/sim';
+import { DEPOTS, dueNow, gameDay, isletById, ISLANDS, ISLETS, LAMP_REACH, LAMP_WATTS, MAP, MAP_D, MAP_W, makerName, MATS, MEDALS, NODES, PADS, PLACE_NAMES, REGULARS, RACES, REEFS, seaway, SKY, v3, ZONES, type Brood, type Lamp, type LaneId, type MatId, type Part, type Vec } from '@starlight/sim';
 import { swims } from '../play/trips';
 import type { Tag } from './hud';
 import { partPose } from '../view/machines';
@@ -133,6 +133,10 @@ export function marksOf(m: Mirror, yaw: number, flag: Flag | null): Mark[] {
     });
     if (from && waits) out.push({ id: `from-${o.id}`, kind: 'from', name: `Lấy hàng: ${o.title}`, line: `Hàng đang chờ ở ${PLACE_NAMES[o.from!]}.`, at: v3(from.x, from.y, from.z) });
     out.push({ id: `goal-${o.id}`, kind: 'goal', name: o.title, line: o.from ? `Giao tới ${PLACE_NAMES[o.to]}, đã xong ${o.done}/${o.total}.` : o.text, at: v3(to.x, to.y, to.z) });
+  }
+  for (const { place, step, left } of t ? dueNow(t.regulars, gameDay(m.shown)) : []) {
+    const { x, y, z } = ZONES[place];
+    out.push({ id: `regular-${place}`, kind: 'goal', name: `${REGULARS[place].who} đợi hàng`, line: `Hôm nay còn ${left} thùng ${MATS[step.mat].name.toLowerCase()}, giao vào vòng sáng.`, at: v3(x, y, z) });
   }
   for (const p of m.players.values()) {
     if (p.id === m.you) continue;
