@@ -1,6 +1,7 @@
 import type { ConView, Mirror } from '@starlight/net';
 import { Ashore, CellMap, Terrain, v3, type Part, type PartKind } from '@starlight/sim';
 import { expect, test } from 'vitest';
+import type { Hold } from './carting';
 import { Coach } from './coach';
 
 const terrain = new Terrain();
@@ -141,4 +142,19 @@ test('whoever has just taken on a customer hears about that before anything else
   t.regulars = { hill: { on: true, grade: 0, days: 0, got: 0, day: -1 } };
   expect(text(10.1)).toMatch(/^Cô Ba cần một thùng cơm nắm/);
   expect(c.later).toBe('regulars');
+});
+
+test('on a phone a part in the hand is put away before the yellow button can do what is asked for', () => {
+  const { m } = town();
+  m.town!.regulars.hill = { on: true, grade: 0, days: 0, got: 0, day: -1 } as never;
+  Object.assign(m.town!, { bag: { rice: 90, water: 90, wood: 90, iron: 9, stone: 9 }, day: 1 });
+  m.cons.set(7, { id: 7, parts: [{ id: 1, kind: 'stove', g: 0, x: 0, y: 0, z: 0, dir: 4, yaw: 0 }], bodies: new Map([[0, { p: v3(-39, 3.4, 41), q: { x: 0, y: 0, z: 0, w: 1 } }]]), wires: [] } as unknown as ConView);
+  const says = (touch: boolean, tool: Hold['tool']): string => (new Coach({ touch }, way, terrain).say(m, [], 100, { tool, pulls: false }) ?? []).flat().join('');
+  const wood = { t: 'part', kind: 'wood' } as const;
+  expect(says(true, { t: 'none' })).toMatch(/^Bấm E vào bếp/);
+  expect(says(true, wood)).toBe('Tay còn cầm linh kiện. Chạm ô đang sáng ở thanh dưới để cất đi đã.');
+  // With keys E does both at once, and what is said about building stays.
+  expect(says(false, wood)).toMatch(/^Bấm E vào bếp/);
+  m.cons.clear();
+  expect(says(true, wood)).toMatch(/^Chưa có bếp/);
 });

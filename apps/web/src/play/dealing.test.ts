@@ -1,9 +1,12 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { bagText, Builder, DAY_SECONDS, lack, PACK, ZONES } from '@starlight/sim';
+import { bagText, Builder, DAY_SECONDS, lack, norm, PACK, sub, v3, ZONES, type PartKind } from '@starlight/sim';
 import { beforeAll, expect, test } from 'vitest';
 import { partPose } from '../view/machines';
+import type { WorldView } from '../view/world';
+import type { Eye } from './camera';
 import { dealing, rested, shopping, toCook, unshared } from './dealing';
 import { town, words } from './follower';
+import { Hands } from './hands';
 
 beforeAll(() => RAPIER.init());
 
@@ -125,4 +128,34 @@ test('two of them, one half each: both only follow their own words', () => {
   t.go(binh, -70, 32);
   expect(words(binh.next())).toMatch(/^Cô Ba cần một thùng cơm nắm/);
   g.world.dispose();
+});
+
+test('whoever has put down a stove has the hands free to use it, and goes on building with wood', () => {
+  const t = town('heavy', () => ({ next: () => null }));
+  const [an] = t.all;
+  t.go(an, -70, 40);
+  const eye = { pos: v3(), dir: v3(), yaw: 0, pitch: -0.4, near: 0 };
+  const view = { nodes: [], ropes: { list: [] }, machines: { highlight: null }, kites: { aim: undefined } };
+  const hands = new Hands(an.m, view as unknown as WorldView, t.w.terrain, eye as unknown as Eye, (c) => void t.cmd(an, c));
+  /** Puts one down on the ground there and tells what is in the hands then. */
+  const puts = (kind: PartKind, x: number): string => {
+    hands.setTool({ t: 'part', kind });
+    const me = an.m.players.get(an.m.you)!.track.p;
+    Object.assign(eye, { pos: v3(me.x, me.y + 1.5, me.z - 3) });
+    eye.dir = norm(sub(v3(me.x + x, me.y - 0.8, me.z + 2.5), eye.pos));
+    const had = t.w.constructs.size;
+    hands.update();
+    hands.click(false, 5);
+    hands.letGo(5);
+    t.wait(10);
+    expect(t.w.constructs.size, kind).toBe(had + 1);
+    return hands.tool.t;
+  };
+  expect(puts('wood', -2)).toBe('part');
+  expect(hands.startled(5.1)).toBe(false);
+  expect(puts('stove', 0)).toBe('none');
+  // Nor does a second click right after it do something else.
+  expect(hands.startled(5.1)).toBe(true);
+  expect(puts('packer', 3)).toBe('none');
+  t.game.world.dispose();
 });

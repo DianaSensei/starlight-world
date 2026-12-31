@@ -17,6 +17,8 @@ const OPENS = new Set<Building['kind']>(['board', 'bench', 'stall', 'portal', 'p
 const KEEP = 0.22;
 /** Next to the way one looks: so near, rad, a box is meant by goods that spoil outside of it. */
 const BESIDE = 0.5;
+/** So near the way one looks, rad, the seat that is asked for is meant and not the friend before it. */
+const BEHIND = 0.45;
 /** And so far away, m: from the quay to the far side of a boat. */
 const OVER = 3.6;
 /** Once it is offered it stays so for that much further, and higher, m: a boat sways and drifts off, and a bean drops into the gap, just as the key goes down. */
@@ -145,6 +147,11 @@ export class Reach {
     if (want === 'use' && (lies(direct) || lies(list[0]?.hit) || bars(list[0]?.hit))) {
       const seat = list.find((n) => n.hit.t === 'part' && n.hit.con.id === board!.con && n.hit.part.kind === 'seat')?.hit ?? this.side;
       if (seat) return this.keep(seat);
+    }
+    // A friend in front of it, one who helps, is not lifted off the ground by whoever has been sent to the seat.
+    if (want === 'use' && board && (direct?.t === 'bean' || list[0]?.hit.t === 'bean')) {
+      const seat = list.find((n) => n.ray < BEHIND && n.hit.t === 'part' && n.hit.con.id === board.con && (n.hit.part.kind === 'seat' || !handy(n.hit.part)));
+      if (seat) return this.keep(seat.hit);
     }
     // A friend beside a load for several is there to help, not to be picked up.
     const load = direct?.t === 'bean' && list.find((n) => n.score < 1.3 && n.hit.t === 'item' && this.heavy(n.hit.id));

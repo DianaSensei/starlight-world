@@ -24,6 +24,9 @@ const FELL = 25;
 /** Most of them have a trackpad, where two fingers turn the view best. */
 const MAC = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform);
 /** Short help for the first minutes, chosen by what the player has done so far. */
+/** Whether that is said to somebody whose hands have to be empty. */
+const grips = (line: Line): boolean => line.some((p) => (typeof p === 'string' ? /[Cc]hạm (nút )?(Ôm|Giao)/.test(p) : p[0] === 'E'));
+
 export class Coach {
   /** Places it points at, the order that can wait, so that nothing leads away from what is to be done first, and whether all of them can. */
   signs: Tag[] = [];
@@ -67,7 +70,7 @@ export class Coach {
     const line = this.words(m, bar, time, hold);
     const me = m.players.get(m.you);
     this.alone = false;
-    return (me && this.ashore(me, time)) ?? line;
+    return (me && this.ashore(me, time)) ?? (line && this.keys.touch && hold.tool.t === 'part' && grips(line) ? ['Tay còn cầm linh kiện. Chạm ô đang sáng ở thanh dưới để cất đi đã.'] : line);
   }
   /** Most coasts are walls that nobody climbs, and from the water one does not see where the beaches are. */
   private ashore(me: PlayerView, time: number): Line | null {

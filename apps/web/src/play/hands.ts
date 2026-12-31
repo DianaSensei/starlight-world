@@ -42,6 +42,8 @@ const DIR_NAMES = ['Đông', 'Tây', 'lên', 'xuống', 'Nam', 'Bắc'];
 const THROW: [string, string] = ['Giữ chuột trái', 'Ngắm rồi ném'];
 export const BUILD_REACH = 9;
 const USE_REACH = 3.4;
+/** Whoever has put one of these down goes on to use it: the hands are free for that. A row of them is pulled in one go. */
+const WORKED = new Set<PartKind>(['stove', 'furnace', 'packer', 'stall']);
 /** How far from the bean parts can be put, metres. */
 const ARM = 11.5;
 /** Legs of a foundation reach so far down, metres. */
@@ -610,9 +612,11 @@ export class Hands {
     this.cmd = cells.length === 1 ? cmd : { ...cmd, c: 'row', to: { x: cmd.x + to.x, y: cmd.y + to.y, z: cmd.z + to.z } };
   }
   /** The button came up: everything shown is built at once. */
-  letGo(): void {
+  letGo(now: number): void {
     this.pull = null;
-    if (this.cmd?.c === 'place' || this.cmd?.c === 'row') this.send(this.cmd);
+    const { cmd } = this;
+    if (cmd?.c === 'place' || cmd?.c === 'row') this.send(cmd);
+    if (cmd?.c === 'place' && WORKED.has(cmd.kind)) this.putAway(now);
   }
 
   private aimBrush(what: Smear): void {
