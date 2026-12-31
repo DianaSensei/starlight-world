@@ -43,7 +43,7 @@ const THROW: [string, string] = ['Giữ chuột trái', 'Ngắm rồi ném'];
 export const BUILD_REACH = 9;
 const USE_REACH = 3.4;
 /** Whoever has put one of these down goes on to use it: the hands are free for that. A row of them is pulled in one go. */
-const WORKED = new Set<PartKind>(['stove', 'furnace', 'packer', 'stall']);
+const WORKED = new Set<PartKind>(['stove', 'furnace', 'packer', 'stall', 'beacon']);
 /** How far from the bean parts can be put, metres. */
 const ARM = 11.5;
 /** Legs of a foundation reach so far down, metres. */

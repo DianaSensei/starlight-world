@@ -19,6 +19,7 @@ import { eventTags, pickUp, RaceBox, strayed } from './race';
 import { owed, regularTags, type Owed } from './regulars';
 import { beside, boxOf, dodge, lies, type Box } from './room';
 import { SkyPill } from './sky';
+import { inHand, THUMB } from './thumbs';
 import { TugBox } from './tug';
 import { LionBox } from './lion';
 import { KiteBox } from './kite';
@@ -28,8 +29,6 @@ import type { Angling } from '../play/rod';
 const KEYS = [['KeyQ', 'Q', 'Linh kiện'], ['KeyX', 'X', 'Nối dây'], ['KeyU', 'U', 'Dây thừng'], ['KeyB', 'B', 'Bản vẽ'], ['Tab', 'Tab', 'Túi'], ['KeyJ', 'J', 'Sổ đơn'], ['KeyM', 'M', 'Bản đồ'], ['KeyO', 'O', 'Máy ảnh'], ['Enter', 'Enter', 'Trò chuyện'], ['KeyH', 'H', 'Trợ giúp']] as const;
 /** Two fingers on a trackpad do what a wheel does by going apart. */
 const PINCH: Record<string, string> = { 'Lăn chuột': 'Chụm ngón' };
-/** What the buttons are called where there are no keys. */
-const THUMB: Record<string, string> = { E: 'nút vàng', B: 'Bản vẽ', Q: 'Linh kiện', J: 'Đơn', M: 'Mua đủ', X: 'Nối', U: 'Thừng', Tab: 'Túi', Space: 'Nhảy', C: 'Lăn', 1: 'ô 1', 2: 'ô 2' };
 
 export interface Tag {
   cls: string;
@@ -583,13 +582,15 @@ export class Hud {
     this.mends.hidden = !on;
     this.mends.textContent = known ? 'Mất mạng. Đang nối lại với phố…' : `Phố chưa trả lời, đang thử lại. Bấm ${this.root.classList.contains('touch') ? 'Dừng' : 'Esc'} nếu muốn ra.`;
   }
-  note(n: Pick<Note, 'kind' | 'text' | 'more'>): void {
+  note(told: Pick<Note, 'kind' | 'text' | 'more'>): void {
+    const touch = this.root.classList.contains('touch');
+    const n = { ...told, text: inHand(touch, told.text), more: told.more && inHand(touch, told.more) };
     if (n.kind === 'story' || n.kind === 'level') {
       // An order that is done says so once: the count from a moment ago goes.
       const what = n.text.split(': ')[1];
       if (what) for (const t of [...this.toasts.children]) if (t.textContent?.endsWith(`: ${what}`)) t.remove();
       // On a phone a card would lie over it, and is shown again afterwards.
-      if (this.find && this.root.classList.contains('touch')) {
+      if (this.find && touch) {
         this.waiting.unshift(this.find);
         this.find.remove();
         this.find = undefined;

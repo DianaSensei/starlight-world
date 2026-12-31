@@ -13,6 +13,7 @@ import { findsDone, journalBox } from './journal';
 import { regularsBox } from './regulars';
 import { recordsBox } from './records';
 import { seasonNow, skyBox } from './sky';
+import { inHand } from './thumbs';
 
 export interface PanelHost {
   /** Played with fingers. */
@@ -69,7 +70,7 @@ export function palettePanel(h: PanelHost): HTMLElement {
     if (d.supply) rows.push(['Cấp điện', `${num(d.supply)} W`]);
     if (d.store) rows.push(['Chứa', `${num(d.store)} Wh`]);
     if (d.vol * 1000 > d.kg * 2) rows.push(['Sức nổi', `${num(d.vol * 1000 - d.kg)} kg`]);
-    fill(info, icon(k), el('h3', d.name), el('p.soft', d.text), el('dl', ...rows.flatMap(([a, b]) => [el('dt', a), el('dd.num', b)])), costRow(d.cost, h.m.town!.bag, h.m.town!.sandbox), !locked && buyRest(h, d.cost), h.touch && !locked && el('button.go', { onclick: () => { h.pickPart(k); h.close(); } }, 'Cầm lên'), locked && el('p', { style: { color: 'var(--lamp)' } }, `Mở ở phố cấp ${d.level}`), !h.touch && el('p.soft', { style: { fontSize: '13px' } }, 'Bấm phím 1 tới 9 khi đang rê chuột để đặt vào ô nhanh.'));
+    fill(info, icon(k), el('h3', d.name), el('p.soft', inHand(h.touch, d.text)), el('dl', ...rows.flatMap(([a, b]) => [el('dt', a), el('dd.num', b)])), costRow(d.cost, h.m.town!.bag, h.m.town!.sandbox), !locked && buyRest(h, d.cost), h.touch && !locked && el('button.go', { onclick: () => { h.pickPart(k); h.close(); } }, 'Cầm lên'), locked && el('p', { style: { color: 'var(--lamp)' } }, `Mở ở phố cấp ${d.level}`), !h.touch && el('p.soft', { style: { fontSize: '13px' } }, 'Bấm phím 1 tới 9 khi đang rê chuột để đặt vào ô nhanh.'));
   };
   const draw = (): void => {
     fill(tabs, ...(Object.keys(CATEGORY_NAMES) as Category[]).map((c) => el(`button${c === category ? '.on' : ''}`, { onclick: () => { category = c; draw(); } }, CATEGORY_NAMES[c])));
@@ -129,12 +130,12 @@ export function ordersPanel(h: PanelHost): HTMLElement {
     if (book === 'regulars') return fill(box, ...regularsBox(h, t));
     const act = t.orders.filter((o) => !o.brief).map((o) => el('div.card',
       el('div.head', faceOf(o.who), el('div', el('h3', o.title), el('div.soft', `${o.who}, ${PLACE_NAMES[o.to]}`)), el('span.pay.num', `${num(o.xu)} Xu`)),
-      el('p', o.text), el('p.soft', o.tip), kitOf(o.id).length > 0 && kitRow(h, t, kitOf(o.id)),
+      el('p', inHand(h.touch, o.text)), el('p.soft', inHand(h.touch, o.tip)), kitOf(o.id).length > 0 && kitRow(h, t, kitOf(o.id)),
       el('div.foot', el('span', o.from ? `Đã giao ${o.done}/${o.total}` : `${o.now ?? 0}/${o.total}`), el('div', o.from && el('button', { onclick: () => h.send({ c: 'resend', id: o.id }) }, 'Gọi lại hàng'), ' ', el('button.quiet', { onclick: () => h.send({ c: 'abandon', id: o.id }) }, 'Bỏ đơn')))));
     const story = t.offers.filter((o) => o.story);
     const side = t.offers.filter((o) => !o.story);
     const offer = (o: TownState['offers'][number]): HTMLElement => el('div.card',
-      el('div.head', faceOf(o.who), el('div', el('h3', o.title), el('div.soft', o.who)), el('span.pay.num', `${num(o.xu)} Xu`)), el('p', o.text), o.gift && el('p.soft', `Thưởng thêm ${bagText(o.gift)}.`),
+      el('div.head', faceOf(o.who), el('div', el('h3', o.title), el('div.soft', o.who)), el('span.pay.num', `${num(o.xu)} Xu`)), el('p', inHand(h.touch, o.text)), o.gift && el('p.soft', `Thưởng thêm ${bagText(o.gift)}.`),
       el('div.foot', el('span.soft', o.from ? `${PLACE_NAMES[o.from]} tới ${PLACE_NAMES[o.to]}` : PLACE_NAMES[o.to]), el('button.go', { disabled: t.orders.length >= 4, onclick: () => { h.send({ c: 'accept', id: o.id }); h.close(); } }, 'Nhận đơn')));
     const main = el('div.list', el('h3', 'Đơn chính'), ...(story.length ? story.map(offer) : [el('p.soft', t.done.length >= STORY.length ? 'Cả quần đảo đã sáng đèn.' : 'Làm xong đơn đang nhận để mở đơn mới.')]));
     const odd = el('div.list', el('h3', 'Việc vặt'), ...(side.length ? side.map(offer) : [el('p.soft', 'Người ở Chợ Đêm sẽ gửi việc khi cầu qua kênh đã xong.')]));

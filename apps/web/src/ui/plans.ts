@@ -6,6 +6,7 @@ import { loadPlans, savePlans } from '../play/store';
 import { copy, el, fill, icon } from './dom';
 import { buyRest, frame } from './frame';
 import type { PanelHost } from './panels';
+import { inHand } from './thumbs';
 
 const READY = (Object.keys(PRESETS) as PresetId[]).map((id) => ({ id, text: PRESETS[id].text, plan: presetPlan(id) }));
 const size = (b: Blueprint): string => ` ${b.parts.length} linh kiện${b.ropes ? `, ${b.ropes.length} dây` : ''}`;
@@ -49,7 +50,7 @@ export function plansPanel(h: PanelHost): HTMLElement {
     const short = t.sandbox ? {} : lack(t.bag, cost);
     const kinds = Object.keys(short) as MatId[];
     return el(`div.card.plan${locked ? '.off' : ''}${fits ? '.fits' : ''}`, el('div.shot', h.picture(b), fits && el('span.rule', fits), locked && el('span.lock', `Mở ở phố cấp ${lvl}`), extra.length > 0 && el('div.tools', ...extra)),
-      el('h3', b.name, el('span.soft.num', size(b))), text && el('p.soft', text),
+      el('h3', b.name, el('span.soft.num', size(b))), text && el('p.soft', inHand(h.touch, text)),
       el('div.foot', !locked && (kinds.length ? el('div.kinds', { title: bagText(cost) }, 'Thiếu', ...kinds.map((k) => el('span', { title: MATS[k].name }, icon(`m_${k}`, 'mini'), `${short[k]}`))) : el('div.ready', { title: bagText(cost) }, 'Đủ nguyên liệu'))),
       el('div.foot', el('div', !locked && buyRest(h, cost)), el('button.go', { disabled: locked, onclick: () => { if (!t.sandbox && !has(t.bag, cost)) h.toast('info', h.touch ? 'Chưa đủ nguyên liệu, chạm Mua đủ là có.' : 'Chưa đủ nguyên liệu, bấm M để mua phần còn thiếu.'); h.pickPlan(b); h.close(); } }, 'Dựng')));
   };
