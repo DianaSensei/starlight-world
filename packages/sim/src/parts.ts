@@ -152,6 +152,6 @@ export const PAINTS = ['#f3c98b', '#ff5a5f', '#3da5ff', '#ffc233', '#4cd964', '#
 /** Colour a part gets when the player has not chosen one. */
 const COLOURS: Partial<Record<PartKind, number>> = {
   wheel: 9, motor: 2, hinge: 3, rotor: 6, piston: 6, fan: 7, prop: 7, balloon: 1, hydro: 2, rocket: 1, sail: 6, rudder: 0, belt: 3, clamp: 1, pulley: 3, winch: 1, battery: 4, saltcell: 2, generator: 6, charger: 4,
-  seat: 1, autopilot: 5, beacon: 1, plate: 3, eye: 7, altimeter: 2, radio: 5, icebox: 7, heater: 1, cooler: 2, stall: 1, lamp: 3, horn: 3, bell: 1, firework: 8, pad: 8, float: 6, turbine: 9,
+  packer: 7, seat: 1, autopilot: 5, beacon: 1, plate: 3, eye: 7, altimeter: 2, radio: 5, icebox: 7, heater: 1, cooler: 2, stall: 1, lamp: 3, horn: 3, bell: 1, firework: 8, pad: 8, float: 6, turbine: 9,
 };
 export const defaultPaint = (k: PartKind): number => COLOURS[k] ?? 0;
