@@ -17,8 +17,11 @@ const EVERY = 2.4;
 const HEARD = 45;
 /** They come up after dark, and whoever is still on the sand at first light digs in again, h. */
 const [FROM, TILL] = [19.4, 4.8];
-/** The lights of the market weigh as much as a lamp so far away, m; from farther than that no lamp draws anybody. */
-export const TOWN_LIKE = 17;
+/**
+ * The lights of the market weigh as much as a lamp so far away, m; from farther than that no lamp draws anybody. Enough for one that floats off
+ * the south shore to call back those at the stakes: at 17 m it did nothing for whoever put it up after the first had hatched.
+ */
+const TOWN_LIKE = 24;
 const TOWN = { x: 15, z: 45 };
 /** What shines without a machine, as a share of a lamp. */
 const GLOWS: Partial<Record<string, number>> = { star: 1, fish_den: 0.5, kite_den: 0.5 };

@@ -132,7 +132,7 @@ Bấm M (trên điện thoại chạm nút Bản đồ). Khung ở `ui/chart.ts`
 Đất ở `ISLETS` trong `packages/sim/src/terrain.ts`, mô hình ở `tools/art/islets.py`. Ngoài đó không có điện lưới (`onGrid`): trạm sạc không ra điện, pin cũng không tự đầy.
 
 - **Hòn Hải Đăng** (phía bắc Bến Xưởng). Ngọn đèn cần 200 W, lấy từ máy phát và bình trữ điện đứng trong vòng 9 m quanh chân tháp (`lighthouse.ts`). Đủ 92 % là sáng. Tuabin lúc có lúc không, pin mặt trời chỉ có ban ngày, nên muốn sáng cả đêm phải có chỗ trữ. Sáng từ 90 % đêm trở lên thì phố nhận 30 Xu. Cầu thang đá xoắn một vòng lên ban công. Chùm sáng quay một vòng 26 giây, sáng dần rồi tắt dần chứ không nháy, và mờ hẳn khi chiếu thẳng vào mắt (`gfx/beam.ts`).
-- **Cồn Rùa** (phía nam con kênh). Sau 19 giờ 24, hễ có người tới gần thì tám rùa con chui lên và bò về chỗ sáng nhất (`turtles.ts`). Đèn phố nặng bằng một ngọn đèn cách 17 m, nên để mặc thì cả đàn mắc ở hàng cọc phía phố. Đèn trên thuyền, đèn tự dựng, sao rơi, cá lồng đèn, diều đèn và lồng đèn cầm tay đều kéo được chúng; độ sáng giảm theo bình phương khoảng cách. Bế từng con ra nước cũng được. Mỗi con ra tới biển được 6 Xu, trả khi đủ tám con hoặc lúc trời sáng.
+- **Cồn Rùa** (phía nam con kênh). Sau 19 giờ 24, hễ có người tới gần thì tám rùa con chui lên và bò về chỗ sáng nhất (`turtles.ts`). Đèn phố nặng bằng một ngọn đèn cách 24 m, nên để mặc thì cả đàn mắc ở hàng cọc phía phố, và một ngọn đèn ở mép nước phía nam vẫn gọi được cả đàn từ đó quay lại. Đèn trên thuyền, đèn tự dựng, sao rơi, cá lồng đèn, diều đèn và lồng đèn cầm tay đều kéo được chúng; độ sáng giảm theo bình phương khoảng cách. Bế từng con ra nước cũng được. Mỗi con ra tới biển được 6 Xu, trả khi đủ tám con hoặc lúc trời sáng.
 
 ## Máy ảnh
 
