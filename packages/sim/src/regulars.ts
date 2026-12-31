@@ -162,7 +162,7 @@ function byItself(g: Game, l: Regular, who: string): void {
   const led = l.auto;
   delete l.auto;
   if (!g.discover('auto') && !led) return;
-  g.note(0, 'good', `Hàng tự tới tay ${who}, không ai phải chở.`, 'Gắn cần gạt cạnh bếp, nối dây vào bếp rồi gạt lên: bếp tự nấu lại món vừa nấu.');
+  g.note(0, 'good', `Hàng tự tới tay ${who}, không ai phải chở.`, 'Gắn công tắc cạnh bếp, nối dây vào bếp rồi bật lên: bếp tự nấu lại món vừa nấu.');
 }
 
 function take(g: Game, place: string, l: Regular, s: Step, id: number, day: number): void {
