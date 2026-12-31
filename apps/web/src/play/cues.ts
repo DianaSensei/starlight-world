@@ -15,6 +15,8 @@ import { washOf } from './water';
 export function cues(view: WorldView, terrain: Terrain, sound: Sound, hud: Hud, talk: Talk, eye: Eye): void {
   [view.onBang, view.onStep] = [(p) => sound.bang(p), (s) => sound.step(s, terrain, view.seasons.weather)];
   view.seasons.onRumble = (far) => sound.thunder(far);
+  // Stalls that come up one after the other sound like a wall that somebody builds: a note higher each time.
+  view.growth.onRise = (at) => sound.events([{ t: 'place', at }]);
   view.pops.onCoin = (_, no) => {
     sound.earn(no);
     hud.gain();
