@@ -111,6 +111,15 @@ describe('the pace of pictures', () => {
       expect(share(run.lag.slice(600), (l) => l < 80)).toBe(1);
     }
   });
+  it('tells a card that stood still for once from one with too much to do', () => {
+    // A new place brings a new shader, and all that waits behind it is late by no fault of the size.
+    for (const hz of [60, 120]) for (const still of [60, 100, 160, 230, 400]) for (const each of [11, 13, 14]) {
+      let n = 0;
+      const run = play(new Pace(1.5), hz, (_, t) => (t > 6000 * (n + 1) && ++n ? still : each), 40, 6);
+      expect(n).toBeGreaterThan(4);
+      expect(Math.min(...run.sizes.map(([r]) => r)), `${still} ms at ${hz} Hz with ${each} ms for each`).toBe(1.5);
+    }
+  });
   it('lets a card that needs a moment to get going catch up', () => {
     // Some twenty pictures wait three deep, and then no more.
     const run = play(new Pace(2, 1.5), 60, (_, t) => (t > 9000 && t < 9500 ? 18 : t < 9900 ? 14 : 12), 20, 6);
