@@ -13,15 +13,16 @@ interface Run {
  * A screen of so many refreshes a second, and a card that needs `cost` ms for a picture of a size, one after the other.
  * The browser asks for no new picture as long as `queue` of them wait.
  */
-function play(pace: Pace, hz: number, cost: (ratio: number, t: number) => number, seconds: number, queue = 3, took = 4): Run {
+function play(pace: Pace, hz: number, cost: (ratio: number, t: number) => number, seconds: number, queue = 3, took = 4, behind = 0): Run {
   const beat = (pace.beat = 1000 / hz);
   const out: Run = { gaps: [], lag: [], sizes: [[pace.ratio, 0]] };
   let free = 0;
   let last = 0;
   let busy = 0;
   let on: number[] = [];
+  let marks: number[] = [];
   let t = 0;
-  pace.waits = () => on.filter((end) => end > t).length;
+  pace.waits = () => (marks = marks.filter((end) => end > t)).length;
   for (let n = 1; n * beat < seconds * 1000; n++) {
     t = n * beat;
     on = on.filter((end) => end > t);
@@ -33,6 +34,7 @@ function play(pace: Pace, hz: number, cost: (ratio: number, t: number) => number
     busy = t + took;
     free = Math.max(free, busy) + cost(pace.ratio, t);
     on.push(free);
+    marks.push(free + behind);
     out.lag.push(free - t);
     if (pace.ratio !== out.sizes.at(-1)![0]) out.sizes.push([pace.ratio, t]);
   }
@@ -146,6 +148,14 @@ describe('the pace of pictures', () => {
     // Some twenty pictures wait three deep, and then no more.
     const run = play(new Pace(2, 1.5), 60, (_, t) => (t > 9000 && t < 9500 ? 18 : t < 9900 ? 14 : 12), 20, 6);
     expect(Math.min(...run.sizes.map(([r]) => r))).toBe(1.5);
+  });
+  it('makes nothing of marks that always come late', () => {
+    // A browser may tell of a picture only some pictures later, though the card has long been through with it.
+    for (const hz of [60, 120]) for (const all of [false, true]) for (const behind of [35, 50, 70, 100]) for (const [most, size] of [[2, 1.5], [1, 1]] as const) {
+      const run = play(Object.assign(new Pace(most, size), { all }), hz, () => 4, 60, 3, 3, behind);
+      expect(run.sizes.at(-1)![0], `${behind} ms at ${hz} Hz, all ${all}`).toBe(most);
+      expect(share(run.gaps, (g) => g < (all && hz > 60 ? FAST : SIXTY) + 1)).toBeGreaterThan(0.999);
+    }
   });
   it('ends a try as well when the late ones come a little apart', () => {
     for (const hz of [60, 120]) {

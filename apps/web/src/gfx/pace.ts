@@ -22,6 +22,11 @@ const ENOUGH = 1.6;
 const QUEUE = 60;
 const DEEP = 3;
 /**
+ * A browser may tell of a picture only some pictures later, though the card has long been through with it. So its word counts once so many pictures
+ * in a row have come in time with hardly any waiting, and after each time that it has made the picture smaller it has to show that again.
+ */
+const CLEAR = 8;
+/**
  * For so long, ms, every picture has to begin behind a long queue. In a new place the card is slow for a third of a second or half of one, or stands
  * still, as it takes in what it has not drawn before: that is no fault of the size, and passes. If it still does nearly all of them, it is not that.
  */
@@ -84,6 +89,9 @@ export class Pace {
   private rush = 0;
   /** Asks how many pictures the card has not finished yet. */
   waits = (): number => 0;
+  /** So many in a row have come in time with a short one, and whether what is told of it can be believed. */
+  private clear = 0;
+  private told = false;
   /** The last pictures in a row that began behind a long queue: how many waited, and how long after the one before each came, ms. */
   private behind: [waits: number, since: number][] = [];
   /** Nothing smaller is left to make the queue shorter. The card does no more pictures if more of them wait, so they are held back: the hand does better behind a short queue. */
@@ -185,8 +193,10 @@ export class Pace {
     const since = t - this.drawn;
     if (since < (this.every - 0.5) * this.beat) return false;
     const waits = this.waits();
-    const long = waits >= DEEP && waits * this.every * this.beat > QUEUE;
+    const long = this.told && waits >= DEEP && waits * this.every * this.beat > QUEUE;
     if (long && this.holds && since < 250) return false;
+    this.clear = waits < DEEP && !this.tardy(since) ? this.clear + 1 : 0;
+    this.told ||= this.clear >= CLEAR;
     this.step = since;
     this.drawn = this.now = t;
     // After a pause, such as another tab, there is nothing to learn.
@@ -251,7 +261,11 @@ export class Pace {
     this.rush = this.rush * (1 - FADE) + Number(slow && !waits);
     if (this.grown < SOON && this.rush > ENOUGH && this.ratio > this.good) return this.shrink(this.good);
     const heavy = this.overdone(since, waits, plan);
-    if (heavy && this.ratio > least) return this.shrink(Math.max(least, this.grown < SOON ? Math.min(this.ratio * heavy, this.good) : this.ratio * heavy));
+    if (heavy && this.ratio > least) {
+      this.told = false;
+      this.clear = 0;
+      return this.shrink(Math.max(least, this.grown < SOON ? Math.min(this.ratio * heavy, this.good) : this.ratio * heavy));
+    }
     this.holds ||= heavy > 0;
     this.seen++;
     this.sum += slow || since < plan ? since : plan;
