@@ -608,7 +608,8 @@ Số trong bảng là số thùng mỗi ngày, một thùng mười món. Nấc 
 - **Lỡ ngày nào cũng không mất gì.** Các ngày đã đủ vẫn còn, nghỉ bao lâu quay lại cũng được. Ngày mới bắt đầu lúc 6 giờ sáng.
 - **Chở bằng gì cũng được**: ôm đi bộ, xe, thuyền, máy bay, kể cả máy không có ai ngồi. Họ trả cao hơn khách ở quầy 30%.
 - **Thùng dư cứ để trong vòng**, hôm sau họ lấy tiếp.
-- **Khách đầu tiên có nhãn dẫn từng bước**: mua gì, đặt bếp ở đâu, nấu mấy lần, đóng thùng, ôm tới đâu, và làm gì trong lúc chờ sáng.
+- **Khách đầu tiên có nhãn dẫn từng bước**: mua gì, đặt bếp ở đâu, nấu gì, đóng thùng, ôm tới đâu, và làm gì trong lúc chờ sáng.
+- **Bếp nhớ khách cần gì**: mở bếp là thấy ai cần món nào, mỗi mẻ gồm những gì, cần mấy mẻ. Cùng một nút lần lượt là Mua đủ, Cho vào nồi (đủ nguyên liệu, đúng lửa), Nấu, rồi Đóng thùng. Hai khách gần nhất hiện trước.
 - **Đi chung thì chia khâu**: người lo làm hàng, người lo chở. Thẻ của khách ghi mỗi người đã góp bao nhiêu thùng. Ai rời phố thì khâu đó trống lại cho người khác.
 
 Luật nằm ở `packages/sim/src/regulars.ts`, lời dẫn ở `apps/web/src/play/dealing.ts`.

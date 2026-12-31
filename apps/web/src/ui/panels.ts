@@ -4,13 +4,14 @@ import {
   type Bag, type Blueprint, type Category, type Command, type HeatId, type MatId, type PartKind, type TownState,
 } from '@starlight/sim';
 import type { Smear } from '../play/tool';
+import { dishes, POT } from '../play/dealing';
 import { kept } from '../play/album';
 import { albumBox } from './album';
 import { beanFace, el, fill, icon, num } from './dom';
 import { briefsDone, dailyBox } from './daily';
 import { buyRest, frame } from './frame';
 import { findsDone, journalBox } from './journal';
-import { regularsBox } from './regulars';
+import { dishCard, regularsBox } from './regulars';
 import { recordsBox } from './records';
 import { seasonNow, skyBox } from './sky';
 import { inHand } from './thumbs';
@@ -154,6 +155,8 @@ const foodText = (out: Bag): string => {
   const f = (Object.keys(out) as MatId[]).map((k) => FOODS[k]).find(Boolean);
   return f ? `. ${f.text}` : '';
 };
+/** So many customers are named over the pot, or a phone would not show the pot. */
+const CARDS = 2;
 const mix: Bag = {};
 let heat: HeatId = 'cold';
 /** The reactor and the stove are the same bench: the stove has less heat and its own book. */
@@ -165,23 +168,35 @@ export function reactorPanel(h: PanelHost, con: number, part: number, stove = fa
   const right = el('div.list.scroll');
   const draw = (t: TownState): void => {
     const add = (k: MatId, n: number): void => {
-      const v = Math.max(0, Math.min(30, (mix[k] ?? 0) + n));
+      const v = Math.max(0, Math.min(POT, (mix[k] ?? 0) + n));
       if (v) mix[k] = v;
       else delete mix[k];
       draw(h.m.town!);
     };
+    const cook = (): void => h.send({ c: 'mix', con, part, mix: { ...mix }, heat });
+    const take = (into: Bag, at: HeatId): void => {
+      for (const k of Object.keys(mix) as MatId[]) delete mix[k];
+      Object.assign(mix, into);
+      heat = at;
+      draw(h.m.town!);
+    };
     const inside = Object.keys(mix) as MatId[];
+    const wanted = !stove ? [] : dishes(h.m).slice(0, CARDS).map((d) => {
+      const at = HEATS.find((x) => x.name === d.next?.heat)?.id ?? heat;
+      const all = Object.keys(d.pot) as MatId[];
+      return dishCard(h, t, d, at === heat && all.length === inside.length && all.every((k) => mix[k] === d.pot[k]), { fill: () => take(d.pot, at), cook });
+    });
     const avail = MAT_IDS.filter((k) => (t.bag[k] ?? 0) > 0 && !inside.includes(k));
-    fill(left, el('h3', stove ? 'Trong nồi' : 'Trong lò'),
+    fill(left, ...wanted, el('h3', stove ? 'Trong nồi' : 'Trong lò'),
       ...(inside.length ? inside.map((k) => el('div.mixrow', el('span', icon(`m_${k}`, 'mini'), MATS[k].name, el('span.soft', ` có ${t.bag[k] ?? 0}`)), el('button', { onclick: () => add(k, -1), 'aria-label': 'Bớt' }, '−'), el('span.num', String(mix[k])), el('button', { onclick: () => add(k, 1), 'aria-label': 'Thêm' }, '+'))) : [el('p.soft', 'Bấm nguyên liệu bên dưới để cho vào.')]),
       el('div.cost', ...avail.map((k) => el('button', { onclick: () => add(k, 1) }, icon(`m_${k}`, 'mini'), `${MATS[k].name} ${t.bag[k]}`))),
       el('h3', 'Nhiệt'), el('div.heats', ...heats.map((x) => el(`button${x.id === heat ? '.on' : ''}`, { onclick: () => { heat = x.id; draw(h.m.town!); }, title: x.text }, x.name, el('span', x.id === 'cell' ? 'dòng điện' : `${num(x.t)} °C`)))),
       el('p.soft', HEATS.find((x) => x.id === heat)!.text),
-      el('button.go', { disabled: !inside.length, onclick: () => h.send({ c: 'mix', con, part, mix: { ...mix }, heat }) }, stove ? 'Nấu' : 'Trộn'));
+      el('button.go', { disabled: !inside.length, onclick: cook }, stove ? 'Nấu' : 'Trộn'));
     fill(right, el('h3', `${stove ? 'Sổ bếp' : 'Sổ công thức'} ${book.filter((r) => t.found.includes(r.id)).length}/${book.length}`), ...book.map((r) => {
       if (!t.found.includes(r.id)) return el('div.card', el('div.head', el('div', el('h3.soft', r.name), el('div.soft', `Chưa tìm ra, gồm ${Object.keys(r.in).length} thứ${foodText(r.out)}`))));
       const best = heats.find((x) => x.t >= r.min && x.t <= r.max && !!(x as { electric?: boolean }).electric === !!r.electric)!;
-      return el('div.card', el('div.head', el('div', el('h3', r.name), el('div', `${(Object.keys(r.in) as MatId[]).map((k) => `${r.in[k]} ${MATS[k].name.toLowerCase()}`).join(' + ')}, ${best.name.toLowerCase()}`)), el('button', { onclick: () => { for (const k of Object.keys(mix) as MatId[]) delete mix[k]; Object.assign(mix, r.in); heat = best.id; draw(h.m.town!); } }, 'Dùng')), el('div.eq', r.eq), el('p.soft', r.why));
+      return el('div.card', el('div.head', el('div', el('h3', r.name), el('div', `${(Object.keys(r.in) as MatId[]).map((k) => `${r.in[k]} ${MATS[k].name.toLowerCase()}`).join(' + ')}, ${best.name.toLowerCase()}`)), el('button', { onclick: () => take(r.in, best.id) }, 'Dùng')), el('div.eq', r.eq), el('p.soft', r.why));
     }));
   };
   draw(h.m.town!);

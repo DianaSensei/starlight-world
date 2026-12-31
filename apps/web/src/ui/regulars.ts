@@ -1,7 +1,7 @@
 import type { Mirror } from '@starlight/net';
 import { bagText, cratePay, dueNow, folkByName, gameDay, JOBS, lack, makerName, marketAt, MARKETS, MATS, PACK, PAINTS, PLACE_NAMES, REGULARS, stepOf, wants, ZONES, type Job, type MatId, type Regular, type TownState, type Vec } from '@starlight/sim';
 import { autoCost, AUTO_LEVEL } from '../play/automating';
-import { shopping } from '../play/dealing';
+import { shopping, type Dish } from '../play/dealing';
 import { beanFace, el, icon, num } from './dom';
 import type { Tag } from './hud';
 import { buyRest } from './frame';
@@ -12,14 +12,20 @@ const AT_HAND = 12;
 const cap = (s: string): string => s[0].toUpperCase() + s.slice(1);
 const NEW: Regular = { on: false, grade: 0, days: 0, got: 0, day: -1 };
 
+/** Ten of them are there: what is said, and the button that makes a crate of them where that can be done. */
+function packing(h: PanelHost, t: TownState, mat: MatId): [string, HTMLElement] {
+  const dish = MATS[mat].name.toLowerCase();
+  const place = marketAt(h.m.players.get(h.m.you)?.track.p ?? ZONES.home);
+  const store = t.sandbox || !!(place && MARKETS[place].store);
+  return [store ? `Đủ ${PACK} ${dish} cho một thùng.` : `Đủ ${PACK} ${dish}. Đóng thùng ở Bến Xưởng hoặc Chợ Đêm.`, el('button.go', { disabled: !store, onclick: () => { h.send({ c: 'crate', mat }); h.close(); } }, 'Đóng thùng')];
+}
 /** The next step for a crate of today, right where one reads what is wanted: buy, cook or pack. */
 function todo(h: PanelHost, t: TownState, mat: MatId): HTMLElement {
   const dish = MATS[mat].name.toLowerCase();
   if ([...h.m.items.values()].some((i) => i.load?.mat === mat)) return el('p.soft', `Có thùng ${dish} rồi, chở tới vòng sáng của họ.`);
   if (t.sandbox || (t.bag[mat] ?? 0) >= PACK) {
-    const place = marketAt(h.m.players.get(h.m.you)?.track.p ?? ZONES.home);
-    const store = t.sandbox || !!(place && MARKETS[place].store);
-    return el('div.foot.todo', el('span', store ? `Đủ ${PACK} ${dish} cho một thùng.` : `Đủ ${PACK} ${dish}. Đóng thùng ở Bến Xưởng hoặc Chợ Đêm.`), el('button.go', { disabled: !store, onclick: () => { h.send({ c: 'crate', mat }); h.close(); } }, 'Đóng thùng'));
+    const [says, pack] = packing(h, t, mat);
+    return el('div.foot.todo', el('span', says), pack);
   }
   const need = shopping(h.m, mat);
   const less = lack(t.bag, need);
@@ -29,6 +35,21 @@ function todo(h: PanelHost, t: TownState, mat: MatId): HTMLElement {
     return el('div.foot.todo', el('span', `Để nấu còn thiếu ${bagText(less)}.`), buy);
   }
   return el('p.soft', Object.keys(need).length ? `Đủ nguyên liệu nấu ${dish}, ra bếp thôi.` : `Món này làm ở lò phản ứng. Đang có ${t.bag[mat] ?? 0}/${PACK}.`);
+}
+/** What a customer waits for, in the panel of the stove: what the signs say is hidden behind that. One button after the other in the same place, up to the crate. `full`: all of it is in the pot, with the right heat under it. */
+export function dishCard(h: PanelHost, t: TownState, { who, mat, next }: Dish, full: boolean, act: { fill(): void; cook(): void }): HTMLElement {
+  const card = (says: string, button: HTMLElement | false): HTMLElement =>
+    el('div.card.here', el('div.head.pot', beanFace(PAINTS[folkByName(who)?.color ?? 4]), el('div', el('h3', `${who} cần ${MATS[mat].name.toLowerCase()}`), el('div', says)), button));
+  if (!next) return card(...packing(h, t, mat));
+  const first = next.r.out[mat] ? '' : `Nấu ${next.r.name.toLowerCase()} trước. `;
+  const need = shopping(h.m, mat);
+  const less = bagText(lack(t.bag, need));
+  if (less) {
+    const buy = buyRest(h, need);
+    if (buy) buy.classList.add('go');
+    return card(`${first}Còn thiếu ${less}.`, buy);
+  }
+  return card(`${first}${next.times} mẻ, mỗi mẻ ${bagText(next.r.in)}, ${next.heat.toLowerCase()}.`, el('button.go', { onclick: full ? act.cook : act.fill }, full ? 'Nấu' : 'Cho vào nồi'));
 }
 const own = (h: PanelHost): number => h.m.players.get(h.m.you)?.folk ?? 0;
 /** Who makes the goods and who brings them. Alone there is nothing to share out. */

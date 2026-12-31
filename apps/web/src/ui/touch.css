@@ -133,6 +133,8 @@
 .touch .parts { grid-template-columns: minmax(0, 1fr) 230px; gap: 10px; overflow: hidden; }
 .touch .split { grid-template-columns: 1fr 1fr; gap: 12px; overflow: hidden; }
 .touch .split.scroll { overflow: auto; }
+/* Beside a button there the words need all the room. */
+.touch .pot .face { display: none; }
 .touch .heads { flex-wrap: nowrap; min-width: 0; }
 .touch .heads .story, .touch .brief .said { display: none; }
 .touch .briefs { gap: 8px; }

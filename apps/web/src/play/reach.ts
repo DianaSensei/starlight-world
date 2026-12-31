@@ -22,7 +22,7 @@ const BEHIND = 0.45;
 /** The sign of the guide hangs over what it means: no further aside than that, and no higher, m. */
 const ASIDE = 0.3;
 const OVERHEAD = 1.6;
-/** Such a thing is in reach from behind a friend, m. */
+/** Such a thing is in reach from so far away, m: from behind a friend who stands in front of it. */
 const PAST = 3;
 /** And so far away, m: from the quay to the far side of a boat. */
 const OVER = 3.6;
@@ -299,7 +299,7 @@ export class Reach {
     for (const c of this.m.cons.values()) {
       const seat = want === 'use' ? seatOf(c) : undefined;
       const knob = want === 'use' && c.id === this.knob?.con ? this.knob.part : 0;
-      // With somebody in front of it, what the sign hangs over is as far away as they are wide.
+      // What the sign hangs over is in reach from further away, whether anybody stands in front of it or not.
       const past = want === 'use' && this.sign ? Math.max(arms, PAST) : arms;
       const wide = knob ? TURNS : past;
       const free = want === 'stow' ? new Set([...emptyBoxes(this.m, c), ...(asked && c.id === this.board!.con ? emptyClamps(this.m, c) : [])]) : null;
