@@ -1,3 +1,4 @@
+import type RAPIER from '@dimforge/rapier3d-compat';
 import { isCritter, sizeOf, type Cargo } from './cargo';
 import type { Construct, Part } from './construct';
 import { CELL, DIRS } from './grid';
@@ -143,9 +144,18 @@ function starts(w: World): void {
   }
 }
 
+/** Belts run so fast, m/s. Goods beside the middle of one come back to it by so much for each metre, and keep so much of their tumbling in each step. */
+const RUNS = 2.5;
+const CENTRES = 5;
+const CALMS = 0.5;
+/** Pulls at a body along a way of the belt it lies on, until it is so fast that way. */
+function pull(body: RAPIER.RigidBody, way: Vec, to: number, most: number): void {
+  body.applyImpulse(scale(way, clamp(to - dot(body.linvel(), way), -most, most) * Math.min(body.mass(), 160)), true);
+}
 export function belts(w: World, pairs: [number, number][]): void {
   starts(w);
   const seen = new Set<string>();
+  const goods = new Map<number, { m: Machine; p: Part; e: number; body: RAPIER.RigidBody; far: number }>();
   for (const [a, b] of pairs)
     for (const [h, o] of [[a, b], [b, a]] as const) {
       const p = w.partAt(h);
@@ -159,11 +169,23 @@ export function belts(w: World, pairs: [number, number][]): void {
       const key = `${h}-${body.handle}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      const t = rotate(m.rotOf(p), { x: 0, y: 0, z: 1 });
-      const v = body.linvel();
-      const dv = clamp(2.5 * e - (v.x * t.x + v.y * t.y + v.z * t.z), -0.35, 0.35);
-      body.applyImpulse(scale(t, dv * Math.min(body.mass(), 160)), true);
+      const id = w.itemAt(o);
+      if (id === undefined) {
+        pull(body, rotate(m.rotOf(p), { x: 0, y: 0, z: 1 }), RUNS * e, 0.35);
+        continue;
+      }
+      const far = dist(body.translation(), m.posOf(p));
+      if (far < (goods.get(id)?.far ?? Infinity)) goods.set(id, { m, p, e, body, far });
     }
+  // Goods follow the belt that they lie on most, and come to its middle: so they stay on where the next one turns off to the side, without walls.
+  for (const { m, p, e, body } of goods.values()) {
+    const q = m.rotOf(p);
+    const side = rotate(q, { x: 1, y: 0, z: 0 });
+    pull(body, rotate(q, { x: 0, y: 0, z: 1 }), RUNS * e, 0.35);
+    pull(body, side, clamp(-dot(sub(body.translation(), m.posOf(p)), side) * CENTRES, -1, 1), 0.35);
+    // Nor do they tumble when one runs into another.
+    body.setAngvel(scale(body.angvel(), CALMS), true);
+  }
 }
 
 /** Most a glued face holds on to, N. */

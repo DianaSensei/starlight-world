@@ -626,6 +626,8 @@ Muốn khỏi làm tay thì nối ba thứ có sẵn thành một dây:
 2. **Máy đóng thùng** lấy mười món trong kho thành một thùng, 4 giây một thùng, đẩy ra theo mũi tên. Chỗ ra còn thùng thì nó đợi. Chỉ chạy ở Bến Xưởng và Chợ Đêm, vì kho chỉ với tới đó.
 3. **Máy bay chở hàng** tự bay giữa hai cờ hiệu, đậu mỗi đầu 5 giây.
 
+Băng chuyền giữ hàng ở giữa băng, nên rẽ góc không cần xây tường, đồ tròn như dưa hấu cũng không lăn ra ngoài.
+
 Hết nguyên liệu, hết điện hay đầy hàng thì cả dây dừng và nói lý do, có lại thì chạy tiếp. Sổ bản vẽ có sẵn Trạm đóng thùng và Máy bay chở hàng.
 
 Bộ lái tự động hạ cánh theo ba bước: dừng ở trên cao, dò quanh cờ xem chỗ nào đỡ được đủ bốn chân, rồi mới hạ. Đang đợi thì quạt vẫn chạy để gió không đẩy đi. Ở nhà nó tìm thùng có người đang chờ trước, đồ rơi vãi sau. Chạy thử 30 phút ở bốn lúc khác nhau trong ngày: 61 trên 61 chuyến có hàng, không lần nào đậu xuống nước.
