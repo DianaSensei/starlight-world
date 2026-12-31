@@ -471,14 +471,6 @@ def packer(s):
                 rivet(s, (x * (w / 2 - .006), y, -.012 + z * (w / 2 + .014)), 'z' if z > 0 else '-z', .006, 'nail')
     for i in range(4):
         s.box((-.108 + i * .072, y0 + h + .013, -.012), (.066, .013, w + .02), 'wood' if i % 2 else 'wood2', .003)
-    # The press: a plate on two guides and a screw between them, driven by the motor behind.
-    s.box((0, .055, -.012), (.27, .022, .24), 'm_cast2', .006)
-    for x in (-.12, .12):
-        s.cyl((x, .105, -.012), .0125, .12, 'm_zinc', 'y', 12, .002)
-        s.cyl((x, .072, -.012), .022, .014, 'brass', 'y', 12, .002)
-    s.cyl((0, .11, -.012), .021, .11, 'm_zinc', 'y', 14, 0)
-    for i in range(6):
-        s.torus((0, .072 + i * .014, -.012), .0212, .0034, 'm_cast2', 'y', 14, 4)
     # The beam on top, with the hopper goods fall into.
     s.box((0, .17, 0), (.49, .05, .42), 'm_runner', .012)
     s.box((0, .197, 0), (.4, .008, .33), 'm_cast2', .003)
@@ -496,6 +488,18 @@ def packer(s):
     louvre(s, (0, -.06, -.206), '-z', .24, .13, 5)
     gland(s, (.13, .1, -.215), 'x', .012)
     cable(s, [(.145, .1, -.215), (.19, .09, -.235), (.2, .0, -.238), (.19, -.12, -.236), (.2, -.23, -.225)], .008)
+
+
+@model
+def packer__press(s):
+    # The press, up: a plate on two guides with a screw between them. It comes down three centimetres onto the lid.
+    s.box((0, .084, -.012), (.27, .022, .24), 'm_cast2', .006)
+    for x in (-.12, .12):
+        s.cyl((x, .14, -.012), .0125, .1, 'm_zinc', 'y', 12, .002)
+        s.cyl((x, .1, -.012), .022, .012, 'brass', 'y', 12, .002)
+    s.cyl((0, .14, -.012), .021, .1, 'm_zinc', 'y', 14, 0)
+    for i in range(4):
+        s.torus((0, .1 + i * .013, -.012), .0212, .0034, 'm_cast2', 'y', 14, 4)
 
 
 @model

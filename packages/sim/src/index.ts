@@ -60,6 +60,7 @@ export * from './line';
 export * from './lookout';
 export * from './shop';
 export * from './trade';
+export * from './works';
 export * from './town';
 export * from './ways';
 export * from './residents';
