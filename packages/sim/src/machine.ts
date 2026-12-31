@@ -652,7 +652,7 @@ export class Machine {
       if (!d.use && p.kind !== 'rocket' && p.kind !== 'firework') continue;
       const { v, wired } = this.read(p, false);
       let e = v;
-      if (p.kind === 'lamp' || p.kind === 'belt' || p.kind === 'heater' || p.kind === 'cooler' || p.kind === 'drill') e = wired ? Math.max(p.kind === 'belt' ? -1 : 0, v) : 1;
+      if (p.kind === 'lamp' || p.kind === 'belt' || p.kind === 'heater' || p.kind === 'cooler' || p.kind === 'drill' || p.kind === 'packer') e = wired ? Math.max(p.kind === 'belt' ? -1 : 0, v) : 1;
       else if (p.kind === 'clamp') e = wired ? (v > 0 ? 1 : 0) : p.on === false ? 0 : 1;
       else if (p.kind === 'gyro' || p.kind === 'autopilot') e = 1;
       else if (p.kind === 'fan' || p.kind === 'prop') e = wired ? (p.kind === 'prop' ? trim(this.bodyOf(p), this.dirOf(p, DIRS[p.dir]), Math.max(-0.6, v)) : Math.max(0, v)) : 0;

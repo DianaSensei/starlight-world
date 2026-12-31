@@ -69,6 +69,8 @@ export type Command =
   | { c: 'crate'; mat: MatId }
   | { c: 'unpack'; item: number }
   | { c: 'mix'; con: number; part: number; mix: Bag; heat: string }
+  /** What a packing machine puts into its crates. */
+  | { c: 'choose'; con: number; part: number; mat: MatId }
   | { c: 'eat'; mat: MatId }
   | { c: 'accept'; id: string }
   | { c: 'abandon'; id: string }

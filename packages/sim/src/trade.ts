@@ -85,6 +85,8 @@ export const willing = (want: number, percent: number): number => 2 ** ((-(perce
 
 export const STALL_ROOM = 60;
 export const PACK = 10;
+/** Crates of goods for sale that may lie about at once. */
+export const MOST_PACKS = 24;
 const total = (b: Bag | undefined): number => Object.values(b ?? {}).reduce((a, n) => a + n, 0);
 
 /** What a stall remembers between sales; people get tired of the same thing for some minutes. */
@@ -124,7 +126,7 @@ export function pack(g: Game, pl: Player, mat: MatId): string | void {
   const place = marketAt(at);
   if (!sells(mat)) return 'Khách không mua món này nên khỏi đóng thùng.';
   if (!g.sandbox && !(place && MARKETS[place].store)) return 'Chỉ đóng thùng được ở Bến Xưởng hoặc Chợ Đêm.';
-  if ([...g.world.items.values()].filter((i) => i.load).length >= 24) return 'Đang có quá nhiều thùng hàng bán ở ngoài.';
+  if ([...g.world.items.values()].filter((i) => i.load).length >= MOST_PACKS) return 'Đang có quá nhiều thùng hàng bán ở ngoài.';
   if (!g.take({ [mat]: PACK })) return `Cần ${PACK} ${MATS[mat].name.toLowerCase()} cho một thùng.`;
   const it = g.world.spawnItem('pack', v3(at.x + Math.sin(pl.input.yaw) * 0.9, at.y + 0.1, at.z + Math.cos(pl.input.yaw) * 0.9));
   it.load = { mat, n: PACK };

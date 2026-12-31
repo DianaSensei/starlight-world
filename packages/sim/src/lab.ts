@@ -1,6 +1,7 @@
-import { heatById, react, STOVE_HEATS } from './chem';
+import { heatById, react, STOVE_HEATS, type Reaction } from './chem';
 import { hasFoundation, type Construct, type Part } from './construct';
 import type { Game } from './game';
+import type { Machine } from './machine';
 import { add, v3 } from './math';
 import { has, MATS, put, type Bag, type MatId } from './materials';
 import type { Player } from './players';
@@ -34,8 +35,20 @@ export function mix(g: Game, pl: Player, con: Construct | undefined, part: Part 
       break;
     }
   }
+  const r = cook(g, m, part, clean, heatId, batch);
+  if (typeof r === 'string') return r;
+  part.job = { mix: clean, n: batch, heat: heatId };
+  w.dirty.add(con.id);
+  g.note(pl.id, 'good', `${stove ? 'Nấu xong' : 'Lò cho ra'} ${r.made}.`);
+}
+
+/** Puts a mix through the fire so many times over. A string tells why nothing came of it. */
+export function cook(g: Game, m: Machine, part: Part, one: Bag, heatId: string, batch = 1): { hit: Reaction; made: string } | string {
+  const w = g.world;
+  const { con } = m;
+  const heat = heatById(heatId)!;
   const all: Bag = {};
-  put(all, clean, batch);
+  put(all, one, batch);
   if (!has(g.bag, all) && !g.sandbox) return `Thiếu ${g.missing(all)}.`;
   if (heat.fan && !m.neighbours(part).some((n) => n.kind === 'fan' && (m.effort.get(n.id) ?? 0) * m.served > 0.4)) return 'Cần một quạt đẩy đang chạy, đặt sát lò.';
   const fuel: Bag = {};
@@ -57,7 +70,7 @@ export function mix(g: Game, pl: Player, con: Construct | undefined, part: Part 
       }
     }
   }
-  const r = react(clean, heat);
+  const r = react(one, heat);
   w.emit({ t: 'steam', at: add(m.posOf(part), v3(0, 0.6, 0)) });
   g.take(fuel);
   if (!r.hit) return r.hint;
@@ -70,5 +83,5 @@ export function mix(g: Game, pl: Player, con: Construct | undefined, part: Part 
     g.xu += 25;
     g.note(0, 'found', `Phát hiện mới: ${r.hit.name}`, `${r.hit.eq}. ${r.hit.why} Thưởng 25 Xu.`);
   }
-  g.note(pl.id, 'good', `${stove ? 'Nấu xong' : 'Lò cho ra'} ${made}.`);
+  return { hit: r.hit, made };
 }

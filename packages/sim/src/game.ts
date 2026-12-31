@@ -60,6 +60,7 @@ import { ping, stepMates, visit } from './mates';
 import { loadGame, saveGame, type SaveData } from './save';
 import { findOf } from './journal';
 import { pack, shelve, stepTrade, stock, Trade, unpack } from './trade';
+import { choose, stepWorks, Works } from './works';
 import { DT, World } from './world';
 
 export interface ActiveOrder {
@@ -158,6 +159,7 @@ export class Game {
   /** How long goods have rested in their ring, s. */
   readonly settle = new Map<number, number>();
   readonly trade = new Trade();
+  readonly works = new Works();
   /** Flames found, by number. */
   readonly flames = new Set<number>();
   readonly pearls = new Set<number>();
@@ -503,6 +505,8 @@ export class Game {
       }
       case 'mix':
         return mix(this, pl, con, part, cmd.mix, cmd.heat);
+      case 'choose':
+        return choose(this, pl, con, part, cmd.mat);
       case 'eat':
         return eat(this, pl, cmd.mat);
       case 'stock':
@@ -754,6 +758,7 @@ export class Game {
     if (this.world.tick % 30 === 9) stepDust(this.world, 0.5);
     if (this.world.tick % 30 === 13) stepElements(this, 0.5);
     if (this.world.tick % 30 === 19) stepTrade(this, 0.5);
+    if (this.world.tick % 30 === 21) stepWorks(this, 0.5);
     if (this.world.tick % 30 === 23) stepMates(this, 0.5);
     if (this.world.tick % 30 === 25) stepStale(this, 0.5);
     if (this.world.tick % 30 === 27) stepLighthouse(this, 0.5);
