@@ -110,6 +110,7 @@ async function boot(): Promise<void> {
     // The first frames lack whatever the graphics card is still translating, so the page keeps its cover until all is there.
     if (cover > 0 && (stage.scene.isReady() || performance.now() - drawn > 9000) && --cover === 0) {
       bootBox.classList.add('gone');
+      view.covered = false;
       setTimeout(() => bootBox.remove(), 500);
       // The town is whole without it, so a file that does not come is no reason to stop.
       view.dress.load().catch(fault);

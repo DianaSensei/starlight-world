@@ -1,4 +1,5 @@
 import type { ConView, ItemView, Mirror, PlayerView } from '@starlight/net';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { add, addScaled, calls, cargoDef, clothOf, DRUM_AT, fireness, hatOf, hourAt, isCritter, isFish, isKite, len, lionOf, onIce, PAINTS, partDef, qAxis, QID, qMul, qYaw, resourceNodes, rotate, sizeOf, sub, v3, ZONES, type CargoKind, type Quat, type ResourceNode, type Terrain, type Vec, type WorldEvent } from '@starlight/sim';
 import { Dry } from '../gfx/dry';
 import type { Model } from '../gfx/kit';
@@ -150,6 +151,11 @@ export class WorldView {
   private soon: { at: number; run: () => void }[] = [];
   private cheers: { at: Vec; until: number }[] = [];
   private time = 0;
+  /**
+   * As long as the page has its cover on, what can be seen through is drawn in front of the eye. The card works out how to draw a thing only when
+   * it first has to, and with the first part in hand the game stood still for that.
+   */
+  covered = true;
   /** Where the ghost is drawn: it glides from cell to cell. */
   private ghostAt: Vec | null = null;
   private readonly ambient: Ambient;
@@ -270,6 +276,10 @@ export class WorldView {
     this.ghost.begin();
     this.haze.begin();
     this.clear.begin();
+    if (this.covered) {
+      const at = stage.camera.getDirection(Vector3.Backward()).scaleInPlace(3).addInPlace(stage.camera.position);
+      for (const see of [this.ghost, this.haze, this.clear]) see.lay('wood', v3(at.x, at.y, at.z), QID);
+    }
     const own = m.players.get(m.you)?.track.p;
     this.machines.draw(m, dyn, this.clear, fx, stage, eye, dt, time, spots, marks.ride && own ? { con: marks.ride, eye, me: own, haze: this.haze } : undefined, marks.through && { ...marks.through, parts: this.parts });
     const cheer = (p: { x: number; z: number }): boolean => this.cheers.some((c) => Math.hypot(c.at.x - p.x, c.at.z - p.z) < 30) || this.dragon.greets(p);
