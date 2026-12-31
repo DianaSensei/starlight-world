@@ -24,10 +24,10 @@ const OUT = 60;
 const FELL = 25;
 /** Most of them have a trackpad, where two fingers turn the view best. */
 const MAC = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform);
-/** Short help for the first minutes, chosen by what the player has done so far. */
 /** Whether that is said to somebody whose hands have to be empty. */
 const grips = (line: Line): boolean => line.some((p) => (typeof p === 'string' ? /[Cc]hạm (nút )?(Ôm|Giao|Nấu ăn|Chọn món|Kênh|Thả cho chạy)/.test(p) : p[0] === 'E'));
 
+/** Short help for the first minutes, chosen by what the player has done so far. */
 export class Coach {
   /** Places it points at, the order that can wait, so that nothing leads away from what is to be done first, and whether all of them can. */
   signs: Tag[] = [];
