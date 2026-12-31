@@ -32,6 +32,7 @@ import { CRAGS, cragAt, cragR } from './crags';
 import { blownAt, feed, hear, settleHerd, stepCritters, type Dug, type Mind } from './critters';
 import { Townsfolk } from './residents';
 import { stepRaces, type Best, type Run } from './races';
+import { deal, stepRegulars, type Regulars } from './regulars';
 import { dropRope } from './rope';
 import { kiteOn, layRack, stepKiting, takeKite, takeLine } from './kiting';
 import { cast, stepAngling, strike, takeCast, takeRod, unhook } from './angling';
@@ -98,6 +99,7 @@ export interface TownState {
   best: Record<string, Best>;
   hats: string[];
   bonds: Record<string, Bond>;
+  regulars: Regulars;
   /** Kinds of fish the town has caught, with the best of each. */
   book: Book;
   /** World time at which the music of the pole dance began. */
@@ -159,6 +161,8 @@ export class Game {
   readonly settle = new Map<number, number>();
   readonly trade = new Trade();
   readonly works = new Works();
+  /** Customers on other islands who want goods every day. */
+  regulars: Regulars = {};
   /** Flames found, by number. */
   readonly flames = new Set<number>();
   readonly pearls = new Set<number>();
@@ -258,7 +262,7 @@ export class Game {
 
   state(): TownState {
     return {
-      xu: this.xu, level: this.level, bag: { ...this.bag }, done: [...this.done], found: [...this.found], taken: { ...this.taken }, sandbox: this.sandbox, wish: this.world.wish, deeds: { own: this.deeds.own, folk: this.deeds.folk.map((f) => ({ name: f.name, pals: [...f.pals] })) }, today: { day: this.today.day, best: { ...this.today.best } }, flames: [...this.flames], pearls: [...this.pearls], best: { ...this.best }, hats: [...this.hats], bonds: { ...this.bonds }, book: { ...this.book }, stats: { ...this.stats }, sap: this.world.sap?.at, carp: this.carp, dragon: this.dragon, gem: this.gem, answer: this.world.dragon?.answer, lamp: { ...this.lamp }, brood: broodOf(this.clutch),
+      xu: this.xu, level: this.level, bag: { ...this.bag }, done: [...this.done], found: [...this.found], taken: { ...this.taken }, sandbox: this.sandbox, wish: this.world.wish, deeds: { own: this.deeds.own, folk: this.deeds.folk.map((f) => ({ name: f.name, pals: [...f.pals] })) }, today: { day: this.today.day, best: { ...this.today.best } }, flames: [...this.flames], pearls: [...this.pearls], best: { ...this.best }, hats: [...this.hats], bonds: { ...this.bonds }, regulars: structuredClone(this.regulars), book: { ...this.book }, stats: { ...this.stats }, sap: this.world.sap?.at, carp: this.carp, dragon: this.dragon, gem: this.gem, answer: this.world.dragon?.answer, lamp: { ...this.lamp }, brood: broodOf(this.clutch),
       orders: this.active.map((a) => ({
         id: a.def.id, title: a.def.title, who: a.def.who, text: a.def.text, tip: a.def.tip, done: a.done, to: a.def.to, from: a.def.from, xu: a.def.xu, brief: a.def.brief, t0: a.trek?.t0, now: a.now, night: a.night, day: a.day, story: !!a.def.story, items: [...a.items],
         total: a.def.kind === 'deliver' ? a.def.cargo!.reduce((s, c) => s + c.n, 0) : a.def.goal!,
@@ -504,6 +508,8 @@ export class Game {
       }
       case 'mix':
         return mix(this, pl, con, part, cmd.mix, cmd.heat);
+      case 'deal':
+        return deal(this, cmd.place, cmd.on);
       case 'choose':
         return choose(this, pl, con, part, cmd.mat);
       case 'eat':
@@ -671,6 +677,7 @@ export class Game {
     if (this.world.tick % 3 === 1) stepKiting(this, DT * 3);
     if (this.world.tick % 3 === 0) stepAngling(this, DT * 3);
     if (this.world.tick % 15 === 0) checkOrders(this, 0.25);
+    if (this.world.tick % 15 === 5) stepRegulars(this, 0.25);
     if (this.world.tick % 6 === 1) stepBriefs(this);
     if (this.world.tick % 2 === 0) stepRaces(this);
     if (this.world.tick % 4 === 1) stepFlames(this);

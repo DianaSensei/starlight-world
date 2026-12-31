@@ -46,6 +46,7 @@ export * from './flames';
 export { SHY, windOutlook } from './goals';
 export * from './lanes';
 export * from './races';
+export * from './regulars';
 export * from './crags';
 export * from './dive';
 export * from './elder';

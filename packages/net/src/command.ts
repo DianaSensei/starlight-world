@@ -95,6 +95,7 @@ const SHAPES: Record<Command['c'], Record<string, Check>> = {
   unpack: { item: id },
   mix: { ...at, mix: goods(99), heat: word },
   choose: { ...at, mat },
+  deal: { place: word, on: bool },
   eat: { mat },
   accept: { id: word },
   abandon: { id: word },
