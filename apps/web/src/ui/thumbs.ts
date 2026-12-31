@@ -8,3 +8,9 @@ export function inHand(touch: boolean, s: string): string {
   return s.replace(/([Bb])ấm F để giữ lại/gu, (_, b: string) => `${b === 'B' ? 'Chạm' : 'chạm'} Giữ lại để sửa`)
     .replace(/([Bb])ấm (Tab|Space|[A-Z])(?![\p{L}\d])/gu, (all, b: string, k: string) => (BUTTON[k] ? `${b === 'B' ? 'Chạm' : 'chạm'} ${BUTTON[k]}` : all));
 }
+
+/** What is missing, for a card without room for all of it: the button beside it buys the lot anyway. */
+export function inShort(s: string): string {
+  const all = /^Thiếu (.+?)\.?$/u.exec(s)?.[1].split(', ') ?? [];
+  return all.length > 3 ? `Thiếu ${all.slice(0, 2).join(', ')} và ${all.length - 2} thứ nữa` : s;
+}

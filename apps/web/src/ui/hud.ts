@@ -19,7 +19,7 @@ import { eventTags, pickUp, RaceBox, strayed } from './race';
 import { owed, regularTags, type Owed } from './regulars';
 import { beside, boxOf, dodge, lies, type Box } from './room';
 import { SkyPill } from './sky';
-import { inHand, THUMB } from './thumbs';
+import { inHand, inShort, THUMB } from './thumbs';
 import { TugBox } from './tug';
 import { LionBox } from './lion';
 import { KiteBox } from './kite';
@@ -344,7 +344,7 @@ export class Hud {
   private write(t: Tip): void {
     const { brief } = this;
     const keys = brief ? [] : this.unknown(t);
-    fill(this.tip, el('b', t.title), ...t.lines.slice(0, brief ? 2 - brief : undefined).map((l) => el('div', l)), t.bad && el('div.bad', t.bad), !brief && t.warn && el('div.warn', t.warn), keys.length > 0 && el('div.keys', ...keys.map(([k, x]) => el('span', kbd((this.root.classList.contains('pad') && PINCH[k]) || k), x))));
+    fill(this.tip, el('b', t.title), ...t.lines.slice(0, brief ? 2 - brief : undefined).map((l) => el('div', l)), t.bad && el('div.bad', brief ? inShort(t.bad) : t.bad), !brief && t.warn && el('div.warn', t.warn), keys.length > 0 && el('div.keys', ...keys.map(([k, x]) => el('span', kbd((this.root.classList.contains('pad') && PINCH[k]) || k), x))));
     [this.tipW, this.tipH] = [this.tip.offsetWidth, this.tip.offsetHeight];
   }
 
