@@ -17,11 +17,15 @@ function todo(h: PanelHost, t: TownState, mat: MatId): HTMLElement {
   if (t.sandbox || (t.bag[mat] ?? 0) >= PACK) {
     const place = marketAt(h.m.players.get(h.m.you)?.track.p ?? ZONES.home);
     const store = t.sandbox || !!(place && MARKETS[place].store);
-    return el('div.foot', el('span.soft', store ? `Đủ ${PACK} ${dish} cho một thùng.` : `Đủ ${PACK} ${dish}. Đóng thùng ở Bến Xưởng hoặc Chợ Đêm.`), el('button.go', { disabled: !store, onclick: () => { h.send({ c: 'crate', mat }); h.close(); } }, 'Đóng thùng'));
+    return el('div.foot.todo', el('span', store ? `Đủ ${PACK} ${dish} cho một thùng.` : `Đủ ${PACK} ${dish}. Đóng thùng ở Bến Xưởng hoặc Chợ Đêm.`), el('button.go', { disabled: !store, onclick: () => { h.send({ c: 'crate', mat }); h.close(); } }, 'Đóng thùng'));
   }
   const need = shopping(h.m, mat);
   const less = lack(t.bag, need);
-  if (Object.keys(less).length) return el('div.foot', el('span.soft', `Để nấu còn thiếu ${bagText(less)}.`), buyRest(h, need));
+  if (Object.keys(less).length) {
+    const buy = buyRest(h, need);
+    if (buy) buy.classList.add('go');
+    return el('div.foot.todo', el('span', `Để nấu còn thiếu ${bagText(less)}.`), buy);
+  }
   return el('p.soft', Object.keys(need).length ? `Đủ nguyên liệu nấu ${dish}, ra bếp thôi.` : `Món này làm ở lò phản ứng. Đang có ${t.bag[mat] ?? 0}/${PACK}.`);
 }
 const own = (h: PanelHost): number => h.m.players.get(h.m.you)?.folk ?? 0;

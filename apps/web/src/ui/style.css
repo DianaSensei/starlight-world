@@ -424,6 +424,9 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .steps { display: flex; gap: 5px; margin-top: 3px; }
 .steps i { width: 22px; height: 7px; border-radius: 4px; background: #34386f; }
 .steps i.on { background: var(--lamp); }
+.card .todo { margin-top: 8px; font-size: 14px; }
+.todo button { flex: none; white-space: nowrap; }
+.todo .xu { color: inherit; }
 .jobs { display: flex; gap: 8px; margin: 8px 0 4px; }
 .jobs button { flex: 1; display: flex; justify-content: space-between; gap: 8px; }
 .jobs button span { color: var(--soft); font-weight: 500; }
