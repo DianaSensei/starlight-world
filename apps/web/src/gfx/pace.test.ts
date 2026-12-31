@@ -13,15 +13,18 @@ interface Run {
  * A screen of so many refreshes a second, and a card that needs `cost` ms for a picture of a size, one after the other.
  * The browser asks for no new picture as long as `queue` of them wait.
  */
-function play(pace: Pace, hz: number, cost: (ratio: number, t: number) => number, seconds: number, queue = 3, took = 4): Run {
+function play(pace: Pace, hz: number, cost: (ratio: number, t: number) => number, seconds: number, queue = 3, took = 4, behind: (t: number) => number = () => 0): Run {
   const beat = (pace.beat = 1000 / hz);
   const out: Run = { gaps: [], lag: [], sizes: [[pace.ratio, 0]] };
   let free = 0;
   let last = 0;
   let busy = 0;
   let on: number[] = [];
+  let marks: number[] = [];
+  let t = 0;
+  pace.waits = () => (marks = marks.filter((end) => end > t)).length;
   for (let n = 1; n * beat < seconds * 1000; n++) {
-    const t = n * beat;
+    t = n * beat;
     on = on.filter((end) => end > t);
     if (on.length >= queue || busy > t || !pace.due(t)) continue;
     if (last) out.gaps.push(t - last);
@@ -31,6 +34,7 @@ function play(pace: Pace, hz: number, cost: (ratio: number, t: number) => number
     busy = t + took;
     free = Math.max(free, busy) + cost(pace.ratio, t);
     on.push(free);
+    marks.push(free + behind(t));
     out.lag.push(free - t);
     if (pace.ratio !== out.sizes.at(-1)![0]) out.sizes.push([pace.ratio, t]);
   }
@@ -71,6 +75,107 @@ describe('the pace of pictures', () => {
     const run = play(new Pace(2), 60, mac, 3600);
     expect(run.sizes.length).toBeLessThan(24);
     expect(share(run.gaps, (g) => Math.abs(g - SIXTY) < 1)).toBeGreaterThan(0.995);
+  });
+  it('ends a try that fails before it shows', () => {
+    for (const [hz, queue] of [[60, 2], [60, 3], [120, 2], [120, 3]] as const) {
+      const run = play(new Pace(2, 1.5), hz, mac, 1800, queue);
+      const tries = run.sizes.filter(([r], i) => i && r > run.sizes[i - 1][0]).length;
+      const late = run.gaps.filter((g) => g > SIXTY + 1).length;
+      expect(tries).toBeGreaterThan(4);
+      expect(late / tries).toBeLessThan(4);
+    }
+  });
+  it('does not let pictures wait behind a queue, though none comes late', () => {
+    // The larger size does well for ten seconds. Then the way leads into a busier part of the town, where it is a little more than the card can do.
+    for (const hz of [60, 120]) {
+      let since = 0;
+      const run = play(new Pace(1.68, 1.5), hz, (r, t) => {
+        if (r > 1.5) since ||= t;
+        return since && r > 1.5 && t > since + 10000 ? 18 : 13;
+      }, 45, 14);
+      expect(run.sizes.map(([r]) => r)).toEqual([1.5, 1.68, 1.5]);
+      expect(share(run.gaps, (g) => g < SIXTY + 1)).toBe(1);
+      expect(run.lag.filter((l) => l > 80).length).toBeLessThan(20);
+    }
+  });
+  it('goes back by no more than it has to', () => {
+    // A size that had been good for long is a little too much in a new part of the town.
+    const run = play(new Pace(2, 1.6, 1.6, [1.65]), 60, (r) => 3.5 + 5.4 * r * r, 20, 6);
+    expect(run.sizes.length).toBeLessThan(4);
+    expect(run.sizes.at(-1)![0]).toBeGreaterThan(1.45);
+    expect(share(run.gaps.slice(300), (g) => g < SIXTY + 1)).toBe(1);
+  });
+  it('keeps the queue short as well when there is no smaller size', () => {
+    // As many pictures as the card can do, and the hand no further behind than it has to be.
+    for (const [cost, rate] of [[17.5, 57], [20, 50]] as const) {
+      const run = play(new Pace(1), 60, () => cost, 40, 6);
+      expect(1000 / mean(run.gaps.slice(600))).toBeCloseTo(rate, 0);
+      expect(share(run.lag.slice(600), (l) => l < 80)).toBe(1);
+    }
+  });
+  it('tells a card that stood still for once from one with too much to do', () => {
+    // A new place brings a new shader, and all that waits behind it is late by no fault of the size.
+    for (const hz of [60, 120]) for (const still of [60, 100, 160, 230, 400]) for (const each of [11, 13, 14]) {
+      let n = 0;
+      const run = play(new Pace(1.5), hz, (_, t) => (t > 6000 * (n + 1) && ++n ? still : each), 40, 6);
+      expect(n).toBeGreaterThan(4);
+      expect(Math.min(...run.sizes.map(([r]) => r)), `${still} ms at ${hz} Hz with ${each} ms for each`).toBe(1.5);
+    }
+  });
+  it('does not take a slow moment in a new place for too much to do', () => {
+    // As seen when a bean came to the woods: more and more pictures wait before the card is through with it, some 0.4 s later.
+    for (const hz of [60, 120]) for (const [size, long] of [[1.5, 150], [1.5, 250], [1, 150], [1, 250]] as const) {
+      const pace = new Pace(size);
+      const run = play(pace, hz, (_, t) => (t % 9000 > 8000 && t % 9000 < 8000 + long ? 30 : 9), 60, 14);
+      expect(run.sizes, `${long} ms at ${hz} Hz`).toEqual([[size, 0]]);
+      expect(pace.every * pace.beat).toBeCloseTo(SIXTY, 1);
+      expect(share(run.gaps, (g) => g < SIXTY + 1)).toBeGreaterThan(0.995);
+    }
+  });
+  it('nor in the middle of a try, though some come late at the end of it', () => {
+    // To make the picture smaller while many wait stops the game until the card is through with all of them. A browser lets some 14 wait.
+    for (const hz of [60, 120]) for (const all of [false, true]) for (const long of [100, 150, 200]) {
+      let since = 0;
+      const pace = Object.assign(new Pace(1.68, 1.5), { all });
+      const run = play(pace, hz, (r, t) => {
+        if (r > 1.5) since ||= t;
+        return since && t > since + 6000 && t < since + 6000 + long ? (pace.quick ? 16 : 30) : pace.quick ? 6 : 10;
+      }, 60, 14);
+      expect(run.sizes.map(([r]) => r), `${long} ms at ${hz} Hz, all ${all}`).toEqual([1.5, 1.68]);
+    }
+  });
+  it('lets a card that needs a moment to get going catch up', () => {
+    // Some twenty pictures wait three deep, and then no more.
+    const run = play(new Pace(2, 1.5), 60, (_, t) => (t > 9000 && t < 9500 ? 18 : t < 9900 ? 14 : 12), 20, 6);
+    expect(Math.min(...run.sizes.map(([r]) => r))).toBe(1.5);
+  });
+  it('makes nothing of marks that always come late', () => {
+    // A browser may tell of a picture only some pictures later, though the card has long been through with it.
+    for (const hz of [60, 120]) for (const all of [false, true]) for (const behind of [35, 50, 70, 100]) for (const [most, size] of [[2, 1.5], [1, 1]] as const) {
+      const run = play(Object.assign(new Pace(most, size), { all }), hz, () => 4, 60, 3, 3, () => behind);
+      expect(run.sizes.at(-1)![0], `${behind} ms at ${hz} Hz, all ${all}`).toBe(most);
+      expect(share(run.gaps, (g) => g < (all && hz > 60 ? FAST : SIXTY) + 1)).toBeGreaterThan(0.999);
+    }
+  });
+  it('loses no more than one step to marks that come late from some time on', () => {
+    for (const hz of [60, 120]) {
+      const run = play(new Pace(2, 2), hz, () => 4, 60, 3, 3, (t) => (t < 10000 ? 0 : 70));
+      expect(Math.min(...run.sizes.map(([r]) => r))).toBeGreaterThan(2 * 0.95);
+      expect(run.gaps.filter((g) => g > SIXTY + 1).length).toBe(0);
+    }
+  });
+  it('ends a try as well when the late ones come a little apart', () => {
+    for (const hz of [60, 120]) {
+      // The larger size does well for ten seconds. Then the way leads into a busier part of the town, where every 18th picture is far too much.
+      let [since, n] = [0, 0];
+      const run = play(new Pace(1.68, 1.5), hz, (r, t) => {
+        if (r > 1.5) since ||= t;
+        return since && r > 1.5 && t > since + 10000 && ++n % 18 === 0 ? 60 : 8;
+      }, 45, 2);
+      expect(run.sizes[1][0]).toBeGreaterThan(1.5);
+      expect(run.sizes[2][0]).toBe(1.5);
+      expect(n).toBeLessThan(18 * 3 + 6);
+    }
   });
   it('does not try again on the next visit what was too heavy on the last one', () => {
     for (const [hz, all] of [[60, false], [120, false], [120, true]] as const) {

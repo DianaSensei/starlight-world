@@ -98,6 +98,18 @@ export class Stage {
       const next = (t: number): void => void (this.pace.due(t) ? draw(t) : requestAnimationFrame(next));
       return requestAnimationFrame(next);
     } };
+    // A mark behind each picture says when the card is through with it.
+    const { _gl: gl } = this.engine as unknown as { _gl: WebGL2RenderingContext };
+    const sent: WebGLSync[] = [];
+    this.engine.onEndFrameObservable.add(() => {
+      const mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+      if (mark) sent.push(mark);
+    });
+    this.pace.waits = () => {
+      // There is no answer for marks from before the card was lost: nobody waits for those.
+      while (sent.length && gl.getSyncParameter(sent[0], gl.SYNC_STATUS) !== gl.UNSIGNALED) gl.deleteSync(sent.shift()!);
+      return sent.length;
+    };
     lightShade();
     this.sight.thinner = Thinner.start();
     const s = (this.scene = new Scene(this.engine));
