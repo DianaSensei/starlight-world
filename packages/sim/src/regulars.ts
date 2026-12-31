@@ -48,6 +48,8 @@ export interface Regular {
   rest?: number;
   /** Who has said they would see to it, and crates that each bean has made and brought so far, by the number of the bean. */
   jobs?: Partial<Record<Job, number>>;
+  /** Somebody wants to be shown how machines bring the goods here all by themselves, until they do. */
+  auto?: boolean;
   by?: Record<number, Record<Job, number>>;
 }
 export type Regulars = Record<string, Regular>;
@@ -79,6 +81,15 @@ export function deal(g: Game, place: string, on: boolean): string | void {
   g.changed = true;
   const s = stepOf(place, l.grade);
   if (on) g.note(0, 'good', `Đã nhận mối hàng ${PLACE_NAMES[place]}.`, `${def.who} cần ${s.crates} thùng ${MATS[s.mat].name.toLowerCase()} mỗi ngày. Lỡ ngày nào cũng không mất gì.`);
+}
+
+/** The signs lead to machines that serve this customer alone, or no longer. One at a time: nobody builds two of them at once. */
+export function leadTo(g: Game, place: string, on: boolean): string | void {
+  const l = Object.hasOwn(REGULARS, place) ? g.regulars[place] : undefined;
+  if (on && !l?.on) return 'Chưa nhận mối này.';
+  for (const r of Object.values(g.regulars)) delete r.auto;
+  if (on) l!.auto = true;
+  g.changed = true;
 }
 
 /** Somebody says they make the goods, or bring them. It is theirs until they stop or leave the town. */
@@ -146,6 +157,14 @@ export function stepRegulars(g: Game, dt: number): void {
   }
 }
 
+/** Machines have brought it without anybody: that is what the signs were leading to. */
+function byItself(g: Game, l: Regular, who: string): void {
+  const led = l.auto;
+  delete l.auto;
+  if (!g.discover('auto') && !led) return;
+  g.note(0, 'good', `Hàng tự tới tay ${who}, không ai phải chở.`, 'Gắn cần gạt cạnh bếp, nối dây vào bếp rồi gạt lên: bếp tự nấu lại món vừa nấu.');
+}
+
 function take(g: Game, place: string, l: Regular, s: Step, id: number, day: number): void {
   const w = g.world;
   const def = REGULARS[place];
@@ -155,6 +174,8 @@ function take(g: Game, place: string, l: Regular, s: Step, id: number, day: numb
   const { made, moved } = w.items.get(id)!.load!;
   credit(l, made, 'make');
   credit(l, moved, 'bring');
+  // Nobody has carried or driven it.
+  if (!moved) byItself(g, l, def.who);
   g.xu += xu;
   g.stats.earned += xu;
   g.stats.delivered++;

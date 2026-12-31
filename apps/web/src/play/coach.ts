@@ -2,9 +2,10 @@ import type { Mirror, PlayerView } from '@starlight/net';
 import { CANAL, HARBOURS, kitOf, MATS, partDef, sells, v3, type Ashore, type MatId, type Part, type PartKind, type Terrain, type Vec } from '@starlight/sim';
 import type { Tag } from '../ui/hud';
 import { partPose } from '../view/machines';
+import { AUTO_LEVEL, Automating } from './automating';
 import { crossing, HIGH, ROW, signAt, span, take, type Aid, type Asked, type Board, type Crossing, type Foot, type Lead, type Line } from './bridge';
 import { Carting, type Hold } from './carting';
-import { dealing, rested, unshared } from './dealing';
+import { dealing, learnt, rested, unshared } from './dealing';
 import { Ghosting } from './ghosting';
 import { hoisting } from './hoisting';
 import { Lifting } from './lifting';
@@ -25,7 +26,7 @@ const FELL = 25;
 const MAC = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform);
 /** Short help for the first minutes, chosen by what the player has done so far. */
 /** Whether that is said to somebody whose hands have to be empty. */
-const grips = (line: Line): boolean => line.some((p) => (typeof p === 'string' ? /[Cc]hạm (nút )?(Ôm|Giao)/.test(p) : p[0] === 'E'));
+const grips = (line: Line): boolean => line.some((p) => (typeof p === 'string' ? /[Cc]hạm (nút )?(Ôm|Giao|Nấu ăn|Chọn món|Kênh|Thả cho chạy)/.test(p) : p[0] === 'E'));
 
 export class Coach {
   /** Places it points at, the order that can wait, so that nothing leads away from what is to be done first, and whether all of them can. */
@@ -52,6 +53,7 @@ export class Coach {
   /** It broke, so whoever has been over it needs to hear about it once more. */
   private again = false;
   private sag = new Slowly<Part | null>();
+  private readonly auto: Automating;
   private readonly trips: readonly (readonly [string, Carting | Ghosting | Lifting])[];
   /** Since when it swims and last stood on its feet, how often it has come out by the sign, and where that points. */
   private wet = 0;
@@ -63,6 +65,7 @@ export class Coach {
   private readonly since = new Map<string, number>();
 
   constructor(private readonly keys: { readonly touch: boolean }, private readonly way: Ashore, private readonly terrain: Terrain) {
+    this.auto = new Automating(terrain);
     this.trips = [...TRIPS.map((t) => [t.order, new Carting(terrain, t)] as const), ['ghost', new Ghosting(terrain)], ['great', new Lifting(terrain)]];
   }
 
@@ -118,10 +121,10 @@ export class Coach {
       }));
     return p && partPose(con, p).p;
   }
-  private customer(m: Mirror, asked: Asked, hold: Hold, once: (id: string, s: number) => boolean): Line | null {
+  private customer(m: Mirror, asked: Asked, hold: Hold, time: number, once: (id: string, s: number) => boolean): Line | null {
     if (unshared(m) && once('jobs', 24)) return ['Đông người thì chia khâu cho nhanh. Bấm ', ['J'], ', chọn Khách quen, rồi mỗi người nhận Làm hàng hoặc Chở hàng.'];
-    const aid = dealing(m, asked, hold);
-    if (aid) [this.signs, this.later] = [aid.sign ? [aid.sign] : [], 'regulars'];
+    const aid = dealing(m, asked, hold) ?? this.auto.next(m, time, asked, hold);
+    if (aid) [this.signs, this.later, this.foot] = [aid.sign ? [aid.sign] : [], 'regulars', aid.foot ?? null];
     return aid && aid.line;
   }
   private words(m: Mirror, bar: readonly (PartKind | null)[], time: number, hold: Hold): Line | null {
@@ -171,7 +174,7 @@ export class Coach {
       return over && weak === null && !been && !me?.carry && once('firm', 30) ? ['Cầu vững rồi. Về ôm thùng hàng mang sang Chợ Đêm.'] : null;
     }
     // Whoever has just said yes to a customer wants to know how that goes, and hears about other things another time.
-    const first = !t.orders.length && this.customer(m, asked, hold, once);
+    const first = !t.orders.length && this.customer(m, asked, hold, time, once);
     if (first) return first;
     if (t.done.includes('first') && !t.orders.length && !this.flew && !hold.ride && t.level < 3 && once('fly', 18)) return touch ? ['Nhảy lên rồi giữ nút Nhảy để mở đèn lồng bay. Giữ Lăn để lăn xuống dốc.'] : ['Nhảy lên rồi giữ ', ['Space'], ' để mở đèn lồng bay. Giữ ', ['C'], ' để lăn xuống dốc.'];
     // Until the first cart has been driven, the next to ask for something is all there is to do.
@@ -193,7 +196,7 @@ export class Coach {
       this.board = aid.board ?? null;
       return aid.line;
     }
-    const wish = this.customer(m, asked, hold, once);
+    const wish = this.customer(m, asked, hold, time, once);
     if (wish) return wish;
     const rest = rested(m);
     if (rest && once(`rest${rest.day}`, 20)) return rest.line;
@@ -201,6 +204,7 @@ export class Coach {
     if (job && once(job.id, 25)) return ['Bấm ', ['J'], ' rồi chọn Xếp vào ô nhanh để có sẵn linh kiện cho đơn này.'];
     if (!t.orders.length && t.done.includes('bridge') && !this.roped && !t.found.includes('zipline') && once('rope', 24)) return touch ? ['Chạm Dây thừng rồi buộc hai đầu vào đâu cũng được. Nối chòi gác xuống đất là có đường trượt.'] : ['Bấm ', ['U'], ' cầm dây thừng, buộc hai đầu vào đâu cũng được. Nối chòi gác xuống đất là có đường trượt.'];
     if (!t.orders.length && t.done.includes('boat') && !Object.keys(t.regulars).length && once('deal', 24)) return ['Có người ở đảo khác muốn mua hàng đều mỗi ngày. Bấm ', ['J'], ', chọn Khách quen rồi nhận một mối.'];
+    if (!t.orders.length && t.level >= AUTO_LEVEL && learnt(m) && !t.found.includes('auto') && once('auto', 24)) return ['Có mối quen rồi thì để máy tự chở cho nhàn. Bấm ', ['J'], ', chọn Khách quen rồi bấm Để máy tự chở.'];
     const quay = me && HARBOURS.some((h) => Math.hypot(h.x - me.track.p.x, h.z - me.track.p.z) < QUAY);
     if (quay && !me.rod && !t.orders.length && !Object.keys(t.book ?? {}).length && once('fish', 24)) return touch ? ['Đang đứng ở bến: chạm hình phao câu để lấy cần. Giữ Quăng câu lấy đà rồi thả, phao chìm hẳn thì giật.'] : ['Đang đứng ở bến: bấm ', ['I'], ' lấy cần câu. Giữ chuột trái lấy đà rồi thả, phao chìm hẳn thì giật.'];
     return null;

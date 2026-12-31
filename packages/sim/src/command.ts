@@ -74,6 +74,8 @@ export type Command =
   | { c: 'deal'; place: string; on: boolean }
   /** Says who makes the goods for a customer, or brings them, when several beans work together. */
   | { c: 'job'; place: string; job: Job; on: boolean }
+  /** Wants the signs to lead to machines that bring the goods there by themselves. */
+  | { c: 'auto'; place: string; on: boolean }
   /** What a packing machine puts into its crates. */
   | { c: 'choose'; con: number; part: number; mat: MatId }
   | { c: 'eat'; mat: MatId }

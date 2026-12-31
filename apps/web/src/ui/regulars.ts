@@ -1,5 +1,6 @@
 import type { Mirror } from '@starlight/net';
 import { bagText, cratePay, dueNow, folkByName, gameDay, JOBS, lack, makerName, marketAt, MARKETS, MATS, PACK, PAINTS, PLACE_NAMES, REGULARS, stepOf, wants, ZONES, type Job, type MatId, type Regular, type TownState, type Vec } from '@starlight/sim';
+import { autoCost, AUTO_LEVEL } from '../play/automating';
 import { shopping } from '../play/dealing';
 import { beanFace, el, icon, num } from './dom';
 import type { Tag } from './hud';
@@ -49,6 +50,19 @@ function shares(h: PanelHost, t: TownState, r: Regular): HTMLElement | false {
   return el('p.soft', by.map(([who, n]) => `${Number(who) === me ? 'Bạn' : makerName(t.deeds, Number(who))} ${[n.make && `làm ${n.make}`, n.bring && `chở ${n.bring}`].filter(Boolean).join(', ')} thùng`).join('. '), '.');
 }
 
+/** Once somebody is a regular, machines can serve them alone: a button that has the signs lead there, step by step. */
+function autoRow(h: PanelHost, t: TownState, place: string, r: Regular): HTMLElement | false {
+  if (t.sandbox || !(r.auto || r.grade)) return false;
+  if (t.level < AUTO_LEVEL) return el('p.soft', `Từ phố cấp ${AUTO_LEVEL} có thể để máy tự chở tới đây.`);
+  const xu = r.auto ? 0 : autoCost(h.m, t);
+  const says = r.auto ? 'Đang dẫn từng bước. Đóng sổ rồi làm theo nhãn vàng.' : `Máy tự đóng thùng rồi tự bay tới đây${xu ? `, dựng hết chừng ${num(xu)} Xu` : ''}.`;
+  const ask = (): void => {
+    h.send({ c: 'auto', place, on: !r.auto });
+    if (!r.auto) h.close();
+  };
+  return el('div.foot.todo', el('span', says), el('button', { onclick: ask }, r.auto ? 'Thôi dẫn' : 'Để máy tự chở'));
+}
+
 /** Customers who want goods every day: one card each, with how far it has come and what today still needs. */
 export function regularsBox(h: PanelHost, t: TownState): HTMLElement[] {
   const day = gameDay(h.m.shown);
@@ -64,7 +78,7 @@ export function regularsBox(h: PanelHost, t: TownState): HTMLElement[] {
       el('p', icon(`m_${s.mat}`, 'mini'), ` ${s.crates} thùng ${dish} mỗi ngày`, r.grade < def.steps.length && el('span.soft', `, đủ ${s.days} ngày thưởng ${num(s.xu)} Xu`)),
       el('div.foot', el('span.soft', shut ? `Cần phố cấp ${def.level}` : !r.on ? 'Lỡ ngày nào cũng không mất gì.' : left ? `Hôm nay còn ${left} thùng${r.grade < def.steps.length ? `, đã đủ ${r.days}/${s.days} ngày` : ''}` : 'Hôm nay đủ rồi, mai giao tiếp.'),
         el(`button${r.on ? '.quiet' : '.go'}`, { disabled: shut, onclick: () => h.send({ c: 'deal', place, on: !r.on }) }, r.on ? 'Tạm nghỉ' : 'Nhận mối')),
-      r.on && left > 0 && todo(h, t, s.mat), r.on && jobsRow(h, t, place, r), shares(h, t, r));
+      r.on && (left > 0 || r.auto) && todo(h, t, s.mat), r.on && autoRow(h, t, place, r), r.on && jobsRow(h, t, place, r), shares(h, t, r));
   });
   return [
     el('div.list', el('h3', 'Khách quen'), el('p.soft', `Họ cần hàng đều mỗi ngày trong game, tức 24 phút. Đóng ${PACK} món thành một thùng ở Túi hoặc bằng Máy đóng thùng, rồi đưa vào vòng sáng của họ. Xe, thuyền hay máy bay tự chạy chở tới cũng được.`), ...cards.slice(0, 2)),

@@ -327,7 +327,7 @@ export const PRESETS = {
   },
   works: {
     name: 'Trạm đóng thùng',
-    text: 'Máy đóng thùng, băng chuyền và sàn đáp. Có thùng ở cuối băng thì mắt thần dừng băng lại đợi. Bấm E vào máy để chọn món, bấm F là chạy. Cờ hiệu kênh 2 gọi Máy bay chở hàng về đây.',
+    text: 'Máy đóng thùng, băng chuyền và sàn đáp. Có thùng ở cuối băng thì mắt thần dừng băng lại đợi. Bấm E vào máy, chọn món là nó chạy. Cờ hiệu kênh 2 gọi Máy bay chở hàng về đây.',
     build(b) {
       b.box('foundation', -6, 0, 0, 6, 0, 0);
       b.box('wood', -6, 1, 0, -5, 1, 0);
