@@ -1,4 +1,5 @@
 import { BUILDINGS, coldness, CRATER, FALLS, fireness, qAxis, qMul, qYaw, reach, shoreOf, SKY, STREAMS, streamAt, v3, type Terrain, type Vec } from '@starlight/sim';
+import { derived } from './standing';
 import type { LampSpot } from '../gfx/air';
 import type { SkyState } from '../gfx/sky';
 import type { Weather } from '../gfx/weather';
@@ -13,7 +14,7 @@ const TREES = BUILDINGS.filter((b) => b.kind === 'blossom' || b.kind === 'banyan
 /** White cloud and spray, which the sun shines through. */
 const WHITE = [1.3, 1.3, 1.3] as const;
 /** Chimneys and pots that steam. */
-const POTS = BUILDINGS.flatMap((b) => (b.kind === 'house' ? [[b, 1.35, 4.6, -0.7, 0.5]] : b.kind === 'cart' ? [[b, -0.45, 1.7, 0, 0.22], [b, 0.3, 1.7, 0, 0.22]] : b.kind === 'smithy' ? [[b, 1.2, 4.2, -1.2, 0.75]] : []) as [typeof b, number, number, number, number][]).map(([b, x, y, z, s]) => ({ x: b.x + Math.cos(b.yaw) * x + Math.sin(b.yaw) * z, y: b.y + y, z: b.z - Math.sin(b.yaw) * x + Math.cos(b.yaw) * z, s }));
+const POTS = derived((list) => list.flatMap((b) => (b.kind === 'house' ? [[b, 1.35, 4.6, -0.7, 0.5]] : b.kind === 'cart' ? [[b, -0.45, 1.7, 0, 0.22], [b, 0.3, 1.7, 0, 0.22]] : b.kind === 'smithy' ? [[b, 1.2, 4.2, -1.2, 0.75]] : []) as [typeof b, number, number, number, number][]).map(([b, x, y, z, s]) => ({ x: b.x + Math.cos(b.yaw) * x + Math.sin(b.yaw) * z, y: b.y + y, z: b.z - Math.sin(b.yaw) * x + Math.cos(b.yaw) * z, s })));
 
 /** A steady random number for thing `i`, so that nothing has to be remembered between frames. */
 export const rnd = (i: number, k: number): number => {
@@ -207,7 +208,7 @@ export class Ambient {
         soft.add(v3(p.x + Math.sin(i * 2.4) * (0.7 + u * 2.4) + u * u * 9, 0.2 + u * 13 * puff, p.z + Math.cos(i * 2.4) * (0.7 + u * 2.4) + u * u * 3.5), 1.1 + u * 4.8, [0.97 + 0.6 * night * (1 - u) ** 3, 0.95, 0.96], Math.min(1, u * 9) * (1 - u) ** 1.2 * 0.85 * puff, 400 + k * 20 + i);
       }
     });
-    POTS.forEach((p, k) => {
+    POTS().forEach((p, k) => {
       const far = Math.hypot(p.x - eye.x, p.z - eye.z);
       if (far > 70) return;
       for (let i = 0; i < 7; i++) {

@@ -25,8 +25,9 @@ const HALF: Partial<Record<BuildingKind, readonly [number, number, number]>> = {
 };
 const ROUND = new Set<BuildingKind>(['lighthouse', 'lamphouse', 'igloo', 'greatlamp', 'post', 'banyan', 'trunk', 'blossom', 'barrel', 'banner', 'table', 'toro', 'zoetrope', 'kumquat', 'brazier', 'obsidian', 'icecrystal', 'snowbean', 'campfire', 'parasol', 'crane', 'pagoda', 'scale']);
 const list: Building[] = [];
+export const building = (kind: BuildingKind, pad: string, y: number, x: number, z: number, yaw = 0, paint = 0): Building => ({ kind, pad, x, z, y, yaw, paint, half: HALF[kind], round: ROUND.has(kind) });
 const put = (kind: BuildingKind, pad: string, y: number, x: number, z: number, yaw = 0, paint = 0): void => {
-  list.push({ kind, pad, x, z, y, yaw, paint, half: HALF[kind], round: ROUND.has(kind) });
+  list.push(building(kind, pad, y, x, z, yaw, paint));
 };
 
 // Workshop island.

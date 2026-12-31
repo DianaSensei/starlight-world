@@ -16,6 +16,7 @@ import type { Bag, MatId } from './materials';
 import type { OrderDef } from './orders';
 import { earSave, newEar, type EarSave } from './pavlov';
 import type { Best } from './races';
+import { grow } from './growth';
 import { loadRegulars, type Regulars } from './regulars';
 import { loadRopes, saveRopes, type RopeSave } from './roping';
 import { loadStar, saveStar, type StarSave } from './star';
@@ -126,5 +127,6 @@ export function loadGame(g: Game, s: SaveData): void {
   g.clutch = newClutch(s.hatched);
   s.ears?.forEach((e, n) => Object.assign(g.minds.get(g.herd[n]) ?? {}, { ear: newEar(e) }));
   if (s.dug) g.dug = { day: s.dug.day, got: [...s.dug.got], at: buried(w.terrain, s.dug.day) };
+  grow(g);
   g.changed = true;
 }

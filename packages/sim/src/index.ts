@@ -47,6 +47,7 @@ export { SHY, windOutlook } from './goals';
 export * from './lanes';
 export * from './races';
 export * from './regulars';
+export { GROWTH, STRINGS, type Growing } from './growth';
 export * from './crags';
 export * from './dive';
 export * from './elder';

@@ -22,6 +22,7 @@ import { drawBean, HANG, inFace, sashOf } from './beans';
 import { Cover } from './cover';
 import { drawColumn, FlameView, trail } from './flames';
 import { breath, bubble, bubbles } from './breath';
+import { GrowthView } from './growth';
 import { Fx } from './fx';
 import { drawHearths } from './hearths';
 import { bandOf, drips, frostOf, lookOf, simmer } from './goods';
@@ -145,6 +146,7 @@ export class WorldView {
   private readonly still: Batches;
   private readonly critters = new CritterView();
   readonly town = new TownView();
+  readonly growth = new GrowthView();
   private readonly lighthouse: LighthouseView;
   readonly pops = new Pops();
   /** Pictures that wait for their moment. */
@@ -210,11 +212,7 @@ export class WorldView {
     const small = (n: string): boolean => n.startsWith('fx_') || /^(b_(face|eye|shut|brow|smile|laugh|oh|grit|sash)|d_wear)/.test(n) || n.startsWith('t_lantern') || n.startsWith('q_') || n.endsWith('.spin') || n.startsWith('r_') || n === 'w_lamp' || n.endsWith('.corner') || n === 'bamboo.knot' || n === 'bamboo.tie' || INNER.test(n) || HAIRY.test(n);
     this.still = new Batches(stage.scene, kit, stage.kit.mat, stage.shadow, stage.sight, true, (n) => n.startsWith('fx_') || n.startsWith('r_'));
     this.reef = new ReefView(terrain);
-    this.town.still(this.still, () => {
-      layPlaces(this.still, terrain);
-      this.reef.still(this.still);
-      this.wreck.still(this.still);
-    });
+    this.settle();
     this.town.dry = new Dry(stage.scene, kit);
     this.lighthouse = new LighthouseView(stage);
     this.town.street = new Street(terrain, this.cover.over);
@@ -247,6 +245,15 @@ export class WorldView {
     this.nodeById = new Map(this.nodes.map((n) => [n.id, n]));
   }
 
+  /** Lays out everything that never moves. */
+  private settle(): void {
+    this.town.still(this.still, this.growth.lit, () => {
+      layPlaces(this.still, this.terrain);
+      this.reef.still(this.still);
+      this.wreck.still(this.still);
+    });
+  }
+
   /** Where a model that moves about is drawn right now. */
   places(model: string): (Vec & { k: number })[] {
     return this.dyn.spots(model);
@@ -270,6 +277,7 @@ export class WorldView {
       k.set(stage.sky.state.glow, time);
       k.see(marks.through?.at ?? eye, marks.through?.k ?? 0);
     }
+    if (m.town && this.growth.step(m.town.grown, fx, dt)) this.settle();
     this.hiders.frame(marks.through, eye, time, this.still, this.dress.set);
     this.wake?.begin(eye);
     dyn.begin();
@@ -285,12 +293,13 @@ export class WorldView {
     this.machines.draw(m, dyn, this.clear, fx, stage, eye, dt, time, spots, marks.ride && own ? { con: marks.ride, eye, me: own, haze: this.haze } : undefined, marks.through && { ...marks.through, parts: this.parts });
     const cheer = (p: { x: number; z: number }): boolean => this.cheers.some((c) => Math.hypot(c.at.x - p.x, c.at.z - p.z) < 30) || this.dragon.greets(p);
     // Best friends put a lantern of their own up.
-    const lit = m.town ? [...m.town.done, ...m.town.found.filter((f) => f.startsWith('pal'))] : [];
+    const lit = m.town ? [...m.town.done, ...m.town.found.filter((f) => f.startsWith('pal')), ...this.growth.lit] : [];
     this.town.hearts = taleOf(m).hearts;
     this.town.draw(dyn, lit, dt, time, stage.sky.state.night, eye, own, spots, this.wake, cheer, m.sky.rain > 0.2, m.sky.season[3] > 0.5);
     this.lighthouse.draw(dyn, m.town?.lamp, eye, time, dt, stage.sky.state.night, Math.max(seasons.weather.rain * 0.6, seasons.weather.gloom), spots);
     drawHearths(dyn, stage, time, stage.sky.state.night, eye, spots);
     this.folk.draw(dyn, m, dt, time, eye, own, cheer);
+    this.growth.draw(dyn, m, time, eye, own, cheer);
     this.dress.draw(dyn, stage.smoke, m, dt, time, stage.sky.state.night, eye, spots);
     this.ambient.draw(dyn, stage.smoke, eye, time, stage.sky.state, seasons.weather, spots);
     seasons.draw(dyn, stage.smoke, m, eye, time, dt, spots);

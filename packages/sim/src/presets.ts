@@ -329,9 +329,8 @@ export const PRESETS = {
     name: 'Trạm đóng thùng',
     text: 'Máy đóng thùng, băng chuyền và sàn đáp. Có thùng ở cuối băng thì mắt thần dừng băng lại đợi. Bấm E vào máy để chọn món, bấm F là chạy. Cờ hiệu kênh 2 gọi Máy bay chở hàng về đây.',
     build(b) {
-      b.box('foundation', -5, 0, 0, 6, 0, 0);
-      b.box('foundation', -5, 0, 1, -4, 0, 1);
-      b.box('wood', -5, 1, 0, -5, 1, 1);
+      b.box('foundation', -6, 0, 0, 6, 0, 0);
+      b.box('wood', -6, 1, 0, -5, 1, 0);
       b.put('packer', -5, 2, 0, { yaw: 1 });
       const belts = [-4, -3, -2, -1, 0].map((x) => b.put('belt', x, 1, 0, { yaw: 1 }));
       // A deck as high as the belt: a machine stands over the last crate with its legs on both sides of it.
@@ -342,7 +341,8 @@ export const PRESETS = {
       const not = b.put('not', -4, 1, 1);
       b.wire(eye, not);
       for (const belt of belts) b.wire(not, belt);
-      b.put('battery', -5, 2, 1);
+      // Behind the machine: whoever wants to choose what it packs gets to it from both sides.
+      b.put('battery', -6, 2, 0);
       b.put('charger', -4, 1, -1);
       b.put('beacon', 6, 1, 0, { cfg: 2 });
     },

@@ -154,6 +154,7 @@ export class App {
   private attach(): (m: ServerMsg) => void {
     const m = (this.mirror = new Mirror());
     this.view.town.forget();
+    this.view.growth.forget();
     this.wasDone = -1;
     this.wardrobe.open = false;
     this.riding.forget();
