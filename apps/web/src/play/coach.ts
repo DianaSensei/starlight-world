@@ -4,7 +4,7 @@ import type { Tag } from '../ui/hud';
 import { partPose } from '../view/machines';
 import { crossing, HIGH, ROW, signAt, span, take, type Aid, type Asked, type Board, type Crossing, type Foot, type Lead, type Line } from './bridge';
 import { Carting, type Hold } from './carting';
-import { busy, dealing, rested, unshared } from './dealing';
+import { dealing, rested, unshared } from './dealing';
 import { Ghosting } from './ghosting';
 import { hoisting } from './hoisting';
 import { Lifting } from './lifting';
@@ -115,6 +115,12 @@ export class Coach {
       }));
     return p && partPose(con, p).p;
   }
+  private customer(m: Mirror, asked: Asked, hold: Hold, once: (id: string, s: number) => boolean): Line | null {
+    if (unshared(m) && once('jobs', 24)) return ['Đông người thì chia khâu cho nhanh. Bấm ', ['J'], ', chọn Khách quen, rồi mỗi người nhận Làm hàng hoặc Chở hàng.'];
+    const aid = dealing(m, asked, hold);
+    if (aid) [this.signs, this.later] = [aid.sign ? [aid.sign] : [], 'regulars'];
+    return aid && aid.line;
+  }
   private words(m: Mirror, bar: readonly (PartKind | null)[], time: number, hold: Hold): Line | null {
     const t = m.town;
     this.signs = [];
@@ -161,12 +167,14 @@ export class Coach {
       }
       return over && weak === null && !been && !me?.carry && once('firm', 30) ? ['Cầu vững rồi. Về ôm thùng hàng mang sang Chợ Đêm.'] : null;
     }
+    // Whoever has just said yes to a customer wants to know how that goes, and hears about other things another time.
+    const first = !t.orders.length && this.customer(m, asked, hold, once);
+    if (first) return first;
     if (t.done.includes('first') && !t.orders.length && !this.flew && !hold.ride && t.level < 3 && once('fly', 18)) return touch ? ['Nhảy lên rồi giữ nút Nhảy để mở đèn lồng bay. Giữ Lăn để lăn xuống dốc.'] : ['Nhảy lên rồi giữ ', ['Space'], ' để mở đèn lồng bay. Giữ ', ['C'], ' để lăn xuống dốc.'];
     // Until the first cart has been driven, the next to ask for something is all there is to do.
     const ask = !t.orders.length && !t.done.includes('cart') && t.offers.find((o) => o.story);
     if (ask) return [`${ask.who} có việc cho bạn. Đi theo nhãn trắng tới gặp, hoặc bấm `, ['J'], ' mở sổ đơn.'];
-    // Whoever cooks for a customer does so for a crate, not for a stall.
-    if (!t.orders.length && t.level >= 2 && !busy(m) && !t.found.includes('sale') && (Object.keys(t.bag) as MatId[]).some((k) => sells(k) && MATS[k].kind === 'made' && k !== 'charcoal' && t.bag[k]! >= 4)) return ['Trong túi có món khách thích. Bấm ', ['Q'], ', đặt một Quầy hàng rồi bày lên bán.'];
+    if (!t.orders.length && t.level >= 2 && !t.found.includes('sale') && (Object.keys(t.bag) as MatId[]).some((k) => sells(k) && MATS[k].kind === 'made' && k !== 'charcoal' && t.bag[k]! >= 4)) return ['Trong túi có món khách thích. Bấm ', ['Q'], ', đặt một Quầy hàng rồi bày lên bán.'];
     if (!t.orders.length && t.done.includes('cart') && !t.stats.briefs && once('brief', 20)) return ['Hôm nay có ba đề ráp máy, mỗi đề một luật riêng. Bấm ', ['J'], ', chọn Đề hôm nay.'];
     const [id, by] = this.trips.find(([x]) => has(x)) ?? [];
     const guides: [string, () => Aid | null | undefined][] = [
@@ -182,12 +190,8 @@ export class Coach {
       this.board = aid.board ?? null;
       return aid.line;
     }
-    if (unshared(m) && once('jobs', 24)) return ['Đông người thì chia khâu cho nhanh. Bấm ', ['J'], ', chọn Khách quen, rồi mỗi người nhận Làm hàng hoặc Chở hàng.'];
-    const customer = dealing(m, asked, hold);
-    if (customer) {
-      [this.signs, this.later] = [customer.sign ? [customer.sign] : [], 'regulars'];
-      return customer.line;
-    }
+    const wish = this.customer(m, asked, hold, once);
+    if (wish) return wish;
     const rest = rested(m);
     if (rest && once(`rest${rest.day}`, 20)) return rest.line;
     const job = t.orders.find((o) => o.story && o.id !== 'bridge' && o.id !== 'cart' && !kitOf(o.id).every((k) => bar.includes(k) || partDef(k).level > t.level));

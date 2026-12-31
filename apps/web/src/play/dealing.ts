@@ -54,8 +54,6 @@ export function shopping(m: Mirror, mat: MatId): Bag {
 /** Whether anybody has become a regular yet: from then on people know how it goes. */
 export const learnt = (m: Mirror): boolean => Object.values(m.town?.regulars ?? {}).some((r) => r.grade > 0);
 
-/** Whether the first customers still wait for something today. */
-export const busy = (m: Mirror): boolean => !!m.town && !learnt(m) && dueNow(m.town.regulars, gameDay(m.shown)).length > 0;
 /** Whether several are here, and nobody has said yet who does what. */
 export const unshared = (m: Mirror): boolean => m.players.size > 1 && !learnt(m) && Object.values(m.town?.regulars ?? {}).some((r) => r.on && !Object.values(r.jobs ?? {}).some(Boolean));
 

@@ -130,3 +130,15 @@ test('a bridge gets its pier before anything is carried over it, and one that br
   order.done = 1;
   expect(sees(made(1, 6, [...feet, ...deck]))).toMatchObject({ sign: '', later: '' });
 });
+
+test('whoever has just taken on a customer hears about that before anything else', () => {
+  const { m } = town();
+  const t = m.town!;
+  const c = new Coach({ touch: false }, way, terrain);
+  Object.assign(t, { done: [...t.done, 'boat'], stats: {}, bag: { riceball: 6 } });
+  const text = (now: number): string => c.say(m, [], now)?.flat().join('') ?? '';
+  expect(text(10)).not.toMatch(/Cô Ba/);
+  t.regulars = { hill: { on: true, grade: 0, days: 0, got: 0, day: -1 } };
+  expect(text(10.1)).toMatch(/^Cô Ba cần một thùng cơm nắm/);
+  expect(c.later).toBe('regulars');
+});
