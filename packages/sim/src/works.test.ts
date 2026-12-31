@@ -22,7 +22,7 @@ async function factory(road: 'belt' | 'wood' = 'belt'): Promise<Factory> {
   b.box('foundation', -3, 0, -1, 5, 0, 1);
   b.box('wood', 0, 1, -1, 0, 1, 0);
   const stove = b.put('stove', -2, 1, 0);
-  const packer = b.put('packer', 0, 2, 0, { dir: 0 });
+  const packer = b.put('packer', 0, 2, 0, { yaw: 1 });
   const fire = b.put('lever', -2, 1, 1);
   const packs = b.put('lever', 0, 2, -1);
   for (const x of [1, 2, 3]) b.put(road, x, 1, 0, { yaw: 1 });

@@ -1,10 +1,10 @@
 import { sizeOf } from './cargo';
 import type { Construct, Part } from './construct';
 import type { Game } from './game';
-import { CELL, DIRS } from './grid';
+import { CELL } from './grid';
 import { cook } from './lab';
 import type { Machine } from './machine';
-import { addScaled, dist } from './math';
+import { addScaled, dist, rotate, v3 } from './math';
 import { MATS, type MatId } from './materials';
 import { partDef } from './parts';
 import type { Player } from './players';
@@ -69,14 +69,14 @@ function run(g: Game, m: Machine, p: Part, takes: number, by: number, finish: ()
   g.note(0, 'info', `${partDef(p.kind).name}${m.con.name ? ` của ${m.con.name}` : ''} đang đợi: ${why.charAt(0).toLowerCase()}${why.slice(1)}`);
 }
 
-/** One crate out of the front. Nothing said while the last one still stands there: that is how a line waits. */
+/** One crate out of the front, the way a belt would run that is turned the same. Nothing said while the last one still stands there: that is how a line waits. */
 function crate(g: Game, m: Machine, p: Part): string | undefined {
   const w = g.world;
   const at = m.posOf(p);
   if (!p.good) return 'Chưa chọn món để đóng. Lại gần bấm E.';
   const place = marketAt(at);
   if (!g.sandbox && !(place && MARKETS[place].store)) return 'Kho chỉ với tới Bến Xưởng và Chợ Đêm.';
-  const out = addScaled(at, m.dirOf(p, DIRS[p.dir]), CELL / 2 + sizeOf({ kind: 'pack' }) + 0.03);
+  const out = addScaled(at, rotate(m.rotOf(p), v3(0, 0, 1)), CELL / 2 + sizeOf({ kind: 'pack' }) + 0.03);
   const items = [...w.items.values()];
   if (items.some((i) => dist(w.itemPos(i.id), out) < sizeOf(i) + sizeOf({ kind: 'pack' }))) return '';
   if (items.filter((i) => i.load).length >= MOST_PACKS) return 'Có quá nhiều thùng hàng bán ở ngoài.';

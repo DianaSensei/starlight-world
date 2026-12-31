@@ -12,6 +12,7 @@ import { chartPanel } from '../ui/chart';
 import { benchPanel, endingPanel, helpPanel, ordersPanel, palettePanel, reactorPanel, turnTo, type PanelHost } from '../ui/panels';
 import { plansPanel } from '../ui/plans';
 import { skyBox } from '../ui/sky';
+import { packerPanel } from '../ui/packer';
 import { stallPanel } from '../ui/stall';
 import { Talk } from '../ui/talk';
 import { ARCADE, asked, GIVEN, SERVER } from './doors';
@@ -52,7 +53,7 @@ import { clearGame, FINGERS, lastTown, loadGame, loadSettings, myKey, saveSettin
 import { atHome, codeOf, linkTo, Neighbours } from './where';
 
 
-type Panel = 'chart' | 'parts' | 'orders' | 'bag' | 'plans' | 'help' | 'bench' | 'reactor' | 'stove' | 'stall' | 'pause' | 'ending';
+type Panel = 'chart' | 'parts' | 'orders' | 'bag' | 'plans' | 'help' | 'bench' | 'reactor' | 'stove' | 'stall' | 'packer' | 'pause' | 'ending';
 
 /** Ties the world, the hands, the camera and the screens together. */
 export class App {
@@ -374,7 +375,7 @@ export class App {
     this.talk.close();
     this.lens.close();
     this.hud.chatter.shut();
-    const node = p === 'chart' ? chartPanel({ ...h, yaw: () => this.eye.yaw, ground: (x, z) => this.terrain.at(x, z), flag: { get: () => this.hud.flag, set: (f) => (this.hud.flag = f) } }) : p === 'parts' ? palettePanel(h) : p === 'orders' ? ordersPanel(h) : p === 'bag' ? bagPanel(h) : p === 'plans' ? plansPanel(h) : p === 'help' ? helpPanel(h) : p === 'bench' ? benchPanel(h) : p === 'reactor' || p === 'stove' ? reactorPanel(h, con, part, p === 'stove') : p === 'stall' ? stallPanel(h, con, part) : p === 'ending' ? endingPanel(h) : pausePanel({
+    const node = p === 'chart' ? chartPanel({ ...h, yaw: () => this.eye.yaw, ground: (x, z) => this.terrain.at(x, z), flag: { get: () => this.hud.flag, set: (f) => (this.hud.flag = f) } }) : p === 'parts' ? palettePanel(h) : p === 'orders' ? ordersPanel(h) : p === 'bag' ? bagPanel(h) : p === 'plans' ? plansPanel(h) : p === 'help' ? helpPanel(h) : p === 'bench' ? benchPanel(h) : p === 'reactor' || p === 'stove' ? reactorPanel(h, con, part, p === 'stove') : p === 'stall' ? stallPanel(h, con, part) : p === 'packer' ? packerPanel(h, con, part) : p === 'ending' ? endingPanel(h) : pausePanel({
       settings: this.settings, pace: this.stage.pace, apply: () => this.apply(), known: !!t, sandbox: !!t?.sandbox, sky: t?.sandbox ? skyBox(t, (c) => this.cmd(c)) : null, folk: t && this.link.online ? { m: this.mirror, code: this.town, link: linkTo(this.town, location, this.near.at), toast: this.panels.toast, send: (c) => this.cmd(c), out: (who) => this.link.send({ t: 'out', who }), visit: (who) => (this.closePanel(true), this.cmd({ c: 'visit', who })) } : null,
       bring: SERVER && t && this.link instanceof SoloLink ? { m: this.mirror, suggest: () => codeFor(this.settings.name), bring: (code) => this.bring(code) } : null,
       more: t && this.keys.touch ? ([['Hoàn tác', 'KeyZ'], ['Biểu cảm', 'KeyV'], ['Trò chuyện', 'Enter'], ['Trợ giúp', 'KeyH']] as const).map(([n, code]): [string, () => void] => [n, () => {
@@ -608,7 +609,7 @@ export class App {
     }
     if (hit?.t === 'person') return this.talk.open(this.mirror, hit.person);
     if (hit?.t === 'part' && (hit.part.kind === 'furnace' || hit.part.kind === 'stove')) return this.open(hit.part.kind === 'stove' ? 'stove' : 'reactor', hit.con.id, hit.part.id);
-    if (hit?.t === 'part' && hit.part.kind === 'stall') return this.open('stall', hit.con.id, hit.part.id);
+    if (hit?.t === 'part' && (hit.part.kind === 'stall' || hit.part.kind === 'packer')) return this.open(hit.part.kind, hit.con.id, hit.part.id);
     if (hit?.t === 'building') {
       if (hit.b.kind === 'board') return this.open('orders');
       if (hit.b.kind === 'photowall') {

@@ -10,7 +10,7 @@ const ARMS = 1.95;
 /** People are spoken to from further away. */
 const CALL = 2.9;
 /** Parts that E does something with. */
-const HANDY = new Set<PartKind>(['seat', 'lever', 'bell', 'memory', 'clamp', 'generator', 'icebox', 'furnace', 'stove', 'stall']);
+const HANDY = new Set<PartKind>(['seat', 'lever', 'bell', 'memory', 'clamp', 'generator', 'icebox', 'furnace', 'stove', 'stall', 'packer']);
 /** Works of the town that open something. */
 const OPENS = new Set<Building['kind']>(['board', 'bench', 'stall', 'portal', 'photowall', 'drum', 'scale']);
 /** What the thing in use is favoured by, so the choice does not flicker between two. */
