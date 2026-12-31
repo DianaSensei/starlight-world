@@ -43,7 +43,7 @@ export * from './sights';
 export * from './snaps';
 export * from './mates';
 export * from './flames';
-export { windOutlook } from './goals';
+export { SHY, windOutlook } from './goals';
 export * from './lanes';
 export * from './races';
 export * from './crags';

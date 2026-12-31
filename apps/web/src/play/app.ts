@@ -20,6 +20,7 @@ import { Riding } from './riding';
 import type { WorldView } from '../view/world';
 import { Finale } from './finale';
 import { Ahead } from './ahead';
+import { partFor } from './bridge';
 import { bring, codeFor } from './bring';
 import { Eye } from './camera';
 import { Coach } from './coach';
@@ -143,6 +144,8 @@ export class App {
     window.addEventListener('beforeunload', () => this.link.save());
     // No sound before the first touch, and a phone that slept has stopped it.
     window.addEventListener('pointerdown', () => this.mode === 'play' && this.sound.start());
+    // A finger anywhere takes the player back from the ending, and presses none of the buttons that are not seen then.
+    window.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch' && this.mode === 'play' && this.finale.skip()) e.stopPropagation(); }, true);
     // Another tab may be opened next: it finds the town as it is now.
     document.addEventListener('visibilitychange', () => (this.link.online ? stayIn(this.town) : this.link.save()));
     window.addEventListener('storage', () => this.link.check());
@@ -373,9 +376,11 @@ export class App {
     paint: { get: () => this.hands.paint, set: (n) => (this.hands.paint = n) },
     guide: { get: () => this.hud.guide, set: (id) => (this.hud.guide = id) },
     aimed: () => this.hands.nearestMachine(7, () => true),
+    look: (tab) => (turnTo('', tab), this.open('orders')),
+    film: () => (this.closePanel(false), this.finale.again()),
   };
   private open(p: Panel, con = 0, part = 0): void {
-    const h = Object.assign(this.panels, { m: this.mirror, touch: this.keys.touch });
+    const h = Object.assign(this.panels, { m: this.mirror, touch: this.keys.touch, missed: this.finale.missed, want: partFor(this.hands) });
     const t = this.mirror.town;
     // Before the town has answered there is nothing to look up, but there is a way out.
     if (!t && p !== 'pause') return;
@@ -660,6 +665,7 @@ export class App {
     const filming = this.finale.tour(this.panel === 'ending');
     const playing = this.mode === 'play' && !this.panel && !filming;
     this.ui.classList.toggle('film', filming);
+    this.ui.classList.toggle('dark', this.finale.dark(filming, dt));
     if (filming) this.lens.close();
     const looks = this.lens.on;
     this.ui.classList.toggle('lensed', looks);

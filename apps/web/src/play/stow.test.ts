@@ -233,7 +233,7 @@ test('a tub that lies on the floor beside a free box does not count as loaded', 
   expect(say().sign).toBe('Ôm thùng kem này');
   expect(say().line).toMatch(/^Thùng kem này nằm ngoài thùng giữ nhiệt.*cho lạnh \(1\/2\)\.$/);
   // Whoever sits at the wheel already is not told that all of it is loaded.
-  expect(say(con)).toEqual({ sign: 'Thùng kem này nằm ngoài', line: 'Khoan chạy đã. Bấm E rời thuyền, ôm thùng kem này cất vào thùng giữ nhiệt cho khỏi hỏng.' });
+  expect(say(con)).toEqual({ sign: 'Thùng kem này nằm ngoài', line: 'Khoan chạy đã. Bấm E rời thuyền, ôm thùng kem này cất vào thùng giữ nhiệt cho lạnh.' });
   // And whoever means to go is told what they leave behind.
   now += 20;
   expect(say(con).line).toMatch(/^Mới cất 1\/2 thùng kem vào thùng giữ nhiệt, 1 thùng kem còn nằm ngoài\. Bấm E rời thuyền/);

@@ -4,7 +4,9 @@ import type { Tag } from '../ui/hud';
 import { partPose } from '../view/machines';
 import { crossing, HIGH, ROW, signAt, span, take, type Aid, type Asked, type Board, type Crossing, type Foot, type Lead, type Line } from './bridge';
 import { Carting, type Hold } from './carting';
+import { Ghosting } from './ghosting';
 import { hoisting } from './hoisting';
+import { Lifting } from './lifting';
 import { lighting } from './lighting';
 import { powering } from './powering';
 import { TRIPS } from './trips';
@@ -46,7 +48,7 @@ export class Coach {
   /** It broke, so whoever has been over it needs to hear about it once more. */
   private again = false;
   private sag = new Slowly<Part | null>();
-  private readonly trips: readonly (readonly [string, Carting])[];
+  private readonly trips: readonly (readonly [string, Carting | Ghosting | Lifting])[];
   /** Since when it swims and last stood on its feet, how often it has come out by the sign, and where that points. */
   private wet = 0;
   private stood = 0;
@@ -57,7 +59,7 @@ export class Coach {
   private readonly since = new Map<string, number>();
 
   constructor(private readonly keys: { readonly touch: boolean }, private readonly way: Ashore, private readonly terrain: Terrain) {
-    this.trips = TRIPS.map((t) => [t.order, new Carting(terrain, t)]);
+    this.trips = [...TRIPS.map((t) => [t.order, new Carting(terrain, t)] as const), ['ghost', new Ghosting(terrain)], ['great', new Lifting(terrain)]];
   }
 
   say(m: Mirror, bar: readonly (PartKind | null)[], time: number, hold: Hold = { tool: { t: 'none' }, pulls: false }): Line | null {

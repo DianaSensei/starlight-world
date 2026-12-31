@@ -1,6 +1,6 @@
 import type { ConView, Mirror } from '@starlight/net';
 import {
-  bagText, CATEGORY_NAMES, FINDS, FLAME_STEP, LIFT_LIMIT, LIFT_STRONG, FLAMES, folkByName, FOODS, haulLimit, HEATS, kgOf, kitOf, lack, MAT_IDS, MATS, PAINTS, PART_KINDS, partDef, PLACE_NAMES, priceOf, REACTIONS, ROD, SEASONS, STORY, STOVE_HEATS,
+  bagText, CATEGORY_NAMES, FINDS, FLAME_STEP, LIFT_LIMIT, LIFT_STRONG, FLAMES, folkByName, FOODS, haulLimit, HEATS, kgOf, kitOf, lack, MAT_IDS, MATS, PAINTS, PART_KINDS, partDef, PLACE_NAMES, priceOf, RACES, REACTIONS, ROD, SEASONS, STORY, STOVE_HEATS,
   type Bag, type Blueprint, type Category, type Command, type HeatId, type MatId, type PartKind, type TownState,
 } from '@starlight/sim';
 import type { Smear } from '../play/hands';
@@ -36,6 +36,13 @@ export interface PanelHost {
   guide: { get(): string; set(id: string): void };
   /** Machine under the reticle or closest to the player. */
   aimed(): ConView | null;
+  /** The part that the signs ask for now. */
+  want?: PartKind;
+  /** Opens the book of the town there. */
+  look(tab: Tab): void;
+  /** Shows how the great lantern was lit, to whoever was too far away. */
+  missed?: boolean;
+  film(): void;
 }
 const faceOf = (who: string): HTMLElement => beanFace(PAINTS[folkByName(who)?.color ?? 4]);
 export const frame = (title: string, head: Node | null, body: Node, close: () => void): HTMLElement => el('div.panel', el('header', el('h2', title), head, el('button.quiet', { onclick: close }, 'Đóng', el('span.esc', ' (Esc)'))), body);
@@ -55,6 +62,8 @@ export function palettePanel(h: PanelHost): HTMLElement {
   const tabs = el('div.tabs');
   const paints = el('div.paints');
   let over: PartKind | null = null;
+  const { want } = h;
+  if (want) category = partDef(want).cat;
   const tell = (k: PartKind): void => {
     over = k;
     const d = partDef(k);
@@ -74,9 +83,9 @@ export function palettePanel(h: PanelHost): HTMLElement {
     fill(grid, ...list.map((k) => {
       const d = partDef(k);
       const locked = !h.m.town!.sandbox && d.level > h.m.town!.level;
-      return el(`button.cell${locked ? '.off' : ''}`, { onpointerenter: () => !h.touch && tell(k), onfocus: () => !h.touch && tell(k), onclick: () => (h.touch && over !== k ? tell(k) : locked ? h.toast('bad', `${d.name} mở ở phố cấp ${d.level}. Làm thêm đơn chính để lên cấp.`) : (h.pickPart(k), h.close())) }, icon(k), d.name, locked && el('span.lock', `Cấp ${d.level}`));
+      return el(`button.cell${locked ? '.off' : ''}${k === want ? '.on' : ''}`, { onpointerenter: () => !h.touch && tell(k), onfocus: () => !h.touch && tell(k), onclick: () => (h.touch && over !== k ? tell(k) : locked ? h.toast('bad', `${d.name} mở ở phố cấp ${d.level}. Làm thêm đơn chính để lên cấp.`) : (h.pickPart(k), h.close())) }, icon(k), d.name, locked ? el('span.lock', `Cấp ${d.level}`) : k === want && el('span.lock', 'Đang cần'));
     }));
-    tell(list[0]);
+    tell(list.find((k) => k === want) ?? list[0]);
   };
   const drawPaints = (): void => fill(paints, el('span.soft', 'Màu sơn'), el(`button.auto${h.paint.get() < 0 ? '.on' : ''}`, { onclick: () => { h.paint.set(-1); drawPaints(); } }, 'Tự chọn'), ...PAINTS.map((c, i) => el(`button${h.paint.get() === i ? '.on' : ''}`, { style: { background: c }, 'aria-label': `Màu ${i + 1}`, onclick: () => { h.paint.set(i); drawPaints(); } })), el('button.auto', { onclick: () => { h.brush('paint'); h.close(); } }, 'Sơn lại đồ đã xây'));
   draw();
@@ -98,11 +107,12 @@ function kitRow(h: PanelHost, t: TownState, kit: readonly PartKind[]): HTMLEleme
   return el('div.kit', el('div.kinds', ...open.map((k) => el('span', { title: partDef(k).name }, icon(k), partDef(k).name))), el('button', { onclick: () => { h.lineUp(open); h.close(); } }, 'Xếp vào ô nhanh'));
 }
 
-let book: 'orders' | 'daily' | 'records' | 'finds' | 'album' = 'orders';
+type Tab = 'orders' | 'daily' | 'records' | 'finds' | 'album';
+let book: Tab = 'orders';
 let mark = '';
-/** Opens the book at a page of discoveries the next time it is shown. */
-export const turnTo = (page: string): void => {
-  book = 'finds';
+/** Opens the book there the next time it is shown, or at a page of discoveries. */
+export const turnTo = (page: string, tab: Tab = 'finds'): void => {
+  book = tab;
   mark = page;
 };
 export function ordersPanel(h: PanelHost): HTMLElement {
@@ -233,7 +243,15 @@ export function helpPanel(h: PanelHost): HTMLElement {
 }
 
 export function endingPanel(h: PanelHost): HTMLElement {
-  const s = h.m.town!.stats;
-  const stat = (n: number, t: string): HTMLElement => el('div', el('b.num', num(n)), t);
-  return el('div.panel.ending', el('h2', 'Đèn Lớn đã sáng'), el('div.list', { style: { justifyItems: 'center' } }, el('p', { style: { maxWidth: '560px', fontSize: '18px' } }, 'Cả quần đảo thấy ánh đèn từ Đảo Mây. Bão qua rồi, đường đã nối lại, và mọi thứ bạn xây vẫn còn đó.'), el('div.stats', stat(s.delivered, 'món đã giao'), stat(s.placed, 'linh kiện đã đặt'), stat(s.earned, 'Xu kiếm được'), s.toss ? stat(s.toss, 'mét, cú ném đậu xa nhất') : null), el('p.soft', 'Phố vẫn mở: còn việc vặt mỗi ngày, còn máy chưa ai nghĩ ra.'), el('button.go', { onclick: h.close }, 'Chơi tiếp')));
+  const t = h.m.town!;
+  const s = t.stats;
+  const stat = (n: number, what: string): HTMLElement => el('div', el('b.num', num(n)), what);
+  // What there is to come back for, with how far they are.
+  const next = (tab: Tab, what: string, n: number, all: number): HTMLElement => el('button', { onclick: () => h.look(tab) }, `${what} `, el('span.num', `${n}/${all}`));
+  return el('div.panel.ending', el('h2', 'Đèn Lớn đã sáng'), el('div.list', { style: { justifyItems: 'center' } },
+    el('p', { style: { maxWidth: '560px', fontSize: '18px' } }, 'Cả quần đảo thấy ánh đèn từ Đảo Mây. Bão qua rồi, đường đã nối lại, và mọi thứ bạn xây vẫn còn đó.'),
+    el('div.stats', stat(s.delivered, 'món đã giao'), stat(s.placed, 'linh kiện đã đặt'), stat(s.earned, 'Xu kiếm được'), s.toss ? stat(s.toss, 'mét, cú ném đậu xa nhất') : null),
+    el('p.soft', 'Phố vẫn mở. Còn mấy việc để dành cho hôm sau:'),
+    el('div.tabs', next('daily', 'Đề hôm nay', briefsDone(t), 3), next('records', 'Đường đua', RACES.filter((r) => t.best[r.id]).length, RACES.length), next('finds', 'Khám phá', findsDone(t), FINDS.length)),
+    el('div.row2', h.missed ? el('button', { onclick: h.film }, 'Xem Đèn Lớn sáng') : null, el('button.go', { onclick: h.close }, 'Chơi tiếp'))));
 }

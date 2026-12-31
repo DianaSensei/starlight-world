@@ -20,8 +20,10 @@ export interface Board {
   con: number;
   load: ReadonlySet<number>;
 }
-/** A place on the ground where something is to be built: the drawing that is meant, none for a foundation, and how many quarters it is turned there, for a way out. `exact`: half a metre beside it, or turned another way, it would be of no use. `wet`: on dry land it would be of no use. */
-export type Foot = Vec & { plan?: PresetId; yaw?: number; exact?: true; wet?: true };
+/** A place on the ground where something is to be built: the drawing that is meant, or the part, none for a foundation, and how many quarters it is turned there, for a way out. `exact`: half a metre beside it, or turned another way, it would be of no use. `wet`: on dry land it would be of no use. */
+export type Foot = Vec & { plan?: PresetId; part?: PartKind; yaw?: number; exact?: true; wet?: true };
+/** The part that has to be in the hand for what is asked for, if it is one. */
+export const partFor = ({ lead, foot }: { lead?: Lead | null; foot?: Foot | null }): PartKind | undefined => (foot ? (foot.plan ? undefined : (foot.part ?? 'foundation')) : lead ? 'wood' : undefined);
 /** What to do next, where, and the pull that does it. */
 export interface Aid {
   line: Line;
@@ -87,8 +89,9 @@ export interface Asked {
   held?: PartKind;
   touch: boolean;
 }
+const TAKES = { wood: 'khối gỗ', foundation: 'móng đá', beacon: 'cờ hiệu' } as const;
 /** How to get it into the hand. Not a word when it is there already: the same key puts it away again. */
-export const take = ({ key, held }: Asked, k: 'wood' | 'foundation'): Line => (held === k ? [] : ['Bấm ', [key(k)], k === 'wood' ? ' cầm khối gỗ. ' : ' cầm móng đá. ']);
+export const take = ({ key, held }: Asked, k: keyof typeof TAKES): Line => (held === k ? [] : ['Bấm ', [key(k)], ` cầm ${TAKES[k]}. `]);
 export const dragOf = (touch: boolean): string => (touch ? 'giữ nút Đặt rồi kéo' : 'giữ chuột trái rồi kéo');
 
 /** Where a foundation goes for that sign: on the ground at the edge of the bank. */

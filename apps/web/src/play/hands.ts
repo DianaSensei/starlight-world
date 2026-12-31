@@ -481,8 +481,8 @@ export class Hands {
   }
   /** The place on a bank the coach points at. A touch above it the look ends out of reach, and the stone would come down at the feet, beside the first one. */
   private footed(kind: PartKind): Extract<Hit, { t: 'ground' }> | null {
-    const hit = kind === 'foundation' ? this.asked() : null;
-    const p = hit && gridCentre(Math.floor(hit.at.x / CELL), Math.round(hit.at.y / CELL) - 1, Math.floor(hit.at.z / CELL));
+    const hit = kind === (this.foot?.part ?? 'foundation') ? this.asked() : null;
+    const p = hit && gridCentre(Math.floor(hit.at.x / CELL), Math.round(hit.at.y / CELL) - (kind === 'foundation' ? 1 : 0), Math.floor(hit.at.z / CELL));
     return p && !this.away(p) && !taken(this.m, this.view.nodes, p) ? hit : null;
   }
   /** The place that is asked for, when the reticle is close to it and the hands hold what belongs there: the drawing of that name, or a foundation. A turn of the wheel only takes a drawing off it that would do elsewhere, too. */
@@ -688,6 +688,9 @@ export class Hands {
           this.tip = { title: 'Thùng giữ nhiệt', lines: [], keys: [], bad: 'Thùng nào cũng có hàng rồi' };
           this.cmd = null;
         }
+        // A clamp that holds something, or is on a wire, is only in the way.
+      } else if (it && !this.winding && hit?.t === 'part' && hit.part.kind === 'clamp' && this.toHold(hit.con, hit.part, name, sizeOf(it))) {
+        return;
       } else if (it?.load && hit?.t === 'part' && hit.part.kind === 'stall') {
         this.tip = { title: 'Quầy hàng', lines: [`${name}, ${it.load.n} phần`], keys: [['E', 'Xếp lên quầy']] };
         this.cmd = { c: 'use', con: hit.con.id, part: hit.part.id };

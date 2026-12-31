@@ -8,6 +8,15 @@ const G = 9.81;
 const SWING = 0.07;
 /** Lean for each m/s it is too fast with nobody pushing the stick, rad. */
 const BRAKES = 0.2;
+/** A tap on the stick moves the spot the machine stays over: by so many metres for each second of it, and never further ahead than LEAD, m. */
+const NUDGE = 5;
+const LEAD = 1.6;
+/** Slower than this it hovers, and as long as it is not faster than that after a push it was only a tap, m/s. */
+const HOVERS = 0.8;
+const TAPPED = 1.5;
+
+/** What is left of the way to a tapped spot so that it is no further ahead than LEAD, as a share. */
+const reach = (to: Vec): number => Math.min(1, LEAD / Math.max(Math.hypot(to.x, to.z), 1e-3));
 
 /** Solves a 3x3 system by Cramer's rule. */
 function solve3(m: number[], b: number[]): [number, number, number] {
@@ -35,15 +44,26 @@ export class FlightComputer {
   private give = 1;
   /** Spot it stays over while nobody pushes the stick. */
   private spot?: Vec;
+  /** Where the push on the stick points to, if it turns out to be only a tap. */
+  private tapped?: Vec;
 
   /** Ground speed to aim for: where the stick points, or back to the spot it was left over. */
-  private steer(c: Controls, com: Vec, v: Vec, fw: Vec, goods?: Vec): Vec {
+  private steer(c: Controls, com: Vec, v: Vec, fw: Vec, dt: number, goods?: Vec): Vec {
+    const speed = Math.hypot(v.x, v.z);
+    const slow = speed < HOVERS;
     if (Math.abs(c.fwd) > 0.1) {
+      const from = this.tapped ?? this.spot ?? (slow ? v3(com.x, 0, com.z) : undefined);
+      const to = from && sub(addScaled(from, fw, c.fwd * NUDGE * dt), com);
+      // Once it has passed that itself the push is no tap: it would come back for it.
+      this.tapped = to && speed < TAPPED && dot(to, fw) * c.fwd > 0 ? v3(com.x + to.x * reach(to), 0, com.z + to.z * reach(to)) : undefined;
       this.spot = undefined;
       return scale(fw, c.fwd * 9);
     }
+    // A heavy machine has hardly begun to lean when a tap is over: it still goes where that pointed.
+    if (this.tapped) this.spot = this.tapped;
+    this.tapped = undefined;
     if (goods) this.spot = v3(com.x + goods.x, 0, com.z + goods.z);
-    else if (!this.spot && Math.hypot(v.x, v.z) < 0.8) this.spot = v3(com.x, 0, com.z);
+    else if (!this.spot && slow) this.spot = v3(com.x, 0, com.z);
     if (!this.spot) return v3();
     const back = v3(this.spot.x - com.x, 0, this.spot.z - com.z);
     const far = Math.hypot(back.x, back.z);
@@ -53,7 +73,7 @@ export class FlightComputer {
   }
 
   /** Shares lift between upward fans like a real multicopter: total thrust and tilt torque at the same time. */
-  fly(m: Machine, up: Part[], c: Controls, body: Body): void {
+  fly(m: Machine, up: Part[], c: Controls, body: Body, dt: number): void {
     const v = body.linvel();
     const w = body.angvel();
     const q = body.rotation();
@@ -66,6 +86,7 @@ export class FlightComputer {
       this.lean = v3();
       this.give = 0;
       this.spot = undefined;
+      this.tapped = undefined;
       return;
     }
     let com = v3();
@@ -91,7 +112,7 @@ export class FlightComputer {
     const fw = norm(v3(f.x, 0, f.z));
     const rt = v3(-fw.z, 0, fw.x);
     // Lean to reach the asked ground speed, and lean back to stop.
-    const go = this.steer(c, com, v, fw, goods);
+    const go = this.steer(c, com, v, fw, dt, goods);
     const miss = dot(go, fw) - dot(v, fw);
     const sideV = dot(v, rt) - dot(go, rt);
     // Slow part of the lean: learns to stand against a steady wind.

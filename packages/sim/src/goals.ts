@@ -8,6 +8,10 @@ import { hourAt, turbineWatts } from './terrain';
 import { DEPOTS, inField, ZONES } from './town';
 import { daylight, type Climate } from './weather';
 
+/** Goods that are to come alone are not taken in with somebody this near, m, and that is said so often, s. */
+export const SHY = 25;
+const SAYS = 12;
+
 function good(it: Cargo): boolean {
   const d = cargoDef(it.kind);
   return !it.broken && (d.min === undefined || it.temp >= d.min) && (d.max === undefined || d.fragile !== undefined || it.temp <= d.max);
@@ -66,10 +70,12 @@ function checkDelivery(g: Game, a: ActiveOrder, dt: number): void {
     // One trip: nothing is taken in before everything is there.
     if (rule === 'trip' && a.items.some((i) => (g.settle.get(i) ?? 0) < 0.5)) continue;
     if (a.def.unmanned) {
-      const close = [...w.players.values()].find((pl) => dist(pl.body.translation(), p) < 25);
-      if (close) {
-        g.settle.set(id, -1e9);
-        g.note(0, 'bad', 'Có đậu đứng quá gần. Đơn này phải tự tới nơi.');
+      // They are, as soon as everybody has gone.
+      if ([...w.players.values()].some((pl) => dist(pl.body.translation(), p) < SHY)) {
+        if (w.time - (a.shy ?? -SAYS) >= SAYS) {
+          a.shy = w.time;
+          g.note(0, 'bad', `Có đậu đứng quá gần. Ra xa ${SHY} m thì khách mới nhận.`);
+        }
         continue;
       }
     }
