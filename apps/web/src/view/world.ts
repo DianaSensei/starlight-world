@@ -50,6 +50,7 @@ import { dotAhead, drawAim, drawBelow, drawPings, drawPlaces, layPlaces, type Pi
 import { Pops, ZIP } from './pops';
 import { PrintView } from './prints';
 import { DressView } from './dress';
+import { taleOf } from './garden';
 import { DragonView } from './dragon';
 import { AnglingView } from './angling';
 import type { OwnRod } from './rod';
@@ -274,6 +275,7 @@ export class WorldView {
     const cheer = (p: { x: number; z: number }): boolean => this.cheers.some((c) => Math.hypot(c.at.x - p.x, c.at.z - p.z) < 30) || this.dragon.greets(p);
     // Best friends put a lantern of their own up.
     const lit = m.town ? [...m.town.done, ...m.town.found.filter((f) => f.startsWith('pal'))] : [];
+    this.town.hearts = taleOf(m).hearts;
     this.town.draw(dyn, lit, dt, time, stage.sky.state.night, eye, own, spots, this.wake, cheer, m.sky.rain > 0.2, m.sky.season[3] > 0.5);
     this.lighthouse.draw(dyn, m.town?.lamp, eye, time, dt, stage.sky.state.night, Math.max(seasons.weather.rain * 0.6, seasons.weather.gloom), spots);
     drawHearths(dyn, stage, time, stage.sky.state.night, eye, spots);
