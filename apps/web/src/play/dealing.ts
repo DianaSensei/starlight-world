@@ -1,5 +1,5 @@
 import type { Mirror, PlayerView } from '@starlight/net';
-import { bagText, DEPOTS, dueNow, gameDay, HEATS, lack, marketAt, MARKETS, MATS, PACK, partDef, PLACE_NAMES, put, REACTIONS, REGULARS, stepOf, STOVE_HEATS, ZONES, type Bag, type Job, type MatId, type Reaction, type Vec } from '@starlight/sim';
+import { bagText, DEPOTS, dueNow, gameDay, HEATS, lack, marketAt, MARKETS, MATS, PACK, partDef, PLACE_NAMES, put, REACTIONS, REGULARS, stepOf, STOVE_HEATS, wants, ZONES, type Bag, type Job, type MatId, type Reaction, type Vec } from '@starlight/sim';
 import { partPose } from '../view/machines';
 import { HIGH, signAt, type Aid, type Asked, type Line } from './bridge';
 import type { Hold } from './carting';
@@ -35,6 +35,37 @@ export function toCook(mat: MatId, n: number, bag: Bag): Step | null {
     if (first) return first;
   }
   return { r, times, heat: heat.name, lack: less };
+}
+
+/** So much of one thing goes into the pot at the most, and so many helpings at once. */
+export const POT = 30;
+const HELPINGS = 10;
+/** What a customer waits for that a stove makes: the dish to cook for it now, null once there is a crate full of it, and all that goes into the pot at once. */
+export interface Dish {
+  who: string;
+  mat: MatId;
+  next: Step | null;
+  pot: Bag;
+}
+/** The dishes of today, those of the nearest customers first. One that two of them want is there once. */
+export function dishes(m: Mirror): Dish[] {
+  const t = m.town;
+  const me = m.players.get(m.you)?.track.p;
+  if (!t || t.sandbox || !me) return [];
+  const day = gameDay(m.shown);
+  const done = new Set<MatId>();
+  return Object.entries(t.regulars).filter(([, r]) => r.on).sort(([a], [b]) => flat(ZONES[a], me) - flat(ZONES[b], me)).flatMap(([place, r]) => {
+    const { mat } = stepOf(place, r.grade);
+    // Machines that are to serve somebody need a crate to start with, whatever they have had today.
+    const left = Math.max(wants(place, r, day), r.auto ? 1 : 0);
+    if (done.has(mat) || [...m.items.values()].filter((i) => i.load?.mat === mat).length >= left) return [];
+    const next = toCook(mat, PACK, t.bag);
+    if (!next && ((t.bag[mat] ?? 0) < PACK || !REACTIONS.some((x) => x.food && x.out[mat]))) return [];
+    done.add(mat);
+    const pot: Bag = {};
+    if (next) put(pot, next.r.in, Math.min(next.times, HELPINGS, Math.floor(POT / Math.max(...Object.values(next.r.in)))));
+    return [{ who: REGULARS[place].who, mat, next, pot }];
+  });
 }
 
 const stovesOf = (m: Mirror): Vec[] => [...m.cons.values()].flatMap((c) => c.parts.filter((p) => p.kind === 'stove').map((p) => partPose(c, p).p));
@@ -123,5 +154,5 @@ export function cooking(m: Mirror, mat: MatId, who: string, { me, touch, key }: 
   }
   const s = stoves[0];
   const dish = next.r.name;
-  return { sign: signAt(`Nấu ${dish.toLowerCase()}`, s.x, s.y + HIGH, s.z), line: flat(s, me) > COOKS ? [`Đủ nguyên liệu rồi. Tới bếp nấu ${next.times} mẻ ${dish.toLowerCase()}.`] : [...(touch ? ['Nhìn vào bếp, chạm Nấu ăn'] : ['Bấm ', ['E'], ' vào bếp']) as Line, `, cho ${bagText(next.r.in)} vào nồi, chọn ${next.heat} rồi bấm Nấu${next.times > 1 ? ` ${next.times} lần` : ''}.`] };
+  return { sign: signAt(`Nấu ${dish.toLowerCase()}`, s.x, s.y + HIGH, s.z), line: flat(s, me) > COOKS ? [`Đủ nguyên liệu rồi. Tới bếp nấu ${next.times} mẻ ${dish.toLowerCase()}.`] : [...(touch ? ['Nhìn vào bếp, chạm Nấu ăn, chạm Cho vào nồi rồi chạm Nấu.'] : ['Bấm ', ['E'], ' vào bếp, bấm Cho vào nồi rồi bấm Nấu.']) as Line] };
 }

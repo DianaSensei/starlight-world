@@ -1,10 +1,11 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { bagText, Builder, DAY_SECONDS, lack, norm, PACK, sub, v3, ZONES, type PartKind } from '@starlight/sim';
+import type { Mirror } from '@starlight/net';
+import { bagText, Builder, DAY_SECONDS, lack, norm, PACK, REGULARS, sub, v3, ZONES, type Bag, type MatId, type PartKind } from '@starlight/sim';
 import { beforeAll, expect, test } from 'vitest';
 import { partPose } from '../view/machines';
 import type { WorldView } from '../view/world';
 import type { Eye } from './camera';
-import { dealing, rested, shopping, toCook, unshared } from './dealing';
+import { dealing, dishes, POT, rested, shopping, toCook, unshared } from './dealing';
 import { town, words } from './follower';
 import { Hands } from './hands';
 
@@ -52,7 +53,12 @@ test('whoever only follows the words gets the first customer what is wanted, two
       else if (/vào bếp/.test(text)) {
         const [con, part] = [...an.m.cons.values()].flatMap((c) => c.parts.filter((p) => p.kind === 'stove').map((p) => [c, p] as const))[0];
         expect(partPose(con, part).p).toBeTruthy();
-        expect(t.cmd(an, { c: 'mix', con: con.id, part: part.id, mix: { rice: 2, water: 1 }, heat: 'boil' })).toEqual([]);
+        // The panel names them and has all of it ready to go in at once.
+        const [dish, ...more] = dishes(an.m);
+        expect(more).toEqual([]);
+        expect(dish).toMatchObject({ who: 'Cô Ba', mat: 'riceball', next: { heat: 'Đun sôi' } });
+        expect(t.cmd(an, { c: 'mix', con: con.id, part: part.id, mix: dish.pot, heat: 'boil' })).toEqual([]);
+        expect(dishes(an.m)).toEqual([{ who: 'Cô Ba', mat: 'riceball', next: null, pot: {} }]);
       } else if (/bấm Đóng thùng/.test(text)) expect(t.cmd(an, { c: 'crate', mat: 'riceball' })).toEqual([]);
       else if (/ôm thùng/.test(text)) expect(t.cmd(an, { c: 'grab', item: [...an.m.items.values()].find((i) => i.load)!.id })).toEqual([]);
       else if (/^Ôm tới/.test(text)) {
@@ -65,11 +71,10 @@ test('whoever only follows the words gets the first customer what is wanted, two
   };
   day();
   expect(g.regulars.hill).toMatchObject({ days: 1, got: 1, grade: 0 });
-  expect(said.filter((x) => !/Nấu [2-9] lần/.test(x) || /Nấu 5 lần/.test(x))).toEqual([
+  expect(said).toEqual([
     'Cô Ba cần một thùng cơm nắm, tức 10 món. Bấm J, chọn Khách quen rồi bấm Mua đủ: 10 gạo, 5 nước ngọt, 5 gỗ, 2 đá, 1 sắt.',
     'Chưa có bếp. Bấm Q, chọn Bếp nấu trong mục Tủ, bếp, chế biến rồi đặt xuống đất.',
-    'Bấm E vào bếp, cho 2 gạo, 1 nước ngọt vào nồi, chọn Đun sôi rồi bấm Nấu 5 lần.',
-    'Bấm E vào bếp, cho 2 gạo, 1 nước ngọt vào nồi, chọn Đun sôi rồi bấm Nấu.',
+    'Bấm E vào bếp, bấm Cho vào nồi rồi bấm Nấu.',
     'Đủ 10 cơm nắm rồi. Bấm J, chọn Khách quen rồi bấm Đóng thùng.',
     'Bấm E để ôm thùng cơm nắm, đặt lên sàn xe, thuyền hay máy bay rồi chở tới Đồi Gió.',
     'Ôm tới vòng sáng của Cô Ba ở Đồi Gió rồi đặt xuống. Đường xa thì đặt lên sàn xe hoặc thuyền mà chở.',
@@ -158,4 +163,29 @@ test('whoever has put down a stove has the hands free to use it, and goes on bui
   expect(hands.startled(5.1)).toBe(true);
   expect(puts('packer', 3)).toBe('none');
   t.game.world.dispose();
+});
+
+test('the pot: what the customers of today wait for, the nearest first, with all that goes in at once', () => {
+  const mirror = (bag: Bag, regulars: object, more: object = {}): Mirror => ({ shown: 0, you: 1, players: new Map([[1, { track: { p: v3(ZONES.hill.x, ZONES.hill.y, ZONES.hill.z) } }]]), items: new Map(), town: { bag, regulars, ...more } }) as unknown as Mirror;
+  const on = (grade = 0, more: object = {}) => ({ on: true, grade, days: 0, got: 0, day: 0, ...more });
+  expect(dishes(mirror({}, {}))).toEqual([]);
+  expect(dishes(mirror({}, { hill: { ...on(), on: false } }))).toEqual([]);
+  // A dish that two of them want is there once, for the nearer one.
+  expect(dishes(mirror({}, { village: on(), hill: on() })).map((d) => [d.who, d.mat, d.pot])).toEqual([['Cô Ba', 'riceball', { rice: 10, water: 5 }]]);
+  expect(dishes(mirror({ riceball: 6 }, { hill: on() }))[0].pot).toEqual({ rice: 4, water: 2 });
+  // Enough for a crate: it only has to be packed.
+  expect(dishes(mirror({ riceball: PACK }, { hill: on() }))).toEqual([{ who: 'Cô Ba', mat: 'riceball', next: null, pot: {} }]);
+  // Enough for today, unless machines are to start with a crate.
+  expect(dishes(mirror({}, { hill: on(0, { got: 1 }) }))).toEqual([]);
+  expect(dishes(mirror({}, { hill: on(0, { got: 1, auto: true }) }))).toHaveLength(1);
+  expect(dishes(mirror({}, { hill: on() }, { sandbox: true }))).toEqual([]);
+  // Whatever anybody wants fits into the pot, and is what the stove takes.
+  for (const [place, def] of Object.entries(REGULARS)) def.steps.forEach((s, grade) => {
+    for (const { next, pot } of dishes(mirror({}, { [place]: on(grade) }))) {
+      const times = (Object.keys(pot) as MatId[]).map((k) => pot[k]! / next!.r.in[k]!);
+      expect(new Set(times).size, s.mat).toBe(1);
+      expect(times[0], s.mat).toBeGreaterThanOrEqual(1);
+      expect(Math.max(...Object.values(pot)), s.mat).toBeLessThanOrEqual(POT);
+    }
+  });
 });

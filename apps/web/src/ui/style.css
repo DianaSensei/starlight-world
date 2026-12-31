@@ -425,8 +425,8 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .steps i { width: 22px; height: 7px; border-radius: 4px; background: #34386f; }
 .steps i.on { background: var(--lamp); }
 .card .todo { margin-top: 8px; font-size: 14px; }
-.todo button { flex: none; white-space: nowrap; }
-.todo .xu { color: inherit; }
+.todo button, .pot button { flex: none; white-space: nowrap; }
+.todo .xu, .pot .xu { color: inherit; }
 .jobs { display: flex; gap: 8px; margin: 8px 0 4px; }
 .jobs button { flex: 1; display: flex; justify-content: space-between; gap: 8px; }
 .jobs button span { color: var(--soft); font-weight: 500; }
@@ -562,7 +562,7 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .mood { font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: #3a3f78; color: var(--soft); margin-left: 4px; }
 .mood.hot { background: var(--lamp); color: var(--deep); }
 .mood.ok { background: var(--jade); color: var(--deep); }
-.card.here { outline: 2px solid var(--lamp); }
+.card.here { outline: 2px solid var(--lamp); outline-offset: -2px; }
 .heats { display: grid; gap: 5px; }
 #ui .heats button { text-align: left; display: flex; justify-content: space-between; gap: 10px; }
 #ui :is(.heats, .cost, .jobs) button.on { background: #b4512c; }
