@@ -12,7 +12,11 @@ export function offer(m: Mirror, tip: Tip, cost: Bag): void {
   const short = lack(t.bag, cost);
   const price = priceOf(short);
   if (!price) return;
-  if (price > t.xu) return void tip.lines.push(`Mua đủ hết ${price} Xu, bạn có ${Math.floor(t.xu)}`);
+  if (price > t.xu) {
+    tip.dear = !!tip.bad;
+    tip.lines.push(`Mua đủ hết ${price} Xu, bạn có ${Math.floor(t.xu)}`);
+    return;
+  }
   tip.short = short;
   tip.keys.unshift(['M', `Mua đủ, ${price} Xu`]);
 }

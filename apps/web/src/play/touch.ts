@@ -4,9 +4,10 @@ import { PINCH } from './scroll';
 
 /** Keys shown in tips, and the key they stand for. */
 const CODES: Record<string, string> = { E: 'KeyE', 'Giữ E': 'KeyE', R: 'KeyR', G: 'KeyG', T: 'KeyT', M: 'KeyM', F: 'KeyF', X: 'KeyX', Y: 'KeyY', Z: 'KeyZ', K: 'KeyK', V: 'KeyV', O: 'KeyO', I: 'KeyI', 'Giữ T': 'KeyT', Space: 'Space', '1': 'Digit1', '2': 'Digit2' };
-const MENU: [code: string, name: string][] = [['KeyQ', 'Linh kiện'], ['KeyB', 'Bản vẽ'], ['Tab', 'Túi'], ['KeyJ', 'Đơn'], ['KeyX', 'Nối'], ['KeyM', 'Bản đồ'], ['KeyU', 'Thừng'], ['KeyL', 'Chỉ'], ['KeyO', 'Máy ảnh'], ['KeyI', 'Câu cá'], ['Enter', 'Trò chuyện'], ['Escape', 'Dừng']];
+/** `Chart`: M also buys what a drawing lacks, which has a button of its own. */
+const MENU: [code: string, name: string][] = [['KeyQ', 'Linh kiện'], ['KeyB', 'Bản vẽ'], ['Tab', 'Túi'], ['KeyJ', 'Đơn'], ['KeyX', 'Nối'], ['Chart', 'Bản đồ'], ['KeyU', 'Thừng'], ['KeyL', 'Chỉ'], ['KeyO', 'Máy ảnh'], ['KeyI', 'Câu cá'], ['Enter', 'Trò chuyện'], ['Escape', 'Dừng']];
 /** The row is full, so these are pictures. */
-const PICTURES: Record<string, string> = { KeyO: 'j_snap', KeyI: 'c_bob', KeyM: 'j_isle' };
+const PICTURES: Record<string, string> = { KeyO: 'j_snap', KeyI: 'c_bob', Chart: 'j_isle' };
 /** A speech bubble with three dots in it. */
 const WORDS = '<svg viewBox="0 0 24 24" width="23" height="23"><path d="M5 3.5h14a3 3 0 0 1 3 3v7.5a3 3 0 0 1-3 3h-7l-5.5 4.2V17H5a3 3 0 0 1-3-3V6.5a3 3 0 0 1 3-3Z" fill="#fff"/><g fill="#1a1d42"><circle cx="7.5" cy="10.3" r="1.5"/><circle cx="12" cy="10.3" r="1.5"/><circle cx="16.5" cy="10.3" r="1.5"/></g></svg>';
 /** A quick tap still holds the key this long, ms, so the game sees it. */

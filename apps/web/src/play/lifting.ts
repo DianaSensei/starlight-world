@@ -54,7 +54,7 @@ export class Lifting {
     const rough = m.sky.gale > ROUGH;
     const count = `Lõi ${n + 1}/3. ${rough ? 'Đang bão, máy chở lõi bay không nổi: hạ xuống chờ ít phút cho tan. ' : ''}`;
     if (driver) return { line: [`${driver.name} đang chở lõi ${n + 1}/3. `, ...this.party(m)] };
-    if (hold.ride !== con) return { sign: signAt('Lên lái', seat.x, seat.y + 1.3, seat.z), line: [...(hold.ride ? ['Bấm ', ['E'], ' xuống máy này. '] as Aid['line'] : []), rough ? 'Đang bão, gió mạnh hơn máy. Chờ ít phút cho bão tan. ' : '', 'Ba lõi đèn, mỗi lõi 45 kg, chở từng lõi một. Tới ghế lái máy bay bấm ', ['E'], '.'] };
+    if (hold.ride !== con) return { sign: signAt('Lên lái', seat.x, seat.y + 1.3, seat.z), board: { con: con.id, load: new Set() }, line: [...(hold.ride ? ['Bấm ', ['E'], ' xuống máy này. '] as Aid['line'] : []), rough ? 'Đang bão, gió mạnh hơn máy. Chờ ít phút cho bão tan. ' : '', 'Ba lõi đèn, mỗi lõi 45 kg, chở từng lõi một. Tới ghế lái máy bay bấm ', ['E'], '.'] };
     const air = p.y - this.terrain.ground(p.x, p.y, p.z);
     const held = this.held(m, con, goods);
     if (held) {
