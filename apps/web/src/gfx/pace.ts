@@ -23,9 +23,11 @@ const QUEUE = 60;
 const DEEP = 3;
 /**
  * For so long, ms, every picture has to begin behind a long queue. In a new place the card is slow for a third of a second or half of one, or stands
- * still, as it takes in what it has not drawn before: that is no fault of the size, and passes.
+ * still, as it takes in what it has not drawn before: that is no fault of the size, and passes. If it still does nearly all of them, it is not that.
  */
-const HELD = 500;
+const HELD = 700;
+const SOONER = 200;
+const NEARLY = 0.85;
 /** How many the card has done meanwhile tells by how much the size is too large. It has to be a little less at least, or the queue stays long. */
 const LESS = 0.96;
 /** So long nothing is learnt from a new size, ms: what waits was still drawn at the old one. */
@@ -245,7 +247,8 @@ export class Pace {
     const least = this.least;
     // What the page itself made late does not get better by fewer pixels. With half the time for each it often only waits for the card.
     const slow = this.tardy(since) && (this.swift || this.took < plan * 0.8);
-    this.rush = this.rush * (1 - FADE) + Number(slow);
+    // While many wait, their number tells more than those that come late.
+    this.rush = this.rush * (1 - FADE) + Number(slow && !waits);
     if (this.grown < SOON && this.rush > ENOUGH && this.ratio > this.good) return this.shrink(this.good);
     const heavy = this.overdone(since, waits, plan);
     if (heavy && this.ratio > least) return this.shrink(Math.max(least, this.grown < SOON ? Math.min(this.ratio * heavy, this.good) : this.ratio * heavy));
@@ -295,13 +298,17 @@ export class Pace {
     if (!waits || since > 4 * plan) l.length = 0;
     if (!waits) return 0;
     l.push([waits, since]);
-    const n = Math.ceil(HELD / plan);
-    if (l.length < n) return 0;
-    l.splice(0, l.length - n);
-    // It gets shorter by itself.
-    if (waits < Math.max(...l.map(([w]) => w)) - 1) return 0;
-    const took = l.slice(1).reduce((sum, [, ms]) => sum + ms, 0);
-    return clamp(Math.sqrt((plan * (l[0][0] + n - 1 - waits)) / took), 0.6, LESS);
+    if (l.length > Math.ceil(HELD / plan)) l.shift();
+    for (const [ms, least] of [[SOONER, NEARLY], [HELD, 0]]) {
+      const n = Math.ceil(ms / plan);
+      const last = l.slice(-n);
+      // Or it gets shorter by itself.
+      if (last.length < n || waits < Math.max(...last.map(([w]) => w)) - 1) continue;
+      const took = last.slice(1).reduce((sum, [, gap]) => sum + gap, 0);
+      const done = (plan * (last[0][0] + n - 1 - waits)) / took;
+      if (done > least) return clamp(Math.sqrt(done), 0.6, LESS);
+    }
+    return 0;
   }
   /** This size is too heavy. */
   private shrink(to: number): void {

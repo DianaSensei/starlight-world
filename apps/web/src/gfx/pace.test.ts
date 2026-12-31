@@ -93,7 +93,7 @@ describe('the pace of pictures', () => {
       }, 45, 14);
       expect(run.sizes.map(([r]) => r)).toEqual([1.5, 1.68, 1.5]);
       expect(share(run.gaps, (g) => g < SIXTY + 1)).toBe(1);
-      expect(run.lag.filter((l) => l > 80).length).toBeLessThan(36);
+      expect(run.lag.filter((l) => l > 80).length).toBeLessThan(20);
     }
   });
   it('goes back by no more than it has to', () => {
@@ -128,6 +128,18 @@ describe('the pace of pictures', () => {
       expect(run.sizes, `${long} ms at ${hz} Hz`).toEqual([[size, 0]]);
       expect(pace.every * pace.beat).toBeCloseTo(SIXTY, 1);
       expect(share(run.gaps, (g) => g < SIXTY + 1)).toBeGreaterThan(0.995);
+    }
+  });
+  it('nor in the middle of a try, though some come late at the end of it', () => {
+    // To make the picture smaller while many wait stops the game until the card is through with all of them. A browser lets some 14 wait.
+    for (const hz of [60, 120]) for (const all of [false, true]) for (const long of [100, 150, 200]) {
+      let since = 0;
+      const pace = Object.assign(new Pace(1.68, 1.5), { all });
+      const run = play(pace, hz, (r, t) => {
+        if (r > 1.5) since ||= t;
+        return since && t > since + 6000 && t < since + 6000 + long ? (pace.quick ? 16 : 30) : pace.quick ? 6 : 10;
+      }, 60, 14);
+      expect(run.sizes.map(([r]) => r), `${long} ms at ${hz} Hz, all ${all}`).toEqual([1.5, 1.68]);
     }
   });
   it('lets a card that needs a moment to get going catch up', () => {
