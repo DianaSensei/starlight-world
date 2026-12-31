@@ -657,6 +657,8 @@ Phần này nằm ở `play/calm.ts`, `play/hand.ts` và `packages/net/src/mirro
 
 Điện thoại, máy tính bảng thì ngón trái kéo để đi (kéo hết cỡ là chạy, trên xe là lái; đang cầm đèn rước thì kéo hết cỡ vẫn là đi bộ, vì chạy thì nến tắt), ngón phải kéo để nhìn, còn các việc làm được lúc đó hiện thành nút bấm ở góc phải. Mọi gợi ý phím trên màn hình đều có nút tương ứng, và lời dặn gọi tên nút thay cho tên phím; hoàn tác, biểu cảm và trợ giúp nằm trong nút Dừng, trò chuyện có nút bong bóng riêng ở hàng trên khi trong phố có bạn. Màn hình thấp (dưới 380 điểm) thì bảng Linh kiện xếp màu sơn thành một hàng vuốt ngang để thấy đủ hai hàng linh kiện, nút "Cầm lên" luôn nằm trong tầm mắt; thẻ khám máy đứng chung cột với đơn đang làm, và nhãn vàng không chui xuống dưới hàng nút trên cùng.
 
+Câu của luật chơi viết cho bàn phím ("Lại gần bấm E"). Trên điện thoại, `ui/thumbs.ts` đổi tên phím thành tên nút ("chạm nút vàng") ở mọi câu báo, thẻ linh kiện, bản vẽ và đơn; có bài kiểm giữ cho không câu nào còn sót phím. Thẻ báo thiếu nhiều nguyên liệu mà hết chỗ thì chỉ kể hai món đầu.
+
 ## Số thật đang dùng
 
 | Thứ | Giá trị |
