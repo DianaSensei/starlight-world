@@ -1,7 +1,7 @@
 import type { ConView, Mirror } from '@starlight/net';
 import {
   freeHold, grip, dist, FIRM, isFish, isKite, add, cargoDef, CELL, defaultPaint, DIRS, dot, gridCentre, headway, hooked, isCritter, isJoint, isMachine, isPlank, isWheel, keel, layCells, len, MATS, nearestDir, partDef, partRot, PRESETS, qConj, qMul, rotate, rowCells, scale, sizeOf, sub, SUNK, times, twin, v3, WALKER,
-  type Bag, type Blueprint, type CargoKind, type Cell, type Coat, type Command, type Dir, type MatId, type Part, type PartKind, type Quat, type Terrain, type Vec,
+  type Bag, type CargoKind, type Cell, type Command, type Dir, type MatId, type Part, type PartKind, type Quat, type Terrain, type Vec,
 } from '@starlight/sim';
 import type { Ghost, WorldView } from '../view/world';
 import { lookOf } from '../view/goods';
@@ -17,9 +17,10 @@ import { below, BUMPS, parked, pick, taken, type Hit } from './pick';
 import { astray, meant, Planning } from './planning';
 import { adrift, belly, pierSpot, Slowly, spanOf, strengthOf, type PlaceCmd, type Pull, type Strength } from './pull';
 import { ponding } from './pond';
-import { boxBy, emptyBoxes, markOf, Reach, spoils } from './reach';
+import { boxBy, emptyBoxes, machineBy, markOf, Reach, spoils } from './reach';
 import { knotOn, meantRope, ropeNear, ropeOnMe, ropeWork, underfoot, type RopeWork } from './rope';
 import { aboutThing, strong, type Say } from './things';
+import type { Smear, Tip, Tool } from './tool';
 import { myCloth, potting } from './pots';
 import { lioning, myLion } from './lion';
 import { bearing, kiteWork, kiting } from './kiting';
@@ -33,26 +34,6 @@ import { wallSeen } from '../view/wall';
 
 const headed = (yaw: number, pitch: number): Vec => v3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
 
-/** What the brush leaves behind. */
-export type Smear = Coat | 'water' | 'paint';
-export type Tool = { t: 'none' } | { t: 'part'; kind: PartKind } | { t: 'wire' } | { t: 'rope' } | { t: 'brush'; what: Smear } | { t: 'feed'; mat: MatId } | { t: 'stamp'; plan: Blueprint; name: string };
-/** What the reticle says. */
-export interface Tip {
-  title: string;
-  lines: string[];
-  keys: [string, string][];
-  bad?: string;
-  /** Can be done, but will likely go wrong. */
-  warn?: string;
-  /** What is missing and could be bought right here. */
-  short?: Bag;
-  /** What is missing costs more than there is. */
-  dear?: boolean;
-  /** Hangs on a whole block instead of a point, so it keeps further away. */
-  block?: boolean;
-  /** Only its keys count, and a box of their own has them. */
-  quiet?: boolean;
-}
 /** Parts whose direction matters enough to draw an arrow. */
 const ARROW = new Set<PartKind>(['fan', 'prop', 'rocket', 'piston', 'hinge', 'rotor', 'clamp', 'drill', 'eye', 'belt', 'seat', 'turbine', 'firework', 'autopilot', 'sail']);
 /** Parts a vehicle has on both sides: they go down in pairs unless told otherwise. */
@@ -810,18 +791,6 @@ export class Hands {
   nearestMachine(max: number, pickCon: (c: ConView) => boolean): ConView | null {
     const t = this.target();
     if (t && pickCon(t.con)) return t.con;
-    let best: ConView | null = null;
-    let d = max;
-    for (const c of this.m.cons.values()) {
-      if (!pickCon(c)) continue;
-      for (const b of c.bodies.values()) {
-        const l = Math.hypot(b.p.x - this.me.x, b.p.y - this.me.y, b.p.z - this.me.z);
-        if (l < d) {
-          d = l;
-          best = c;
-        }
-      }
-    }
-    return best;
+    return machineBy(this.m, this.me, max, pickCon);
   }
 }

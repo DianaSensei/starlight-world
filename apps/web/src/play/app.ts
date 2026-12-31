@@ -1,6 +1,6 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
-import { Mirror, PROTOCOL, type ConView, type ServerMsg } from '@starlight/net';
-import { Ashore, CANAL, partDef, PARTS, PEOPLE, RESIDENTS, WORDS, ZONES, clamp, coldness, fireness, hourAt, isCritter, selfWired, v3, type Command, type MatId, type PartKind, type Terrain, type Vec } from '@starlight/sim';
+import { Mirror, PROTOCOL, type ServerMsg } from '@starlight/net';
+import { Ashore, CANAL, partDef, PEOPLE, WORDS, ZONES, hourAt, isCritter, selfWired, v3, type Command, type MatId, type PartKind, type Terrain, type Vec } from '@starlight/sim';
 import { Portraits } from '../gfx/portrait';
 import type { Sea } from '../gfx/sea';
 import type { Stage } from '../gfx/stage';
@@ -8,16 +8,14 @@ import { el, fill } from '../ui/dom';
 import { Hud } from '../ui/hud';
 import { pausePanel, startMenu } from '../ui/menu';
 import { bagPanel } from '../ui/bag';
-import { owns } from '../ui/hats';
 import { chartPanel } from '../ui/chart';
-import type { Flag } from '../ui/marks';
 import { benchPanel, endingPanel, helpPanel, ordersPanel, palettePanel, reactorPanel, turnTo, type PanelHost } from '../ui/panels';
 import { plansPanel } from '../ui/plans';
 import { skyBox } from '../ui/sky';
 import { stallPanel } from '../ui/stall';
 import { Talk } from '../ui/talk';
 import { ARCADE, asked, GIVEN, SERVER } from './doors';
-import { below, helm, hookOf, strain } from './pilot';
+import { below, helm, hookOf } from './pilot';
 import { Riding } from './riding';
 import type { WorldView } from '../view/world';
 import { Finale } from './finale';
@@ -26,9 +24,10 @@ import { partFor } from './bridge';
 import { bring, codeFor } from './bring';
 import { Eye } from './camera';
 import { Coach } from './coach';
+import { chats, cues, hear } from './cues';
 import { snowy } from './carry';
 import { outlook } from './dragon';
-import { Hands, type Tip } from './hands';
+import { Hands } from './hands';
 import { Lens } from './lens';
 import { Keys, steer } from './keys';
 import { pointed } from './pointing';
@@ -39,19 +38,19 @@ import { NetLink } from './line';
 import { SoloLink, type Link } from './link';
 import { lineOf, Rod } from './rod';
 import { hanging } from './rope';
-import { placeAt } from './music';
+import { Slots } from './slots';
 import { Sound } from './sound';
 import { Shells } from './shells';
 import { meeting } from './meeting';
 import { myPlace, side, STEP_BACK, tugKey } from './tugging';
 import { bare, drum } from './drumming';
 import { myLion, prance } from './lion';
-import { washOf } from './water';
+import { Wardrobe } from './wardrobe';
+import type { Tip } from './tool';
 import { Touch } from './touch';
-import { clearGame, FINGERS, lastTown, loadBar, loadGame, loadSettings, myKey, saveBar, saveSettings, saveTown, setAside, stayedIn, stayIn } from './store';
+import { clearGame, FINGERS, lastTown, loadGame, loadSettings, myKey, saveSettings, saveTown, setAside, stayedIn, stayIn } from './store';
 import { atHome, codeOf, linkTo, Neighbours } from './where';
 
-const START_BAR: (PartKind | null)[] = ['foundation', 'wood', 'bamboo', 'wedge', 'motor', 'seat', 'battery', 'lamp', null];
 
 type Panel = 'chart' | 'parts' | 'orders' | 'bag' | 'plans' | 'help' | 'bench' | 'reactor' | 'stove' | 'stall' | 'pause' | 'ending';
 
@@ -70,7 +69,8 @@ export class App {
   private readonly veil = el('div.veil', { hidden: true });
   private menuBox: HTMLElement | null = null;
   private panel: Panel | null = null;
-  private bar: (PartKind | null)[] = START_BAR;
+  private readonly slots = new Slots();
+  private readonly wardrobe = new Wardrobe();
   private time = 0;
   private mode: 'menu' | 'play' = 'menu';
   private lookIdle = 0;
@@ -118,34 +118,13 @@ export class App {
     this.hud.root.addEventListener('click', (e) => this.hud.chatter.on && !e.composedPath().includes(this.hud.chatter.root) && this.keys.lock());
     this.touch = new Touch(this.keys);
     ui.append(this.hud.root, this.lens.root, this.touch.root, this.talk.root, this.veil, el('div.turn', 'Xoay ngang máy để chơi.'));
-    this.chats();
+    chats(this.hud, this.sound, { link: () => this.link, cmd: (c) => this.cmd(c), close: () => this.mode === 'play' && !this.panel && this.keys.lock() });
     this.hud.onSlot = this.hud.calling.onWord = (i) => this.keys.touch && this.keys.press(`Digit${i + 1}`);
     if (FINGERS) this.fingers();
     else window.addEventListener('pointerdown', (e) => e.pointerType === 'touch' && this.fingers());
     this.hud.root.hidden = true;
-    const saved = loadBar();
-    if (Array.isArray(saved) && saved.length === 9) this.bar = saved.map((k) => (typeof k === 'string' && Object.hasOwn(PARTS, k) ? (k as PartKind) : null));
     this.tune();
-    [view.onBang, view.onStep] = [(p) => this.sound.bang(p), (s) => this.sound.step(s, terrain, view.seasons.weather)];
-    view.seasons.onRumble = (far) => this.sound.thunder(far);
-    view.pops.onCoin = (_, no) => {
-      this.sound.earn(no);
-      this.hud.gain();
-    };
-    view.town.onLight = (p, paint, no) => {
-      this.sound.lantern(p, no);
-      if (Math.hypot(p.x - this.eye.pos.x, p.z - this.eye.pos.z) < 90) view.fx.sparks(p, 12, 1.8, paint, 0.7, 1);
-    };
-    this.talk.onVoice = (p, letter) => this.sound.babble(p, p.color, RESIDENTS.find((r) => r.name === p.name)?.size ?? 1.2, letter);
-    this.talk.onGift = (p, how) => {
-      view.folk.react(p, how);
-      if (how !== 'no') view.fx.sparks(v3(p.x, p.y + 1.3, p.z), how === 'love' ? 22 : 9, 1.7, how === 'love' ? 8 : 3, 0.9, 2);
-    };
-    view.shoppers.onPay = (p, xu) => {
-      this.hud.paid(p, xu);
-      this.sound.coin(p);
-      view.fx.sparks(v3(p.x, p.y + 0.5, p.z), 5, 1.6, 3, 0.5, 3);
-    };
+    cues(view, terrain, this.sound, this.hud, this.talk, this.eye);
     window.addEventListener('beforeunload', () => this.link.save());
     // No sound before the first touch, and a phone that slept has stopped it.
     window.addEventListener('pointerdown', () => this.mode === 'play' && this.sound.start());
@@ -169,35 +148,13 @@ export class App {
     this.ui.classList.add('touch');
   }
 
-  /** The chat with everything it sets going. */
-  private chats(): void {
-    const { chatter } = this.hud;
-    Object.assign(chatter, {
-      onSend: (text: string, here: boolean) => {
-        if (!this.link.holds) this.hud.note({ kind: 'bad', text: 'Đang mất mạng, tin chưa gửi được.' });
-        else this.link.send({ t: 'chat', text, here });
-        return this.link.holds;
-      },
-      onWrites: (on: boolean) => this.link.send({ t: 'writes', on }),
-      onEmote: (e: number) => this.cmd({ c: 'emote', e }),
-      onVisit: (who: number) => this.cmd({ c: 'visit', who }),
-      onFlag: (f: Flag) => {
-        this.hud.flag = f;
-        this.hud.note({ kind: 'good', text: `Đã cắm cờ ở ${f.name}. Theo biển hồng mà đi.` });
-      },
-      onClose: () => this.mode === 'play' && !this.panel && this.keys.lock(),
-      onVoice: (at: Vec, colour: number, letter: number) => this.sound.babble(at, colour, 1, letter),
-      onLine: () => this.sound.word(),
-    } satisfies Partial<typeof chatter>);
-  }
-
   // ------------------------------------------------------------- sessions
 
   private attach(): (m: ServerMsg) => void {
     const m = (this.mirror = new Mirror());
     this.view.town.forget();
     this.wasDone = -1;
-    this.dressed = false;
+    this.wardrobe.open = false;
     this.riding.forget();
     m.onEvents = (e) => {
       this.view.events(e, m, this.eye.pos);
@@ -455,16 +412,8 @@ export class App {
   }
 
   private takePart(k: PartKind, slot?: number): void {
-    let i = slot ?? this.bar.indexOf(k);
-    if (i < 0) i = this.bar.indexOf(null);
-    if (i < 0) {
-      const t = this.hands.tool;
-      i = t.t === 'part' ? Math.max(0, this.bar.indexOf(t.kind)) : 8;
-    }
-    const old = this.bar.indexOf(k);
-    if (old >= 0 && old !== i) this.bar[old] = null;
-    this.bar[i] = k;
-    saveBar(this.bar);
+    const t = this.hands.tool;
+    this.slots.put(k, slot, t.t === 'part' ? t.kind : undefined);
     if (slot === undefined) this.hands.setTool({ t: 'part', kind: k });
   }
 
@@ -498,7 +447,7 @@ export class App {
       const t = h.target();
       const n = Number(digit[1]) - 1;
       if (h.tool.t === 'none' && t?.part.kind === 'icebox' && n < 2) return this.cmd({ c: 'pack', con: t.con.id, part: t.part.id, mat: n ? 'coldpack' : 'heatpack' });
-      const k = this.bar[n];
+      const k = this.slots.list[n];
       if (!k || (h.tool.t === 'part' && h.tool.kind === k)) h.setTool({ t: 'none' });
       else h.setTool({ t: 'part', kind: k });
       return;
@@ -790,8 +739,8 @@ export class App {
     if (this.keys.touch) this.touch.unread(hud.chatter.unread);
     if (this.keys.touch) this.touch.frame(playing && !hud.chatter.on, looks ? this.lens.pads : ride ? helm(ride.con, ride.part).more : who && !tip ? [['E', this.talk.label]] : [...this.rod.pads, ...(this.hands.tip?.keys ?? [])].filter(([, x]) => x !== 'Thu dây'), !!ride, m.players.size > 1, ride ? helm(ride.con, ride.part).pads : myPlace(m) >= 0 ? ['', 'HÒ DÔ'] : myCloth(m) ? ['', 'ĐẬP'] : myLion(m) ? [myLion(m)!.tail ? '' : 'Đứng vai', 'Nhún'] : p?.swim || p?.rides ? ['Lặn', 'Ngoi'] : p?.rope ? (!hanging(p) ? [this.roped === 'line' ? 'Thu dây' : 'Kéo', 'Nhảy'] : m.ropes.get(p.rope)?.b ? ['Phanh', 'Leo'] : ['Tụt', 'Leo']) : undefined);
     if (this.mode === 'play' && t) {
-      hud.setBar(this.bar, hands.tool, t.bag, t.sandbox);
-      hud.coach(this.coach.say(m, this.bar, this.time, { tool: hands.tool, pulls: !!hands.pull, ride: ride?.con }), this.coach);
+      hud.setBar(this.slots.list, hands.tool, t.bag, t.sandbox);
+      hud.coach(this.coach.say(m, this.slots.list, this.time, { tool: hands.tool, pulls: !!hands.pull, ride: ride?.con }), this.coach);
       if (hands.asks(this.coach, this.time)) hud.note({ kind: 'info', text: 'Chỗ này không cần bản vẽ nữa, đã cất.' });
       hud.check.frame(playing && !ride ? hands.bench() : null, t.orders.some((o) => o.from));
       hud.angling = this.rod.info;
@@ -801,7 +750,7 @@ export class App {
     hud.chatter.frame({ m, cam: stage.camera, own: playing && !eye.inside && !hands.building, touch: this.keys.touch, walls: hud.walls, dt });
     this.lens.frame(m, dt);
     this.dress(p?.hat);
-    this.hear(me, ride, dt);
+    hear({ sound: this.sound, m, view, eye, terrain: this.terrain, night: stage.sky.state.night, speed: Math.max(this.riding.speed, this.pace), rides: this.riding.speed }, me, ride?.con, dt);
     if (this.finale.step(dt, eye.pos, view.fx, this.sound) && !this.panel) this.open('ending');
     if (this.panel !== 'pause') this.shells.frame(this.hour, eye.pos, view.fx, (at) => this.sound.bang(at), dt);
   }
@@ -816,35 +765,16 @@ export class App {
   /** Speed under a lantern or as a ball, m/s. */
   private pace = 0;
 
-  private hear(me: Vec, ride: { con: ConView } | null, dt: number): void {
-    const power = ride ? strain(ride.con) : 0;
-    const shore = clamp(1 - (this.terrain.at(me.x, me.z) - 0.5) / 3.5, 0, 1) * clamp(1 - me.y / 25, 0, 1);
-    this.sound.frame({ ear: this.eye.pos, yaw: this.eye.yaw, place: placeAt(me), seaside: shore, height: me.y, power, speed: Math.max(this.riding.speed, this.pace), night: this.stage.sky.state.night, fire: fireness(me.x, me.z), cold: coldness(me.x, me.z), wash: washOf(this.mirror, ride?.con, me, this.terrain.at(me.x, me.z), this.riding.speed), breath: this.eye.diving ? this.mirror.me.air / this.mirror.me.lung : null, ...this.view.seasons.heard(me), land: this.terrain });
-    this.sound.reels(this.mirror, dt, this.view.kites.singing);
-    this.sound.drum(this.view.folk.drummer, this.mirror.shown);
-  }
-
-  private dressed = false;
-  private given = '';
-  /** Puts last time's hat on again if this town has it, and remembers a newly chosen one. The one a town gives to a newcomer is not a choice. */
   private dress(hat: string | undefined): void {
-    const t = this.mirror.town;
-    if (!t || !hat) return;
-    if (!this.dressed) {
-      this.dressed = true;
-      if (this.settings.hat && this.settings.hat !== hat && owns(t, this.settings.hat)) this.cmd({ c: 'hat', hat: this.settings.hat });
-      this.given = hat;
-    } else if (hat !== this.given && hat !== this.settings.hat) {
-      this.settings.hat = hat;
-      saveSettings(this.settings);
-      this.veil.firstElementChild?.dispatchEvent(new CustomEvent('phodau-town'));
-    }
+    const { town } = this.mirror;
+    if (!town || !hat) return;
+    const now = this.wardrobe.frame(town, hat, this.settings);
+    if (now?.wear) this.cmd({ c: 'hat', hat: now.wear });
+    if (now?.chosen) this.veil.firstElementChild?.dispatchEvent(new CustomEvent('phodau-town'));
   }
 
-  /** Parts for a job go to the first quick slots; what was there moves on, as far as there is room. */
   private lineUp(kinds: readonly PartKind[]): void {
-    this.bar = [...kinds, ...this.bar.filter((k) => k && !kinds.includes(k)), ...Array<null>(9).fill(null)].slice(0, 9);
-    saveBar(this.bar);
+    this.slots.lineUp(kinds);
     this.hud.note({ kind: 'good', text: `Đã xếp ${kinds.length} linh kiện vào ô nhanh, từ phím 1.` });
   }
   render(): void {

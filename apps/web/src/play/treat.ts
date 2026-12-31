@@ -1,6 +1,6 @@
 import type { Mirror } from '@starlight/net';
 import { cargoDef, COATS, defaultPaint, eats, FOODS, MATS, type CargoKind, type MatId } from '@starlight/sim';
-import type { Smear, Tip } from './hands';
+import type { Smear, Tip } from './tool';
 import type { Hit } from './pick';
 import { beanName, petAt, type Say } from './things';
 

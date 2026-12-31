@@ -2,7 +2,7 @@ import type { Camera } from '@babylonjs/core/Cameras/camera';
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Mirror } from '@starlight/net';
 import { airTemp, FINDS, FLAMES, DEPOTS, FX_NAMES, HARBOURS, hourAt, partDef, PLACE_NAMES, QUAY_H, RULES, ZONES, wind, type MatId, type Note, type PartKind, type Vec, type WorldEvent } from '@starlight/sim';
-import type { Tip, Tool } from '../play/hands';
+import type { Tip, Tool } from '../play/tool';
 import { loadUsed, saveUsed } from '../play/store';
 import { FOLK } from '../view/residents';
 import { BlindBox, CallBar, Calls } from './blind';

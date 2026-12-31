@@ -3,7 +3,7 @@ import {
   bagText, CATEGORY_NAMES, FINDS, FLAME_STEP, LIFT_LIMIT, LIFT_STRONG, FLAMES, folkByName, FOODS, haulLimit, HEATS, kgOf, kitOf, lack, MAT_IDS, MATS, PAINTS, PART_KINDS, partDef, PLACE_NAMES, priceOf, RACES, REACTIONS, ROD, SEASONS, STORY, STOVE_HEATS,
   type Bag, type Blueprint, type Category, type Command, type HeatId, type MatId, type PartKind, type TownState,
 } from '@starlight/sim';
-import type { Smear } from '../play/hands';
+import type { Smear } from '../play/tool';
 import { kept } from '../play/album';
 import { albumBox } from './album';
 import { beanFace, el, fill, icon, num } from './dom';

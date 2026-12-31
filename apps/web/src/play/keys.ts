@@ -1,6 +1,6 @@
 import type { PlayerInput } from '@starlight/sim';
 import { Hand } from './hand';
-import type { Tool } from './hands';
+import type { Tool } from './tool';
 import { PINCH, Scroll, type Slide } from './scroll';
 
 /** So far in one event between small ones is a fault of the browser and not of the hand, px. */

@@ -44,6 +44,19 @@ export const emptyBoxes = (m: Mirror, c: ConView): Part[] => {
 };
 /** Whether a box that is free for goods stands near. */
 export const boxBy = (m: Mirror, me: Vec): boolean => [...m.cons.values()].some((c) => emptyBoxes(m, c).some((p) => len(sub(partPose(c, p).p, me)) < NEARBY));
+/** The nearest construct of that sort whose middle is no further away than `max`, m. */
+export function machineBy(m: Mirror, me: Vec, max: number, want: (c: ConView) => boolean): ConView | null {
+  let best: ConView | null = null;
+  let near = max;
+  for (const c of m.cons.values()) {
+    if (!want(c)) continue;
+    for (const b of c.bodies.values()) {
+      const d = len(sub(b.p, me));
+      if (d < near) [near, best] = [d, c];
+    }
+  }
+  return best;
+}
 export const opens = (b: Building): boolean => OPENS.has(b.kind);
 export const seatOf = (c: ConView): Part | undefined => (c.anchored ? undefined : c.parts.find((p) => p.kind === 'seat'));
 

@@ -2,7 +2,7 @@ import type { ConView, Mirror } from '@starlight/net';
 import { addScaled, blueprintCost, CANAL, cargoDef, CELL, DIRS, dist, dot, forecast, ISLANDS, isMachine, lack, type MatId, partDef, presetPlan, priceOf, qConj, rotate, SKY, sub, v3, type Bag, type CargoKind, type Forecast, type Over, type Part, type Terrain, type Vec } from '@starlight/sim';
 import { partPose } from '../view/machines';
 import { crossing, dragOf, footAt, HIGH, signAt, span, take, Widening, type Aid, type Asked, type Foot, type Way } from './bridge';
-import type { Tool } from './hands';
+import type { Tool } from './tool';
 import { Bearing } from './bearing';
 import { friends, sitter } from './friends';
 import { belly, pierSpot, Slowly } from './pull';

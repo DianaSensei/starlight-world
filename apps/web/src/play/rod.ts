@@ -3,7 +3,7 @@ import { BAITS, beansToLift, cargoDef, clamp, dist, flung, gripAt, hauntAt, HELP
 import { partPose } from '../view/machines';
 import { endPoint } from '../view/ropes';
 import { angles, type OwnRod } from '../view/rod';
-import type { Tip } from './hands';
+import type { Tip } from './tool';
 import type { Hit } from './pick';
 import { off } from './kiting';
 import { catcher, postAt, type Post, type RopeWork } from './rope';
