@@ -17,8 +17,13 @@ const OPENS = new Set<Building['kind']>(['board', 'bench', 'stall', 'portal', 'p
 const KEEP = 0.22;
 /** Next to the way one looks: so near, rad, a box is meant by goods that spoil outside of it. */
 const BESIDE = 0.5;
-/** So near the way one looks, rad, the seat that is asked for is meant and not the friend before it. */
+/** So near the way one looks, rad, what is asked for is meant and not the friend before it. */
 const BEHIND = 0.45;
+/** The sign of the guide hangs over what it means: no further aside than that, and no higher, m. */
+const ASIDE = 0.3;
+const OVERHEAD = 1.6;
+/** Such a thing is in reach from behind a friend, m. */
+const PAST = 3;
 /** And so far away, m: from the quay to the far side of a boat. */
 const OVER = 3.6;
 /** The part that is to be turned to another channel is in reach from this far away, m: from the far side of its machine. */
@@ -103,7 +108,9 @@ export class Reach {
   board: Board | null = null;
   /** The part that is to be turned to another channel. */
   knob: Knob | null = null;
-  /** Its nearest part in reach that leads to the seat: from the far end the seat itself is too far away. */
+  /** Where the sign of the guide hangs, if there is one. */
+  sign: Vec | null = null;
+  /** The nearest part in reach of the cart asked for that leads to the seat: from the far end the seat itself is too far away. */
   private side: Hit | null = null;
 
   constructor(private readonly m: Mirror, private readonly terrain: Terrain, private readonly nodes: () => readonly ResourceNode[]) {}
@@ -158,10 +165,11 @@ export class Reach {
       const seat = list.find((n) => n.hit.t === 'part' && n.hit.con.id === board!.con && n.hit.part.kind === 'seat')?.hit ?? this.side;
       if (seat) return this.keep(seat);
     }
-    // A friend in front of it, one who helps, is not lifted off the ground by whoever has been sent to the seat.
-    if (want === 'use' && board && (direct?.t === 'bean' || list[0]?.hit.t === 'bean')) {
-      const seat = list.find((n) => n.ray < BEHIND && n.hit.t === 'part' && n.hit.con.id === board.con && (n.hit.part.kind === 'seat' || !handy(n.hit.part)));
-      if (seat) return this.keep(seat.hit);
+    // A friend in front of it, one who helps, is not lifted off the ground by whoever has been sent to the seat, or to what the sign hangs over.
+    if (want === 'use' && (direct?.t === 'bean' || list[0]?.hit.t === 'bean')) {
+      const seat = (h: Hit): boolean => h.t === 'part' && h.con.id === board?.con && (h.part.kind === 'seat' || !handy(h.part));
+      const goal = list.find((n) => n.ray < BEHIND && n.hit.t !== 'bean' && (seat(n.hit) || this.signed(n.hit.at)));
+      if (goal) return this.keep(goal.hit);
     }
     // A friend beside a load for several is there to help, not to be picked up.
     const load = direct?.t === 'bean' && list.find((n) => n.score < 1.3 && n.hit.t === 'item' && this.heavy(n.hit.id));
@@ -238,6 +246,10 @@ export class Reach {
   private turns(h: Hit): boolean {
     return h.t === 'part' && h.con.id === this.knob?.con && h.part.id === this.knob.part;
   }
+  private signed(at: Vec): boolean {
+    const { sign } = this;
+    return !!sign && Math.hypot(at.x - sign.x, at.z - sign.z) < ASIDE && sign.y > at.y && sign.y - at.y < OVERHEAD;
+  }
   private heavy(id: number): boolean {
     const it = this.m.items.get(id);
     return !!it && weightOf(it) - lifted(it, it.track.p.y) > LIFT_LIMIT;
@@ -287,7 +299,9 @@ export class Reach {
     for (const c of this.m.cons.values()) {
       const seat = want === 'use' ? seatOf(c) : undefined;
       const knob = want === 'use' && c.id === this.knob?.con ? this.knob.part : 0;
-      const wide = knob ? TURNS : arms;
+      // With somebody in front of it, what the sign hangs over is as far away as they are wide.
+      const past = want === 'use' && this.sign ? Math.max(arms, PAST) : arms;
+      const wide = knob ? TURNS : past;
       const free = want === 'stow' ? new Set([...emptyBoxes(this.m, c), ...(asked && c.id === this.board!.con ? emptyClamps(this.m, c) : [])]) : null;
       let near: { d: number; p: Part; at: Vec } | null = null;
       for (const [g, b] of groupBounds(c)) {
@@ -299,9 +313,10 @@ export class Reach {
           const good = want === 'use' ? handy(p) || p.id === knob : free?.has(p) || this.fits(p, want);
           if (!good && !seat) continue;
           const d = Math.hypot(p.x * CELL - l.x, p.y * CELL - l.y, p.z * CELL - l.z);
-          const far = p.id === knob ? TURNS : arms;
-          if (d > far + more + 0.4) continue;
+          if (d > wide + more + 0.4) continue;
           const at = add(body.p, rotate(body.q, v3(p.x * CELL, p.y * CELL, p.z * CELL)));
+          const far = p.id === knob ? TURNS : past > arms && this.signed(at) ? past : arms;
+          if (d > far + more + 0.4) continue;
           if (good && (!free || free.has(p))) offer({ t: 'part', d, at, con: c, part: p, face: 2 as Dir }, at, 0.3, 0, far);
           if (seat && d < (near?.d ?? 9)) near = { d, p, at };
           if (seat && c.id === this.board?.con && (p === seat || !handy(p)) && d < (this.side?.d ?? 9)) this.side = { t: 'part', d, at, con: c, part: p, face: 2 as Dir };

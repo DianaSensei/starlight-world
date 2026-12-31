@@ -109,9 +109,9 @@ export class Hands {
     if (t.t === 'stamp') this.yaw = 0;
   }
   /** Takes in what the coach asks for. Answers true when the drawing in hand is not needed there any more, as a friend has built it: it is put away, nobody needs a second one. */
-  asks({ lead, foot, board, knob }: { lead: Lead | null; foot: Foot | null; board: Board | null; knob?: Knob | null }, now: number): boolean {
+  asks({ lead, foot, board, knob, signs }: { lead: Lead | null; foot: Foot | null; board: Board | null; knob?: Knob | null; signs?: readonly { p: Vec }[] }, now: number): boolean {
     const late = !foot && this.tool.t === 'stamp' && meant(this.foot, this.tool.name) && this.m.players.size > 1;
-    [this.lead, this.foot, this.near.board, this.near.knob] = [lead, foot, board, knob ?? null];
+    [this.lead, this.foot, this.near.board, this.near.knob, this.near.sign] = [lead, foot, board, knob ?? null, signs?.[0]?.p ?? null];
     if (late) this.putAway(now);
     return late;
   }
