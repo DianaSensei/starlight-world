@@ -22,12 +22,10 @@ const ENOUGH = 1.6;
 const QUEUE = 60;
 const DEEP = 3;
 /**
- * So many pictures in a row have to begin behind a long queue, during a try and later. If it gets shorter meanwhile by itself, the card has only
- * stood still for once, as it does for a new shader.
+ * For so long, ms, every picture has to begin behind a long queue. In a new place the card is slow for a third of a second or half of one, or stands
+ * still, as it takes in what it has not drawn before: that is no fault of the size, and passes.
  */
-const TRIED = 12;
-const PROVEN = 30;
-const SHORTER = 0.3;
+const HELD = 500;
 /** How many the card has done meanwhile tells by how much the size is too large. It has to be a little less at least, or the queue stays long. */
 const LESS = 0.96;
 /** So long nothing is learnt from a new size, ms: what waits was still drawn at the old one. */
@@ -86,6 +84,8 @@ export class Pace {
   waits = (): number => 0;
   /** The last pictures in a row that began behind a long queue: how many waited, and how long after the one before each came, ms. */
   private behind: [waits: number, since: number][] = [];
+  /** Nothing smaller is left to make the queue shorter. The card does no more pictures if more of them wait, so they are held back: the hand does better behind a short queue. */
+  private holds = false;
   /** Refreshes for a picture on a card that cannot keep up; 0 as long as it can. */
   private calm = 0;
   private screen = 1000 / 60;
@@ -182,10 +182,9 @@ export class Pace {
     this.at = t;
     const since = t - this.drawn;
     if (since < (this.every - 0.5) * this.beat) return false;
-    // Nothing smaller is left. The card does no more of them if more wait, so the hand does better behind a short queue than behind a long one.
     const waits = this.waits();
     const long = waits >= DEEP && waits * this.every * this.beat > QUEUE;
-    if (long && this.ratio <= this.least && since < 250) return false;
+    if (long && this.holds && since < 250) return false;
     this.step = since;
     this.drawn = this.now = t;
     // After a pause, such as another tab, there is nothing to learn.
@@ -250,6 +249,7 @@ export class Pace {
     if (this.grown < SOON && this.rush > ENOUGH && this.ratio > this.good) return this.shrink(this.good);
     const heavy = this.overdone(since, waits, plan);
     if (heavy && this.ratio > least) return this.shrink(Math.max(least, this.grown < SOON ? Math.min(this.ratio * heavy, this.good) : this.ratio * heavy));
+    this.holds ||= heavy > 0;
     this.seen++;
     this.sum += slow || since < plan ? since : plan;
     this.late += Number(slow);
@@ -258,6 +258,7 @@ export class Pace {
     this.seen = this.sum = this.late = 0;
     this.often += (share - this.often) * 0.12;
     this.smooth = share > 0.03 ? 0 : this.smooth + 1;
+    if (this.smooth > 2) this.holds = false;
     if (this.swift && (this.strain = Math.max(0, this.strain + (share > LATE && this.ratio <= least ? 1 : -0.5))) >= STRAIN) {
       if (this.lean) return this.giveUp();
       this.lean = true;
@@ -292,15 +293,15 @@ export class Pace {
   private overdone(since: number, waits: number, plan: number): number {
     const { behind: l } = this;
     if (!waits || since > 4 * plan) l.length = 0;
-    if (waits) l.push([waits, since]);
-    const n = this.grown < SOON ? TRIED : PROVEN;
+    if (!waits) return 0;
+    l.push([waits, since]);
+    const n = Math.ceil(HELD / plan);
     if (l.length < n) return 0;
     l.splice(0, l.length - n);
-    const [sooner, later] = [l.slice(0, n / 2), l.slice(n / 2)].map((half) => half.reduce((sum, [w]) => sum + w, 0) / half.length);
-    if (later < sooner - SHORTER) return 0;
-    const done = l[0][0] + n - 1 - waits;
+    // It gets shorter by itself.
+    if (waits < Math.max(...l.map(([w]) => w)) - 1) return 0;
     const took = l.slice(1).reduce((sum, [, ms]) => sum + ms, 0);
-    return clamp(Math.sqrt((plan * done) / took), 0.6, LESS);
+    return clamp(Math.sqrt((plan * (l[0][0] + n - 1 - waits)) / took), 0.6, LESS);
   }
   /** This size is too heavy. */
   private shrink(to: number): void {
@@ -309,6 +310,7 @@ export class Pace {
     this.resize(to, SETTLE);
   }
   private resize(to: number, wait: number): void {
+    if (to !== this.ratio) this.holds = false;
     this.ratio = to;
     this.wait = wait;
     this.behind.length = 0;

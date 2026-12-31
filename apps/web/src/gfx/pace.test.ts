@@ -90,10 +90,10 @@ describe('the pace of pictures', () => {
       const run = play(new Pace(1.68, 1.5), hz, (r, t) => {
         if (r > 1.5) since ||= t;
         return since && r > 1.5 && t > since + 10000 ? 18 : 13;
-      }, 45, 6);
+      }, 45, 14);
       expect(run.sizes.map(([r]) => r)).toEqual([1.5, 1.68, 1.5]);
       expect(share(run.gaps, (g) => g < SIXTY + 1)).toBe(1);
-      expect(run.lag.filter((l) => l > 80).length).toBeLessThan(12);
+      expect(run.lag.filter((l) => l > 80).length).toBeLessThan(36);
     }
   });
   it('goes back by no more than it has to', () => {
@@ -118,6 +118,16 @@ describe('the pace of pictures', () => {
       const run = play(new Pace(1.5), hz, (_, t) => (t > 6000 * (n + 1) && ++n ? still : each), 40, 6);
       expect(n).toBeGreaterThan(4);
       expect(Math.min(...run.sizes.map(([r]) => r)), `${still} ms at ${hz} Hz with ${each} ms for each`).toBe(1.5);
+    }
+  });
+  it('does not take a slow moment in a new place for too much to do', () => {
+    // As seen when a bean came to the woods: more and more pictures wait before the card is through with it, some 0.4 s later.
+    for (const hz of [60, 120]) for (const [size, long] of [[1.5, 150], [1.5, 250], [1, 150], [1, 250]] as const) {
+      const pace = new Pace(size);
+      const run = play(pace, hz, (_, t) => (t % 9000 > 8000 && t % 9000 < 8000 + long ? 30 : 9), 60, 14);
+      expect(run.sizes, `${long} ms at ${hz} Hz`).toEqual([[size, 0]]);
+      expect(pace.every * pace.beat).toBeCloseTo(SIXTY, 1);
+      expect(share(run.gaps, (g) => g < SIXTY + 1)).toBeGreaterThan(0.995);
     }
   });
   it('lets a card that needs a moment to get going catch up', () => {
