@@ -1,5 +1,5 @@
 import type { ConView, Mirror } from '@starlight/net';
-import { addScaled, blueprintCost, CANAL, cargoDef, CELL, DIRS, dist, dot, forecast, isMachine, lack, type MatId, partDef, presetPlan, priceOf, qConj, rotate, sub, v3, type Bag, type CargoKind, type Forecast, type Over, type Part, type Terrain, type Vec } from '@starlight/sim';
+import { addScaled, blueprintCost, CANAL, cargoDef, CELL, DIRS, dist, dot, forecast, ISLANDS, isMachine, lack, type MatId, partDef, presetPlan, priceOf, qConj, rotate, SKY, sub, v3, type Bag, type CargoKind, type Forecast, type Over, type Part, type Terrain, type Vec } from '@starlight/sim';
 import { partPose } from '../view/machines';
 import { crossing, dragOf, footAt, HIGH, signAt, span, take, Widening, type Aid, type Asked, type Foot, type Way } from './bridge';
 import type { Tool } from './hands';
@@ -36,6 +36,13 @@ const WORTH = 0.5;
 /** Nobody is sent farther than that for a part of the price, and for all of it, m: the boats lie beyond the sea by then. */
 const STROLL = 100;
 const TREK = 170;
+/** The land that somebody or something is on or nearest to: the three green islands hang together, the others lie across the sea, one in the sky. */
+const shoreOf = (p: Vec): number => {
+  if (p.y > SKY.h - 9) return -1;
+  const off = ISLANDS.map((s) => Math.hypot(p.x - s.x, p.z - s.z) - s.r);
+  const k = off.indexOf(Math.min(...off));
+  return ISLANDS[k].biome === 'green' ? 0 : k;
+};
 const leave = ({ afloat, aloft }: Trip): string => (afloat ? 'rời thuyền' : aloft ? 'xuống máy' : 'xuống xe');
 const capital = (s: string): string => s[0].toUpperCase() + s.slice(1);
 /** Crates and melons swim: whatever fell off the boat is fished out again. Lower than that it has sunk, m. */
@@ -259,6 +266,7 @@ export class Carting {
       const left = Math.max(0, priceOf(lack(more, this.cost)) - xu);
       if (left > poor * LITTLE) continue;
       const at = partPose(c, seat ?? c.parts[0]).p;
+      if (shoreOf(at) !== shoreOf(me)) continue;
       const far = Math.hypot(at.x - me.x, at.z - me.z) + Math.abs(at.y - me.y) * STEEP;
       if (far > (left ? STROLL : TREK)) continue;
       const cost = far + left * WORTH;

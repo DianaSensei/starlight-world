@@ -89,10 +89,10 @@ const face = (k: Mark): HTMLElement => {
 export function chartPanel(h: ChartHost): HTMLElement {
   const day = el<'img'>('img', { src: './chart-day.webp', alt: '', draggable: false });
   const night = el<'img'>('img', { alt: '', draggable: false });
-  // Houses, and over them what can move: one car that drives does not have the whole town drawn anew.
-  const layers = [false, true].map((live) => {
+  // What stands on its foundations, and over it what can move: one car that drives does not have the whole town drawn anew.
+  const layers = [true, false].map((anchored) => {
     const e = el<'canvas'>('canvas', { width: MAP_W * FINE, height: MAP_D * FINE });
-    return { live, e, pen: e.getContext('2d'), key: '' };
+    return { anchored, e, pen: e.getContext('2d'), key: '' };
   });
   const land = el('div.chart-land', el('div.chart-photo', day, night), ...layers.map((l) => l.e), lanes());
   const pins = el('div.chart-pins');
@@ -230,7 +230,7 @@ export function chartPanel(h: ChartHost): HTMLElement {
     night.style.opacity = dark.toFixed(2);
     sea.style.setProperty('--dark', dark.toFixed(2));
     for (const l of layers) {
-      const cons = [...h.m.cons.values()].filter((c) => c.live === l.live);
+      const cons = [...h.m.cons.values()].filter((c) => c.anchored === l.anchored);
       const key = cons.map((c) => { const p = c.parts[0] && partPose(c, c.parts[0]).p; return p ? `${c.id} ${c.rev} ${p.x.toFixed(1)} ${p.z.toFixed(1)}` : ''; }).join();
       if (!l.pen || key === l.key) continue;
       l.key = key;

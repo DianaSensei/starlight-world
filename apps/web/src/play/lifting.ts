@@ -42,11 +42,15 @@ export class Lifting {
     const { me, touch } = asked;
     if (!me) return null;
     const got = this.crane.machine(m, goods, time, asked, hold);
-    if (!('con' in got)) return got;
+    const n = m.town?.orders.find((o) => o.id === 'great')?.done ?? 0;
+    if (!('con' in got)) {
+      // High up or far off with nothing in its clamp the machine of a friend is no longer seen as the one to go by.
+      const pilot = hold.tool.t === 'stamp' ? undefined : this.pilot(m);
+      return pilot ? { line: [`${pilot} đang chở lõi ${n + 1}/3. `, ...this.party(m)] } : got;
+    }
     const { con, p } = got;
     const seat = partPose(con, got.seat!).p;
     const driver = sitter(m, seat);
-    const n = m.town?.orders.find((o) => o.id === 'great')?.done ?? 0;
     const rough = m.sky.gale > ROUGH;
     const count = `Lõi ${n + 1}/3. ${rough ? 'Đang bão, máy chở lõi bay không nổi: hạ xuống chờ ít phút cho tan. ' : ''}`;
     if (driver) return { line: [`${driver.name} đang chở lõi ${n + 1}/3. `, ...this.party(m)] };
@@ -62,6 +66,15 @@ export class Lifting {
     const aid = this.down.next(p, air, time, touch, [count], '');
     // Standing beside it with nothing in the clamp: first up.
     return air < STANDS && !aid.sign ? { line: [count, ...(touch ? ['Giữ nút Lên'] : ['Giữ ', ['Space']]) as Aid['line'], ' để bay lên trước đã.'] } : aid;
+  }
+  /** The name of a friend who flies a machine that can take a core, wherever that is. */
+  private pilot(m: Mirror): string | undefined {
+    for (const c of m.cons.values()) {
+      const seat = has(c.parts, 'fan', 'gyro', 'clamp') && c.parts.find((p) => p.kind === 'seat');
+      const who = seat && sitter(m, partPose(c, seat).p);
+      if (who) return who.name;
+    }
+    return undefined;
   }
   /** What a friend of the pilot gets ready meanwhile. */
   private party(m: Mirror): Aid['line'] {

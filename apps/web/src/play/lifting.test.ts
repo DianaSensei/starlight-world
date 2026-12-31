@@ -69,6 +69,11 @@ test('great: while one of them flies, the other gets the fireworks ready', () =>
   t.sit(an, an.next()!.sign!.p);
   t.wait(30);
   expect(words(binh.next())).toMatch(/^An đang chở lõi 1\/3\. .*Bấm Q, vào Vui chơi lấy Ống pháo hoa, dựng quanh phố\.$/);
+  // Also when that machine is high up with nothing in its clamp: nobody is told to pay for a second one then.
+  an.bean.input.drive = { fwd: 0, turn: 0, act: 1, down: 0 };
+  t.wait(60 * 5);
+  expect(an.bean.body.translation().y).toBeGreaterThan(14);
+  expect(words(binh.next())).toMatch(/^An đang chở lõi 1\/3\. /);
   // Eight are a party.
   t.go(binh, -66, 30);
   const row = (kind: 'foundation' | 'firework', con: number, x: number, y: number, z: number, on?: number): void => expect(t.cmd(binh, { c: 'row', kind, con, x, y, z, dir: 2, yaw: 0, paint: 0, on, to: { x: x + 7, y, z } }), kind).toEqual([]);
@@ -89,6 +94,8 @@ test('great: without the money for it the sign points at the old machine that pa
     t.go(who, x + 5, z);
     expect(t.cmd(who, { c: 'stamp', plan: presetPlan(plan), x: Math.floor(x * 2), y: Math.round(t.w.terrain.ground(x, 9, z) * 2), z: Math.floor(z * 2), yaw: 0 })).toEqual([]);
   };
+  // This one pays for it as well, but lies across the sea.
+  stamp('drone', -92, -78);
   stamp('cart', -58, 48);
   stamp('drone', -50, 30);
   t.go(who, -72, 26);
@@ -109,11 +116,12 @@ test('great: without the money for it the sign points at the old machine that pa
   t.sit(friend, aid.sign!.p);
   t.wait(10);
   expect(who.next(1)!.sign!.p.x).toBeLessThan(-55);
+  expect(who.next(1)!.sign!.p.z).toBeGreaterThan(20);
   t.go(who, 60, 40);
   expect(who.next(1)!.sign!.text).toBe('Ráp máy bay ở đây');
   t.go(who, -72, 26);
   t.cmd(friend, { c: 'stand' });
-  const drone = [...who.m.cons.values()].find((c) => c.parts.some((p) => p.kind === 'fan'))!;
+  const drone = [...who.m.cons.values()].filter((c) => c.parts.some((p) => p.kind === 'fan'))[1];
   t.cmd(who, { c: 'scrap', con: drone.id });
   t.wait(30);
   expect(who.next(1)!.sign!.text).toBe('Ráp máy bay ở đây');
