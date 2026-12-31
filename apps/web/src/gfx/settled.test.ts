@@ -95,6 +95,24 @@ test('a shader is asked about again as soon as the engine has noted a change, wh
   expect(stirred).toBe(asked);
 });
 
+test('what is drawn twice in a picture, first only its depth and then its colours, is asked about both times', () => {
+  // The engine has one shader for each of the two and keeps them in the same place: whoever takes the first yes for both paints it black.
+  const part = { _drawWrapper: { effect: { isReady: () => true, of: '' }, _wasPreviouslyReady: true, _wasPreviouslyUsingInstances: true }, materialDefines: { isDirty: false } };
+  let [colours, stirred] = [false, 0];
+  const m = { checkReadyOnEveryCall: true, isReadyForSubMesh: () => {
+    part._drawWrapper.effect.of = colours ? 'colours' : 'depth';
+    return true;
+  } };
+  settleSkin(m as never, () => stirred++);
+  for (let i = 0; i < 6; i++) {
+    colours = i % 2 === 1;
+    expect(m.isReadyForSubMesh.call(m, ...([null, part, true] as never as []))).toBe(true);
+    expect(part._drawWrapper.effect.of).toBe(colours ? 'colours' : 'depth');
+  }
+  // What can be seen through keeps its place in the line, so nothing has to be put in order again.
+  expect(stirred).toBe(0);
+});
+
 test('only what is there is handed over: glass first and as it was, the rest by shader', () => {
   const thing = (name: string, shader: number, glass = false): AbstractMesh & { on: boolean } => {
     const m = { name, on: true, isEnabled: () => m.on, material: { needAlphaBlendingForMesh: () => glass }, subMeshes: [{ effect: { uniqueId: shader } }] };
