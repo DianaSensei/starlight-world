@@ -1,7 +1,7 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { floatHull, lieAtAnchor, PUSHES, trim, type Anchor } from './afloat';
 import type { Jet } from './air';
-import { steer } from './autopilot';
+import { Autopilot, guide } from './autopilot';
 import { Bells, type Toll } from './bell';
 import { COATS } from './coat';
 import { FlightComputer } from './flight';
@@ -36,6 +36,8 @@ export interface Controls {
   down: number;
   /** What a machine on wheels adds by itself to stay on a deck (`keep.ts`). */
   keep?: number;
+  /** Way to the place it comes down over, if not over the goods right below it. */
+  over?: Vec;
 }
 /** How far wheels turn at most, rad. */
 export const LOCK = 0.42;
@@ -70,7 +72,7 @@ export interface MachineEnv {
   /** Goods held by clamps or boxes of a construct. */
   cargo(constructId: number): Body[];
   /** Way from an empty clamp under a machine to the goods it could take from there. */
-  below(m: Machine): Vec | undefined;
+  below(m: Machine, wide?: number, beacon?: Vec): Vec | undefined;
   /** Temperature inside an icebox, or undefined. */
   boxTemp(constructId: number, partId: number): number | undefined;
 }
@@ -145,6 +147,7 @@ export class Machine {
   private readonly controls = new Map<number, Controls>();
   /** Steering angle wanted by each driven wheel, radians. */
   private readonly aim = new Map<number, number>();
+  private readonly pilots = new Map<number, Autopilot>();
   /**
    * Light wheels under a heavy frame chatter and lose their grip in the solver, so on a vehicle some of the weight of the frame
    * is counted with its wheels. The whole weighs the same, and the wheels are as easy to spin as before.
@@ -451,19 +454,14 @@ export class Machine {
     return (this.centreCache = scale(c, 1 / (m || 1)));
   }
 
-  private autopilot(p: Part): Controls {
-    const at = this.posOf(p);
-    const goal = this.served > 0.05 ? this.env.beacon(p.cfg, at) : null;
+  private autopilot(p: Part, dt: number): Controls {
+    let pilot = this.pilots.get(p.id);
+    if (!pilot) this.pilots.set(p.id, (pilot = new Autopilot()));
     const gate = this.read(p, true);
-    const there = this.value(p) > 0;
-    this.signal.set(p.id, 0);
-    if (!goal || (gate.wired && gate.v <= 0)) return NO_CONTROLS;
-    const ask = steer({
-      at, goal, there, v: this.bodyOf(p).linvel(), ahead: this.dirOf(p, rotate(localRot(p), { x: 0, y: 0, z: 1 })),
-      flies: this.con.parts.some((q) => q.kind === 'gyro'), surface: (x, y, z) => this.env.surface(x, y, z),
-    });
-    if (ask.there) this.signal.set(p.id, 1);
-    return ask;
+    const ask = this.served > 0.05 && (!gate.wired || gate.v > 0) ? guide(this, pilot, p, dt) : undefined;
+    if (!ask) pilot.idle();
+    this.signal.set(p.id, pilot.there ? 1 : 0);
+    return ask ?? NO_CONTROLS;
   }
 
   private think(dt: number): void {
@@ -471,7 +469,7 @@ export class Machine {
     this.controls.clear();
     for (const p of this.con.parts) {
       if (p.kind === 'seat') this.controls.set(p.id, env.driver(this.con.id, p.id) ?? NO_CONTROLS);
-      else if (p.kind === 'autopilot') this.controls.set(p.id, this.autopilot(p));
+      else if (p.kind === 'autopilot') this.controls.set(p.id, this.autopilot(p, dt));
     }
     const next: [number, number][] = [];
     for (const p of this.con.parts) {
@@ -694,6 +692,7 @@ export class Machine {
       out.turn = clamp(out.turn + c.turn, -1, 1);
       out.act = Math.max(out.act, c.act);
       out.down = Math.max(out.down, c.down);
+      if (c.over) out.over = c.over;
     }
     return out;
   }

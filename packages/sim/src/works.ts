@@ -4,7 +4,7 @@ import type { Game } from './game';
 import { CELL } from './grid';
 import { cook } from './lab';
 import type { Machine } from './machine';
-import { addScaled, dist, rotate, v3 } from './math';
+import { addScaled, dist, rotate, v3, type Vec } from './math';
 import { MATS, type MatId } from './materials';
 import { partDef } from './parts';
 import type { Player } from './players';
@@ -40,7 +40,9 @@ export function stepWorks(g: Game, dt: number): void {
   for (const m of g.world.machines.values()) {
     if (!m.con.live) continue;
     for (const p of m.con.parts) {
-      if (p.kind === 'packer') run(g, m, p, CRATE, (m.effort.get(p.id) ?? 0) * m.served * dt, () => crate(g, m, p));
+      // While the last crate stands in the way it does not begin another: whoever takes that has time to get clear.
+      if (p.kind === 'packer' && taken(g, outlet(m, p))) g.works.done.delete(p.id);
+      else if (p.kind === 'packer') run(g, m, p, CRATE, (m.effort.get(p.id) ?? 0) * m.served * dt, () => crate(g, m, p));
       else if ((p.kind === 'stove' || p.kind === 'furnace') && p.job) run(g, m, p, DISH, m.helm(p).v > 0 ? dt : 0, () => {
         const { mix, n, heat } = p.job!;
         // As much as last time, or as many whole portions as there are.
@@ -64,24 +66,26 @@ function run(g: Game, m: Machine, p: Part, takes: number, by: number, finish: ()
     return;
   }
   const { time } = g.world;
-  if (!why || time - (said.get(p.id) ?? -1e9) < SAYS) return;
+  if (time - (said.get(p.id) ?? -1e9) < SAYS) return;
   said.set(p.id, time);
   g.note(0, 'info', `${partDef(p.kind).name}${m.con.name ? ` của ${m.con.name}` : ''} đang đợi: ${why.charAt(0).toLowerCase()}${why.slice(1)}`);
 }
 
-/** One crate out of the front, the way a belt would run that is turned the same. Nothing said while the last one still stands there: that is how a line waits. */
+/** Where a crate comes out: to the front, the way a belt would run that is turned the same. */
+const outlet = (m: Machine, p: Part): Vec => addScaled(m.posOf(p), rotate(m.rotOf(p), v3(0, 0, 1)), CELL / 2 + BOX + 0.03);
+const BOX = sizeOf({ kind: 'pack' });
+const taken = (g: Game, at: Vec): boolean => [...g.world.items.values()].some((i) => dist(g.world.itemPos(i.id), at) < sizeOf(i) + BOX);
+
+/** One crate of ten. Tells why not. */
 function crate(g: Game, m: Machine, p: Part): string | undefined {
   const w = g.world;
-  const at = m.posOf(p);
   if (!p.good) return 'Chưa chọn món để đóng. Lại gần bấm E.';
-  const place = marketAt(at);
+  const place = marketAt(m.posOf(p));
   if (!g.sandbox && !(place && MARKETS[place].store)) return 'Kho chỉ với tới Bến Xưởng và Chợ Đêm.';
-  const out = addScaled(at, rotate(m.rotOf(p), v3(0, 0, 1)), CELL / 2 + sizeOf({ kind: 'pack' }) + 0.03);
-  const items = [...w.items.values()];
-  if (items.some((i) => dist(w.itemPos(i.id), out) < sizeOf(i) + sizeOf({ kind: 'pack' }))) return '';
-  if (items.filter((i) => i.load).length >= MOST_PACKS) return 'Có quá nhiều thùng hàng bán ở ngoài.';
+  if ([...w.items.values()].filter((i) => i.load).length >= MOST_PACKS) return 'Có quá nhiều thùng hàng bán ở ngoài.';
   if (!g.take({ [p.good]: PACK })) return `Kho còn ${g.bag[p.good] ?? 0} ${MATS[p.good].name.toLowerCase()}, một thùng cần ${PACK}.`;
-  const it = w.spawnItem('pack', out);
+  const at = outlet(m, p);
+  const it = w.spawnItem('pack', at);
   it.load = { mat: p.good, n: PACK };
-  w.emit({ t: 'drop', at: out });
+  w.emit({ t: 'drop', at });
 }

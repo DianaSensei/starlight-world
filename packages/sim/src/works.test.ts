@@ -89,6 +89,9 @@ test('a crate that still stands in front holds the next one back', async () => {
   expect(crates(g)).toBe(1);
   expect(g.bag.riceball).toBe(35);
   g.world.removeItem([...g.world.items.values()].find((i) => i.load)!.id);
+  // Whoever took it has time to get clear.
+  wait(g, 3);
+  expect(crates(g)).toBe(0);
   wait(g, 2);
   expect(crates(g)).toBe(1);
   expect(g.bag.riceball).toBe(25);

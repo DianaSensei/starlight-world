@@ -35,9 +35,10 @@ export function hand(w: World, pl: Player, con: Construct, part: Part): string |
 /** Furthest that a machine coming down slides aside to get over goods, and from how high it sees them, metres. */
 const SLIDE = 2.6;
 const SEES = 14;
-/** Way from the empty clamp under a machine to the nearest goods below it. */
-export function below(w: World, m: Machine): Vec | undefined {
+/** Way from the empty clamp under a machine to the nearest goods below it, or to those nearest to a beacon. */
+export function below(w: World, m: Machine, wide = SLIDE, beacon?: Vec): Vec | undefined {
   let best: Vec | undefined;
+  let least = Infinity;
   for (const p of m.con.parts) {
     if (p.kind !== 'clamp') continue;
     const dir = m.dirOf(p, DIRS[p.dir]);
@@ -45,9 +46,13 @@ export function below(w: World, m: Machine): Vec | undefined {
     const at = addScaled(m.posOf(p), dir, CELL);
     for (const it of w.items.values()) {
       if (it.fixed || it.held || it.kind === 'bob') continue;
-      const d = sub(w.itemPos(it.id), at);
-      if (d.y > 0.3 || d.y < -SEES || Math.hypot(d.x, d.z) > (best ? Math.hypot(best.x, best.z) : SLIDE)) continue;
-      best = d;
+      const p = w.itemPos(it.id);
+      const d = sub(p, at);
+      const aside = Math.hypot(d.x, d.z);
+      if (d.y > 0.3 || d.y < -SEES || aside > wide) continue;
+      const far = beacon ? Math.hypot(p.x - beacon.x, p.z - beacon.z) : aside;
+      if (far > least) continue;
+      [best, least] = [d, far];
     }
   }
   return best;
@@ -93,10 +98,10 @@ export function clamps(w: World): void {
         w.emit({ t: 'drop', at: m.posOf(p) });
       } else if (!holding && on) {
         const at = addScaled(m.posOf(p), m.dirOf(p, DIRS[p.dir]), CELL);
+        const dir = m.dirOf(p, DIRS[p.dir]);
         let got = false;
         for (const it of w.items.values()) {
-          if (it.fixed || it.held || it.kind === 'bob' || dist(w.itemPos(it.id), at) > 0.42) continue;
-          const dir = m.dirOf(p, DIRS[p.dir]);
+          if (it.fixed || it.held || it.kind === 'bob' || dist(w.itemPos(it.id), at) > (dir.y < -0.7 ? 0.55 : 0.42)) continue;
           // From below they are drawn up tight against the clamp.
           if (dir.y < -0.7) w.itemBody(it.id)?.setTranslation(grip(m.posOf(p), dir, sizeOf(it)), true);
           if (w.fix(it.id, m.con.id, p.id, false, Math.abs(dir.y) < 0.5 ? 0.12 : 0)) w.emit({ t: 'grab', at });
@@ -105,13 +110,36 @@ export function clamps(w: World): void {
         }
         if (got) continue;
         clasp(w, m.con.id, p.id, at);
-        const dir = m.dirOf(p, DIRS[p.dir]);
         if (Math.abs(dir.y) < 0.5) gather(w, at, dir);
       }
     }
 }
 
+/** Belts of a machine, and those that ran a moment ago. */
+const running = new WeakMap<Machine, { all: Part[]; on: Set<number> }>();
+/** Whatever has come to rest on a belt sleeps, and nobody hears that it touches it. A belt that starts wakes what lies on it. */
+function starts(w: World): void {
+  for (const m of w.machines.values()) {
+    let mine = running.get(m);
+    if (!mine) running.set(m, (mine = { all: m.con.parts.filter((p) => p.kind === 'belt'), on: new Set() }));
+    for (const p of mine.all) {
+      const runs = m.con.live && !!(m.effort.get(p.id) ?? 0) && m.served > 0;
+      if (runs === mine.on.has(p.id)) continue;
+      if (!runs) {
+        mine.on.delete(p.id);
+        continue;
+      }
+      mine.on.add(p.id);
+      const at = m.posOf(p);
+      w.phys.bodies.forEach((b) => {
+        if (b.isDynamic() && b.isSleeping() && dist(b.translation(), at) < 1.5) b.wakeUp();
+      });
+    }
+  }
+}
+
 export function belts(w: World, pairs: [number, number][]): void {
+  starts(w);
   const seen = new Set<string>();
   for (const [a, b] of pairs)
     for (const [h, o] of [[a, b], [b, a]] as const) {
