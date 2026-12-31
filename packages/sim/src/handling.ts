@@ -35,7 +35,12 @@ export function hand(w: World, pl: Player, con: Construct, part: Part): string |
 /** Furthest that a machine coming down slides aside to get over goods, and from how high it sees them, metres. */
 const SLIDE = 2.6;
 const SEES = 14;
-/** Way from the empty clamp under a machine to the nearest goods below it, or to those nearest to a beacon. */
+/** What lies so far below a beacon lies under the deck it stands on, m. */
+const UNDER = 0.8;
+/**
+ * Way from the empty clamp under a machine to the nearest goods below it, or to those nearest to a beacon and so far from that at most.
+ * There goods that somebody waits for come before a star that has fallen beside them, and a pig that walks by is not meant at all.
+ */
 export function below(w: World, m: Machine, wide = SLIDE, beacon?: Vec): Vec | undefined {
   let best: Vec | undefined;
   let least = Infinity;
@@ -45,14 +50,14 @@ export function below(w: World, m: Machine, wide = SLIDE, beacon?: Vec): Vec | u
     if (dir.y > -0.7 || gripped(w, m.con.id, p.id)) continue;
     const at = addScaled(m.posOf(p), dir, CELL);
     for (const it of w.items.values()) {
-      if (it.fixed || it.held || it.kind === 'bob') continue;
+      if (it.fixed || it.held || it.kind === 'bob' || (beacon && isCritter(it.kind))) continue;
       const p = w.itemPos(it.id);
       const d = sub(p, at);
       const aside = Math.hypot(d.x, d.z);
-      if (d.y > 0.3 || d.y < -SEES || aside > wide) continue;
       const far = beacon ? Math.hypot(p.x - beacon.x, p.z - beacon.z) : aside;
-      if (far > least) continue;
-      [best, least] = [d, far];
+      const rank = beacon && !it.load && !it.order ? far + wide : far;
+      if (d.y > 0.3 || d.y < -SEES || far > wide || rank > least || (beacon && p.y < beacon.y - UNDER)) continue;
+      [best, least] = [d, rank];
     }
   }
   return best;

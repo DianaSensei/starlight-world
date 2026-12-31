@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import { toBlueprint } from './blueprint';
 import { Bot } from './bots';
 import { Builder } from './builder';
+import { v3 } from './math';
 import { ZONES } from './town';
 
 test('a packing station and a pilotless plane serve a regular customer over the sea, and nobody lifts a finger', async () => {
@@ -26,8 +27,25 @@ test('a packing station and a pilotless plane serve a regular customer over the 
   b.cmd({ c: 'live', con: plane.id, on: true });
   // Three crates a day.
   const day = (b.g.regulars.village = { on: true, grade: 2, days: 0, got: 0, day: -1 });
-  b.run(420, () => day.days > 0);
+  // A star that fell in the night lies under the deck, right below the beacon at home: it is nothing to come down for.
+  const home = w.machines.get(shop.id)!.posOf(shop.parts.find((p) => p.kind === 'beacon')!);
+  w.spawnItem('star', v3(home.x, home.y - 1, home.z));
+  const memory = plane.parts.find((p) => p.kind === 'memory')!;
+  const trips: boolean[] = [];
+  let out = false;
+  let lowest = 9;
+  b.run(420, () => {
+    const m = w.machines.get(plane.id)!;
+    lowest = Math.min(lowest, ...plane.parts.map((p) => m.posOf(p).y));
+    if (!!memory.on === out) return false;
+    out = !!memory.on;
+    if (out) trips.push([...w.items.values()].some((i) => i.fixed?.c === plane.id));
+    return trips.length > 3;
+  });
   expect(day.days).toBe(1);
+  // It never leaves home without a crate, and stands on the quay out there and not in the water beside it.
+  expect(trips).toEqual([true, true, true, true]);
+  expect(lowest).toBeGreaterThan(0.5);
   // The belt has not pushed anything off, and the batteries were filled again at home.
   const crates = [...w.items.values()].filter((i) => i.load && !i.fixed && Math.hypot(w.itemPos(i.id).x + 72, w.itemPos(i.id).z - 38) < 12);
   expect(crates.length).toBeGreaterThan(0);

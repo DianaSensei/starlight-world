@@ -174,6 +174,7 @@ export class FlightComputer {
     // Rotor drag turns the craft.
     const yawRate = -c.turn * 1.5;
     body.applyTorqueImpulse(v3(0, clamp((yawRate - w.y) * inertia * 1.5, -260, 260) / 60, 0), true);
-    if (c.down > 0 && com.y - m.env.surface(com.x, com.y, com.z) < 1.6 && Math.abs(v.y) < 0.4) this.hold = undefined;
+    // While it waits beside the goods the wind would push it further away with its fans off.
+    if (c.down > 0 && !beside && com.y - m.env.surface(com.x, com.y, com.z) < 1.6 && Math.abs(v.y) < 0.4) this.hold = undefined;
   }
 }

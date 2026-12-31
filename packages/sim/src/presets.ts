@@ -368,14 +368,15 @@ export const PRESETS = {
       const wait = b.put('timer', 2, 1, 0, { cfg: 5 });
       const not = b.put('not', -2, 1, 0);
       const or = b.put('or', 0, 1, 2);
+      const holds = b.put('or', 0, 1, -2);
       // Legs at the corners: a belt runs in between them.
       for (const x of [2, -2]) for (const z of [1, -1]) b.box('bamboo', x, -2, z, x, 0, z);
       for (const [x, z] of spots) {
         const fan = b.put('fan', x, 1, z);
         b.wire(out, fan).wire(home, fan);
       }
-      // Whichever of them has got there: five seconds later the memory changes over. It is out with its clamp closed, and home with it open.
-      b.wire(out, or).wire(home, or).wire(or, wait).wire(wait, memory).wire(memory, out).wire(memory, clamp).wire(memory, not).wire(not, home);
+      // Whichever of them has got there: five seconds later the memory changes over. The clamp closes as soon as it stands at home, and opens when it leaves again out there.
+      b.wire(out, or).wire(home, or).wire(or, wait).wire(wait, memory).wire(memory, out).wire(home, holds).wire(memory, holds).wire(holds, clamp).wire(memory, not).wire(not, home);
     },
   },
   lifter: {
