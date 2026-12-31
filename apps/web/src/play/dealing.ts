@@ -1,5 +1,5 @@
 import type { Mirror, PlayerView } from '@starlight/net';
-import { bagText, DEPOTS, dueNow, gameDay, HEATS, lack, marketAt, MARKETS, MATS, PACK, partDef, PLACE_NAMES, put, REACTIONS, REGULARS, STOVE_HEATS, ZONES, type Bag, type Job, type MatId, type Reaction, type Vec } from '@starlight/sim';
+import { bagText, DEPOTS, dueNow, gameDay, HEATS, lack, marketAt, MARKETS, MATS, PACK, partDef, PLACE_NAMES, put, REACTIONS, REGULARS, stepOf, STOVE_HEATS, ZONES, type Bag, type Job, type MatId, type Reaction, type Vec } from '@starlight/sim';
 import { partPose } from '../view/machines';
 import { HIGH, signAt, type Aid, type Asked, type Line } from './bridge';
 import type { Hold } from './carting';
@@ -37,11 +37,34 @@ export function toCook(mat: MatId, n: number, bag: Bag): Step | null {
   return { r, times, heat: heat.name, lack: less };
 }
 
+const stovesOf = (m: Mirror): Vec[] => [...m.cons.values()].flatMap((c) => c.parts.filter((p) => p.kind === 'stove').map((p) => partPose(c, p).p));
+/** All that it takes to cook the next dish for a crate of this, a stove as well if the town has none. */
+export function shopping(m: Mirror, mat: MatId): Bag {
+  const t = m.town!;
+  const next = t.sandbox ? null : toCook(mat, PACK, t.bag);
+  if (!next) return {};
+  const need: Bag = {};
+  put(need, next.r.in, next.times);
+  const heat = HEATS.find((h) => h.name === next.heat)!;
+  if ('fuel' in heat) put(need, heat.fuel, next.times);
+  if (!stovesOf(m).length) put(need, partDef('stove').cost);
+  return need;
+}
+
 /** Whether anybody has become a regular yet: from then on people know how it goes. */
 export const learnt = (m: Mirror): boolean => Object.values(m.town?.regulars ?? {}).some((r) => r.grade > 0);
 
 /** Whether several are here, and nobody has said yet who does what. */
 export const unshared = (m: Mirror): boolean => m.players.size > 1 && !learnt(m) && Object.values(m.town?.regulars ?? {}).some((r) => r.on && !Object.values(r.jobs ?? {}).some(Boolean));
+
+/** The first customers have all they wanted today: what to do until they want more. */
+export function rested(m: Mirror): { day: number; line: Line } | null {
+  const day = gameDay(m.shown);
+  const mine = Object.entries(m.town?.regulars ?? {}).filter(([, r]) => r.on && r.day === day);
+  if (!mine.length || learnt(m) || dueNow(m.town!.regulars, day).length) return null;
+  const [place, r] = mine[0];
+  return { day, line: [`${REGULARS[place].who} nhận đủ hàng hôm nay rồi, đã được ${r.days}/${stepOf(place, r.grade).days} ngày. Sáng mai giao tiếp. Muốn tới sáng ngay thì ngồi ghế đá ở Bến Xưởng.`] };
+}
 
 /** The way to a first customer who wants goods every day, step by step: cook, pack, bring. */
 export function dealing(m: Mirror, { me, touch, key }: Asked, hold: Hold): Aid | null {
@@ -73,18 +96,16 @@ export function dealing(m: Mirror, { me, touch, key }: Asked, hold: Hold): Aid |
     return { sign: signAt(`Thùng ${low(mat)}`, c.x, c.y + HIGH, c.z), line: [touch ? 'Chạm Ôm' : 'Bấm ', ...(touch ? [] : [['E'] as [string]]), ` để ôm thùng ${low(mat)}, đặt lên sàn xe, thuyền hay máy bay rồi chở tới ${PLACE_NAMES[place]}.`] };
   }
   if (cook) return { sign: signAt(`${cook.name} làm hàng`, cook.track.p.x, cook.track.p.y + 2, cook.track.p.z), line: [`${cook.name} đang làm ${low(mat)}. Đưa xe, thuyền hay máy bay tới gần, có thùng là chở tới ${PLACE_NAMES[place]}.`] };
-  const bag: Line = touch ? ['Mở Túi'] : ['Bấm ', ['Tab'], ' mở Túi'];
   const store = marketAt(me);
   const next = t.sandbox ? null : toCook(mat, PACK, t.bag);
+  const less = lack(t.bag, shopping(m, mat));
   if (!next) {
-    if (store && MARKETS[store].store) return { line: [...bag, `, chọn ${MATS[mat].name} rồi bấm Đóng thùng: ${PACK} món thành một thùng cho ${who}.`] };
+    if (store && MARKETS[store].store) return { line: [`Đủ ${PACK} ${low(mat)} rồi. Bấm `, ['J'], ', chọn Khách quen rồi bấm Đóng thùng.'] };
     const near = [DEPOTS.home, DEPOTS.market].sort((a, b) => flat(a, me) - flat(b, me))[0];
     return { sign: signAt('Đóng thùng ở đây', near.x, near.y + 2, near.z), line: [`Đủ ${PACK} ${low(mat)} rồi. Về Bến Xưởng hoặc Chợ Đêm mà đóng thùng.`] };
   }
-  if (Object.keys(next.lack).length) return { line: [`${who} cần một thùng ${low(mat)}, tức ${PACK} món. `, ...bag, `, mua thêm ${bagText(next.lack)} để nấu ${low((Object.keys(next.r.out) as MatId[])[0])}.`] };
-  const stoves = [...m.cons.values()].flatMap((c) => c.parts.filter((p) => p.kind === 'stove').map((p) => partPose(c, p).p)).sort((a, b) => flat(a, me) - flat(b, me));
-  const parts = lack(t.bag, partDef('stove').cost);
-  if (!stoves.length && Object.keys(parts).length) return { line: ['Chưa có bếp để nấu. ', ...bag, `, mua thêm ${bagText(parts)} là đủ làm một cái.`] };
+  if (Object.keys(less).length) return { line: [`${who} cần một thùng ${low(mat)}, tức ${PACK} món. Bấm `, ['J'], `, chọn Khách quen rồi bấm Mua đủ: ${bagText(less)}.`] };
+  const stoves = stovesOf(m).sort((a, b) => flat(a, me) - flat(b, me));
   if (!stoves.length) return hold.tool.t === 'part' && hold.tool.kind === 'stove' ? { line: ['Nhìn xuống mặt đất chỗ trống rồi ', touch ? 'chạm Đặt.' : 'bấm chuột trái để đặt bếp.'] } : { line: ['Chưa có bếp. Bấm ', [key('stove')], ', chọn Bếp nấu trong mục Tủ, bếp, chế biến rồi đặt xuống đất.'] };
   const s = stoves[0];
   const dish = next.r.name;

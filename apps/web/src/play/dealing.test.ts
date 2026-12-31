@@ -1,8 +1,8 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { Builder, DAY_SECONDS, MAT_IDS, MATS, PACK, ZONES } from '@starlight/sim';
+import { bagText, Builder, DAY_SECONDS, lack, PACK, ZONES } from '@starlight/sim';
 import { beforeAll, expect, test } from 'vitest';
 import { partPose } from '../view/machines';
-import { dealing, toCook, unshared } from './dealing';
+import { dealing, rested, shopping, toCook, unshared } from './dealing';
 import { town, words } from './follower';
 
 beforeAll(() => RAPIER.init());
@@ -35,12 +35,11 @@ test('whoever only follows the words gets the first customer what is wanted, two
       if (!aid) return;
       const text = words(aid);
       if (said.at(-1) !== text) said.push(text);
-      const buy = /mua thêm (.+) (?:để nấu|là đủ)/.exec(text);
+      const buy = /bấm Mua đủ: (.+)\.$/.exec(text);
       if (buy) {
-        for (const one of buy[1].split(', ')) {
-          const [n, ...name] = one.split(' ');
-          expect(t.cmd(an, { c: 'buy', mat: MAT_IDS.find((k) => MATS[k].name.toLowerCase() === name.join(' '))!, n: Number(n) })).toEqual([]);
-        }
+        const short = lack(g.bag, shopping(an.m, 'riceball'));
+        expect(buy[1]).toBe(bagText(short));
+        expect(t.cmd(an, { c: 'shop', goods: short })).toEqual([]);
       } else if (/Chưa có bếp/.test(text)) {
         const b = new Builder();
         b.put('stove', 0, 0, 0);
@@ -64,19 +63,20 @@ test('whoever only follows the words gets the first customer what is wanted, two
   day();
   expect(g.regulars.hill).toMatchObject({ days: 1, got: 1, grade: 0 });
   expect(said.filter((x) => !/Nấu [2-9] lần/.test(x) || /Nấu 5 lần/.test(x))).toEqual([
-    'Cô Ba cần một thùng cơm nắm, tức 10 món. Bấm Tab mở Túi, mua thêm 10 gạo, 5 nước ngọt, 5 gỗ để nấu cơm nắm.',
-    'Chưa có bếp để nấu. Bấm Tab mở Túi, mua thêm 2 đá, 1 sắt là đủ làm một cái.',
+    'Cô Ba cần một thùng cơm nắm, tức 10 món. Bấm J, chọn Khách quen rồi bấm Mua đủ: 10 gạo, 5 nước ngọt, 5 gỗ, 2 đá, 1 sắt.',
     'Chưa có bếp. Bấm Q, chọn Bếp nấu trong mục Tủ, bếp, chế biến rồi đặt xuống đất.',
     'Bấm E vào bếp, cho 2 gạo, 1 nước ngọt vào nồi, chọn Đun sôi rồi bấm Nấu 5 lần.',
     'Bấm E vào bếp, cho 2 gạo, 1 nước ngọt vào nồi, chọn Đun sôi rồi bấm Nấu.',
-    'Bấm Tab mở Túi, chọn Cơm nắm rồi bấm Đóng thùng: 10 món thành một thùng cho Cô Ba.',
+    'Đủ 10 cơm nắm rồi. Bấm J, chọn Khách quen rồi bấm Đóng thùng.',
     'Bấm E để ôm thùng cơm nắm, đặt lên sàn xe, thuyền hay máy bay rồi chở tới Đồi Gió.',
     'Ôm tới vòng sáng của Cô Ba ở Đồi Gió rồi đặt xuống. Đường xa thì đặt lên sàn xe hoặc thuyền mà chở.',
   ]);
   // That is all for today, and the next morning it starts over with what is still in the bag.
   expect(an.next()).toBeNull();
+  expect(rested(an.m)!.line[0]).toMatch(/^Cô Ba nhận đủ hàng hôm nay rồi, đã được 1\/2 ngày/);
   g.world.time += DAY_SECONDS;
   t.wait(120);
+  expect(rested(an.m)).toBeNull();
   t.go(an, -70, 32);
   day();
   expect(g.regulars.hill).toMatchObject({ grade: 1 });

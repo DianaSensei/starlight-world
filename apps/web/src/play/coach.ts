@@ -4,7 +4,7 @@ import type { Tag } from '../ui/hud';
 import { partPose } from '../view/machines';
 import { crossing, HIGH, ROW, signAt, span, take, type Aid, type Asked, type Board, type Crossing, type Foot, type Lead, type Line } from './bridge';
 import { Carting, type Hold } from './carting';
-import { dealing, unshared } from './dealing';
+import { dealing, rested, unshared } from './dealing';
 import { Ghosting } from './ghosting';
 import { hoisting } from './hoisting';
 import { Lifting } from './lifting';
@@ -187,6 +187,8 @@ export class Coach {
       [this.signs, this.later] = [customer.sign ? [customer.sign] : [], 'regulars'];
       return customer.line;
     }
+    const rest = rested(m);
+    if (rest && once(`rest${rest.day}`, 20)) return rest.line;
     const job = t.orders.find((o) => o.story && o.id !== 'bridge' && o.id !== 'cart' && !kitOf(o.id).every((k) => bar.includes(k) || partDef(k).level > t.level));
     if (job && once(job.id, 25)) return ['Bấm ', ['J'], ' rồi chọn Xếp vào ô nhanh để có sẵn linh kiện cho đơn này.'];
     if (!t.orders.length && t.done.includes('bridge') && !this.roped && !t.found.includes('zipline') && once('rope', 24)) return touch ? ['Chạm Dây thừng rồi buộc hai đầu vào đâu cũng được. Nối chòi gác xuống đất là có đường trượt.'] : ['Bấm ', ['U'], ' cầm dây thừng, buộc hai đầu vào đâu cũng được. Nối chòi gác xuống đất là có đường trượt.'];

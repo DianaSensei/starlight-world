@@ -1,14 +1,29 @@
 import type { Mirror } from '@starlight/net';
-import { cratePay, dueNow, folkByName, gameDay, JOBS, makerName, MATS, PACK, PAINTS, PLACE_NAMES, REGULARS, stepOf, wants, ZONES, type Job, type MatId, type Regular, type TownState, type Vec } from '@starlight/sim';
+import { bagText, cratePay, dueNow, folkByName, gameDay, JOBS, lack, makerName, marketAt, MARKETS, MATS, PACK, PAINTS, PLACE_NAMES, REGULARS, stepOf, wants, ZONES, type Job, type MatId, type Regular, type TownState, type Vec } from '@starlight/sim';
+import { shopping } from '../play/dealing';
 import { beanFace, el, icon, num } from './dom';
 import type { Tag } from './hud';
-import type { PanelHost } from './panels';
+import { buyRest, type PanelHost } from './panels';
 
 /** A crate so close is one the player means to bring, m. */
 const AT_HAND = 12;
 const cap = (s: string): string => s[0].toUpperCase() + s.slice(1);
 const NEW: Regular = { on: false, grade: 0, days: 0, got: 0, day: -1 };
 
+/** The next step for a crate of today, right where one reads what is wanted: buy, cook or pack. */
+function todo(h: PanelHost, t: TownState, mat: MatId): HTMLElement {
+  const dish = MATS[mat].name.toLowerCase();
+  if ([...h.m.items.values()].some((i) => i.load?.mat === mat)) return el('p.soft', `Có thùng ${dish} rồi, chở tới vòng sáng của họ.`);
+  if (t.sandbox || (t.bag[mat] ?? 0) >= PACK) {
+    const place = marketAt(h.m.players.get(h.m.you)?.track.p ?? ZONES.home);
+    const store = t.sandbox || !!(place && MARKETS[place].store);
+    return el('div.foot', el('span.soft', store ? `Đủ ${PACK} ${dish} cho một thùng.` : `Đủ ${PACK} ${dish}. Đóng thùng ở Bến Xưởng hoặc Chợ Đêm.`), el('button.go', { disabled: !store, onclick: () => { h.send({ c: 'crate', mat }); h.close(); } }, 'Đóng thùng'));
+  }
+  const need = shopping(h.m, mat);
+  const less = lack(t.bag, need);
+  if (Object.keys(less).length) return el('div.foot', el('span.soft', `Để nấu còn thiếu ${bagText(less)}.`), buyRest(h, need));
+  return el('p.soft', Object.keys(need).length ? `Đủ nguyên liệu nấu ${dish}, ra bếp thôi.` : `Món này làm ở lò phản ứng. Đang có ${t.bag[mat] ?? 0}/${PACK}.`);
+}
 const own = (h: PanelHost): number => h.m.players.get(h.m.you)?.folk ?? 0;
 /** Who makes the goods and who brings them. Alone there is nothing to share out. */
 function jobsRow(h: PanelHost, t: TownState, place: string, r: Regular): HTMLElement | false {
@@ -44,7 +59,7 @@ export function regularsBox(h: PanelHost, t: TownState): HTMLElement[] {
       el('p', icon(`m_${s.mat}`, 'mini'), ` ${s.crates} thùng ${dish} mỗi ngày`, r.grade < def.steps.length && el('span.soft', `, đủ ${s.days} ngày thưởng ${num(s.xu)} Xu`)),
       el('div.foot', el('span.soft', shut ? `Cần phố cấp ${def.level}` : !r.on ? 'Lỡ ngày nào cũng không mất gì.' : left ? `Hôm nay còn ${left} thùng${r.grade < def.steps.length ? `, đã đủ ${r.days}/${s.days} ngày` : ''}` : 'Hôm nay đủ rồi, mai giao tiếp.'),
         el(`button${r.on ? '.quiet' : '.go'}`, { disabled: shut, onclick: () => h.send({ c: 'deal', place, on: !r.on }) }, r.on ? 'Tạm nghỉ' : 'Nhận mối')),
-      r.on && jobsRow(h, t, place, r), shares(h, t, r));
+      r.on && left > 0 && todo(h, t, s.mat), r.on && jobsRow(h, t, place, r), shares(h, t, r));
   });
   return [
     el('div.list', el('h3', 'Khách quen'), el('p.soft', `Họ cần hàng đều mỗi ngày trong game, tức 24 phút. Đóng ${PACK} món thành một thùng ở Túi hoặc bằng Máy đóng thùng, rồi đưa vào vòng sáng của họ. Xe, thuyền hay máy bay tự chạy chở tới cũng được.`), ...cards.slice(0, 2)),
