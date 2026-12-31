@@ -113,7 +113,7 @@ Bấm I là có cần. Luật ở `packages/sim/src/angling.ts` (quăng, cắn, 
 
 Tab "Khám phá" trong Sổ đơn (J). Luật ở `packages/sim/src/journal.ts` và `sights.ts`, trang ở `ui/journal.ts`, hình ở `tools/art/finds.py`.
 
-- **109 điều để tìm ra**, chia năm trang: Biển, Trời, Đất, Thú vật, Ảnh. Chưa ai tìm ra thì chỉ thấy bóng và một câu gợi ý; câu đó tả một tình huống chứ không chỉ cách làm. Tìm ra rồi thì đọc lại được phần giải thích bất cứ lúc nào, vì tấm thẻ hiện lúc phát hiện chỉ ở trên màn hình vài giây.
+- **110 điều để tìm ra**, chia năm trang: Biển, Trời, Đất, Thú vật, Ảnh. Chưa ai tìm ra thì chỉ thấy bóng và một câu gợi ý; câu đó tả một tình huống chứ không chỉ cách làm. Tìm ra rồi thì đọc lại được phần giải thích bất cứ lúc nào, vì tấm thẻ hiện lúc phát hiện chỉ ở trên màn hình vài giây.
 - **Việc ngoài trời không cần đơn hàng**: lên Đảo Mây, cưỡi cột khí nóng, lượn hơn 120 m, lăn hơn 65 km/giờ, ngắm cầu vồng (phải đứng quay lưng về mặt trời), ném bạn hơn 8 m, bay bằng ghế lái, ra khơi.
 - **Đếm chung**: đốm lửa, ngọc trai, huy chương vàng, công thức, mũ, bạn thân; bên dưới là 14 người trong phố với số tim của từng người.
 - Thêm một phát hiện: ghi một dòng vào `FINDS`, vẽ một hình `j_…`, rồi gọi `g.discover('tên')` ở chỗ luật xảy ra. Test `journal.test.ts` báo khi thiếu một trong ba thứ.
@@ -632,7 +632,11 @@ Hết nguyên liệu, hết điện hay đầy hàng thì cả dây dừng và n
 
 Bộ lái tự động hạ cánh theo ba bước: dừng ở trên cao, dò quanh cờ xem chỗ nào đỡ được đủ bốn chân, rồi mới hạ. Đang đợi thì quạt vẫn chạy để gió không đẩy đi. Ở nhà nó tìm thùng có người đang chờ trước, đồ rơi vãi sau. Chạy thử 30 phút ở bốn lúc khác nhau trong ngày: 61 trên 61 chuyến có hàng, không lần nào đậu xuống nước.
 
-Luật nằm ở `packages/sim/src/works.ts` và `packages/sim/src/autopilot.ts`.
+**Có nhãn dẫn tới một xưởng như vậy.** Phố lên cấp 4 và đã có một mối quen thì thẻ của khách đó có nút **Để máy tự chở**. Nhãn dẫn từng bước: dựng trạm, chọn món, nấu đủ một thùng, dựng máy bay chở hàng, chỉnh kênh, cắm cờ giữa vòng của khách. Bước nào có sẵn thì bỏ qua, và mỗi lúc chỉ dẫn cho một khách. Đi chung thì người ở nhà dựng máy, người ở đảo cắm cờ.
+
+Cờ nào cũng bắt đầu ở kênh 1, mà máy bay tới lá gần nhất cùng kênh. Vì vậy lời dẫn tự tìm một kênh chưa ai dùng, rồi nhắc chỉnh cả cờ lẫn máy sang kênh đó. Thùng đầu tiên tới nơi mà không ai ôm hay lái là một phát hiện trong Sổ khám phá: Xưởng tự chạy.
+
+Luật nằm ở `packages/sim/src/works.ts` và `packages/sim/src/autopilot.ts`, lời dẫn ở `apps/web/src/play/automating.ts`.
 
 ## Điều khiển
 
