@@ -139,13 +139,13 @@ Bản vá 0.1.1 ngày 26/12/2026, commit `e29faf72`: lời nói dài không còn
 
 ## 0.5.0: Thắp Đèn Lớn
 
-Đang làm.
+Đã phát hành ngày 31/12/2026, thẻ `v0.5.0`. Từ bản này, cả 13 đơn chính có nhãn dẫn từng bước.
 
 **Mục tiêu:** từ phố cấp 4, người mới, một mình hay cùng bạn trong nhà, chơi trọn ba đơn cuối chỉ nhờ chỉ dẫn trên màn hình, thấy Đèn Lớn sáng lên cùng cả phố, rồi có việc muốn làm tiếp. Bay không say.
 
 | # | Loại | Việc | Xong khi | Tình trạng |
 | --- | --- | --- | --- | --- |
-| 1 | Tính năng | Nhãn dẫn từng bước cho ba đơn cuối: trứng lên Đảo Mây, chuyến hàng không người lái, Đèn Lớn | Kịch bản chỉ làm theo nhãn, trên trang thật, giao trọn cả ba đơn | Xong (#589): một mình 51, 200 và 294 giây; bằng ngón tay ở 667 × 331 đơn trứng 60 giây, Đèn Lớn 303 giây. Lúc nhãn ghi "Lên lái" thì phím E là lên ghế, không còn bật nhầm tay kẹp ngay cạnh đó (#598). Kết quả ba lần liền ghi lúc cắt bản |
+| 1 | Tính năng | Nhãn dẫn từng bước cho ba đơn cuối: trứng lên Đảo Mây, chuyến hàng không người lái, Đèn Lớn | Kịch bản chỉ làm theo nhãn, trên trang thật, giao trọn cả ba đơn | Xong (#589): một mình 51, 200 và 294 giây; bằng ngón tay ở 667 × 331 đơn trứng 60 giây, Đèn Lớn 303 giây. Lúc nhãn ghi "Lên lái" thì phím E là lên ghế, không còn bật nhầm tay kẹp ngay cạnh đó (#598) |
 | 2 | Tính năng | Hai người cùng làm đơn Đèn Lớn: một người lái, người kia dựng pháo hoa quanh phố; đêm Đèn Lớn sáng, ống nào còn đạn cũng tự bắn | Hai máy, chỉ theo nhãn, giao trọn ba lõi đèn; người không lái lúc nào cũng có nhãn nói làm gì; mọi ống đã nạp tự bắn trong 26 giây, không hai ống cùng lúc | Xong (#589): hai người làm Đèn Lớn 329 giây, chuyến hàng không người lái 96 giây |
 | 3 | Điều chỉnh | Máy bay buông phím là hãm, và người lái biết lúc nào phải buông | Bay vòng rồi buông phím: sau 5 giây còn trôi dưới 1 m/s (trước đó 3,6); nhãn báo buông tay đủ sớm để dừng trên vòng đáp; đang bão thì nhãn bảo hạ xuống chờ, vì máy chở lõi không thắng nổi gió | Xong (#586, #589): chở lõi đèn mà buông phím trước đó trôi mãi ở 2,6 m/s, giờ dừng sau bốn giây |
 | 4 | Tính năng | Cảnh Đèn Lớn sáng lên: êm, cả phố thấy cùng lúc, ai lỡ thì xem lại được | Khung nhìn trong cảnh không đổi tốc quá 16 m/s giữa hai hình và không tự xoay quá 1,5 rad/s; người ở đảo xa, người đang mở bảng và người vào sau đều có nút xem | Xong (#589): đổi tốc nhiều nhất 0,3 m/s, tự xoay 1,19 rad/s; trên điện thoại chạm là bỏ qua được |
@@ -158,7 +158,7 @@ Bản vá 0.1.1 ngày 26/12/2026, commit `e29faf72`: lời nói dài không còn
 | 11 | Điều chỉnh | Thêm chi tiết nhìn gần ở những chỗ của ba đơn cuối: sân bay trên đồi, Đảo Mây, Đèn Lớn lúc tối và lúc sáng | Ảnh từ 2 m trước và sau, lúc 17 và 21 giờ; mỗi chỗ tốn thêm không quá 0,3 ms | Xong (#597): Đảo Mây tốn thêm 0,03 ms, sân trên đồi 0,09 ms, đêm Đèn Lớn sáng 0,12 ms |
 | 12 | Tính năng | Bản đồ (phím M, nút Bản đồ trên điện thoại): ảnh chụp quần đảo từ trên cao, ngày và đêm; thấy mình, bạn, xe thuyền, đơn, đường đua, mọi thứ đã xây; cắm cờ thì có biển dẫn tới | Mở dưới 100 ms; ở 667 × 331 và 1512 × 860 không chữ nào chồng chữ nào, thẻ không che bản đồ; cắm cờ rồi đi tới nơi thì cờ tự nhổ | Xong (#592): mở trong 1 tới 2 ms. Chạm nút Bản đồ trên điện thoại lúc đang cầm bản vẽ không còn thành mua linh kiện (#598) |
 | 13 | Tính năng | Hòn Hải Đăng: tháp leo được, đèn sáng bằng điện người chơi tự dựng, quét chậm trên biển đêm | Tuabin và bình trữ điện giữ đèn sáng từ tối tới sáng, phố nhận Xu một lần mỗi đêm; leo từ chân tới ban công không kẹt; đèn không nhấp nháy | Xong (#592) |
-| 14 | Tính năng | Cồn Rùa: đêm đến rùa con nở, bò theo chỗ sáng nhất; bế từng con hoặc đặt đèn ở mép nước để dẫn cả đàn | Không ai giúp thì cả tám con mắc ở hàng cọc; có đèn ở mép nước thì cả tám ra biển trong 75 giây; hai người cùng làm được | Xong (#592); hai máy cùng dẫn đàn rùa thì chạy ở vòng kiểm tra cuối |
+| 14 | Tính năng | Cồn Rùa: đêm đến rùa con nở, bò theo chỗ sáng nhất; bế từng con hoặc đặt đèn ở mép nước để dẫn cả đàn | Không ai giúp thì cả tám con mắc ở hàng cọc; có đèn ở mép nước thì cả tám ra biển trong 75 giây; hai người cùng làm được | Xong (#592) |
 | 15 | Sửa lỗi | Chạy quanh gốc cây không giật | Vừa chạy vừa nhảy sượt gốc cây, tảng đá: khung nhìn không đổi tốc quá 16 m/s giữa hai hình | Xong (#584) |
 | 16 | Sửa lỗi | Hai danh sách khác còn gọi ra ngoài trước khi dọn (đồng xu bay ở `view/pops.ts`, việc hẹn giờ ở `view/world.ts`): một lỗi ở đó sẽ lặp lại mỗi khung hình | Bài kiểm tra: hàm được gọi ném lỗi thì chỉ hỏng một khung hình | Xong (#585) |
 | 17 | Tính năng | Trò chuyện với bạn trong phố: bong bóng lời nói trên đầu đậu, khung tin cuộn được, câu nhanh một chạm, chỉ chỗ mình để bạn cắm cờ tới, ẩn tin của ai đó | Hai trang thật nhắn qua lại bằng phím và bằng ngón tay ở 667 × 331; gõ Telex một lần Enter là gửi trọn chữ; gửi xong chơi tiếp ngay; nhắn dồn thì bị giữ lại; vào sau vẫn đọc được mấy câu vừa nói | Xong (#594) |
