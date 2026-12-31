@@ -489,6 +489,7 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 #ui.film::before, #ui.film::after { content: ''; position: fixed; left: 0; right: 0; height: 9vh; background: #05060f; animation: bars .7s ease-out both; }
 #ui.film::before { top: 0; }
 #ui.film::after { bottom: 0; content: 'Bấm phím bất kỳ để bỏ qua'; display: grid; place-items: center; color: rgb(255 255 255 / .5); font-size: 14px; }
+#ui.film.touch::after { content: 'Chạm để bỏ qua'; }
 #ui.film:has(.veil:not([hidden]))::after { content: ''; }
 @keyframes bars { from { height: 0; } }
 /* Dark at once, and light again little by little. */
@@ -736,6 +737,8 @@ h2 .edition { margin-left: 10px; }
 .touch .toasts { max-width: 40vw; font-size: 13px; }
 /* Two buttons side by side reach far into the picture: what is announced ends before them, and rather takes a second line. */
 @media (max-width: 960px) { .touch .toasts { align-self: flex-start; justify-items: start; max-width: calc(100% - 196px); } .touch .toast { border-radius: 17px; text-wrap: balance; } }
+/* Beside what is told of the thing in front of one. */
+@media (min-width: 641px) and (max-width: 960px) { .touch.hud:has(.tip:not(.hung, :empty, [hidden])) .toasts { max-width: calc(100% - min(280px, 50vw - 82px) - 10px); } }
 .touch .chat { bottom: 60px; width: 240px; }
 /* The column is told how wide it may be: a long row of tabs would else push the close button off the screen. */
 .touch .panel { grid-template-columns: minmax(0, 1fr); padding: 12px 14px; width: calc(100vw - 20px - env(safe-area-inset-left) - env(safe-area-inset-right)); max-height: calc(100dvh - 12px); gap: 9px; }
