@@ -151,6 +151,25 @@ const PAGES = {
     await g.scene('fall into the sea', () => g.ev(() => put(-30, 40, 14)), () => g.wait(2600), 0.05);
     await g.scene('swim and dive', async () => { await g.ev(() => { put(6, 92, 0.2, 0); window.pd.app.eye.yaw = 0.3; }); await g.down('w'); await g.wait(900); }, async () => { await g.wait(1500); await g.hold(['c'], 1800); await g.hold(['Space'], 1500); });
     await g.up('w');
+    // Up the stairs that wind round the lighthouse, and once around on its gallery, with the tower between the lens and the bean.
+    await g.scene('climb the lighthouse', async () => {
+      await g.ev(() => {
+        const { x, y, z } = S.LIGHTHOUSE;
+        const a0 = -0.5;
+        put(x + Math.sin(a0) * 2.1, z + Math.cos(a0) * 2.1, 0.7, y);
+        window.pd.app.eye.yaw = a0 + Math.PI / 2;
+        window.steer = (p, dt) => {
+          const a = Math.atan2(p.x - x, p.z - z) + 0.45;
+          turn(Math.atan2(x + Math.sin(a) * 2.1 - p.x, z + Math.cos(a) * 2.1 - p.z), -0.12, dt);
+        };
+      });
+    }, () => g.hold(['w'], 5600));
+    if (!process.env.ONLY && !(await g.ev(() => me.body.translation().y > S.LIGHTHOUSE.y + S.LIGHTHOUSE.floor))) g.lines.push('NOT DONE  nobody came up the lighthouse'), g.bad++;
+    await g.scene('look around up there', () => g.ev(() => {
+      let to = window.pd.app.eye.yaw;
+      window.steer = (p, dt) => turn((to += 1.4 * dt), -0.12, dt);
+    }), () => g.wait(5000));
+    await g.free();
   },
   wheels: async (g) => {
     await g.sit('cart', -75, 3, 52);
