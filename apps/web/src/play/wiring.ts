@@ -2,7 +2,7 @@ import type { ConView, Mirror } from '@starlight/net';
 import { addScaled, dot, len, partDef, sub, type Command, type Part, type Vec } from '@starlight/sim';
 import { partPose } from '../view/machines';
 import type { Eye } from './camera';
-import type { Tip } from './hands';
+import type { Tip } from './tool';
 
 interface End {
   con: ConView;

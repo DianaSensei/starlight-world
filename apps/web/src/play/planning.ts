@@ -3,7 +3,7 @@ import { add, blueprintCost, blueprintLevel, CELL, dist, footing, gridCentre, lo
 import type { Ghost } from '../view/world';
 import type { Foot } from './bridge';
 import { lacking, offer } from './cost';
-import type { Tip } from './hands';
+import type { Tip } from './tool';
 import { bumps, clutterAt, type Clutter, type Hit } from './pick';
 import { Slowly } from './pull';
 

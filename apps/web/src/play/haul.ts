@@ -1,7 +1,7 @@
 import type { ConView, Mirror, PlayerView } from '@starlight/net';
 import { beansToLift, cargoDef, kgOf, weightOf, type CargoKind, type Command } from '@starlight/sim';
 import { bringingTogether } from './catch';
-import type { Tip } from './hands';
+import type { Tip } from './tool';
 
 const weigh = (c: ConView): number => c.parts.reduce((n, p) => n + kgOf(p), 0);
 

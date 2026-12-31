@@ -5,7 +5,7 @@ import { wallTip } from '../view/wall';
 import type { Eye } from './camera';
 import { snowy } from './carry';
 import { aboutFish, aboutScale } from './catch';
-import type { Tip } from './hands';
+import type { Tip } from './tool';
 import type { Hit } from './pick';
 
 /** What the label says, and what E or the button does. */

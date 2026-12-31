@@ -2,7 +2,7 @@ import type { Mirror, PlayerView, RopeRow } from '@starlight/net';
 import { windOn, cargoDef, chimes, clamp, dist, isKite, len, LINE_FREE, noteOf, RACK_SLOTS, rackAt, SINGS, sub, TOGETHER, v3, wind, type CargoKind, type KiteKind, type Vec } from '@starlight/sim';
 import { kiteBy, kitesOf, lineRow } from '../view/flying';
 import { endPoint } from '../view/ropes';
-import type { Tip } from './hands';
+import type { Tip } from './tool';
 import type { Hit } from './pick';
 import { catcher, postAt, type RopeWork } from './rope';
 import type { Say } from './things';

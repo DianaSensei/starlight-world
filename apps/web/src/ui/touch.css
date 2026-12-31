@@ -1,0 +1,198 @@
+/* Buttons for thumbs, and what small screens leave out. It comes right after style.css, whose rules it changes. */
+/* --------------------------------------------------------------- touch */
+.pads { position: absolute; inset: 0; pointer-events: auto; touch-action: none; }
+.pads .look { position: absolute; inset: 0; }
+.pads .walk { position: absolute; left: 0; bottom: 0; width: 42%; height: 78%; }
+.stick { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
+.stick::before, .stick i { content: ''; position: absolute; border-radius: 50%; }
+.stick::before { left: -60px; top: -60px; width: 120px; height: 120px; background: rgb(20 23 56 / .38); border: 3px solid rgb(255 255 255 / .5); }
+.stick i { left: -26px; top: -26px; width: 52px; height: 52px; background: rgb(255 255 255 / .85); }
+#ui .pads button { touch-action: none; background: rgb(20 23 56 / .8); border-radius: 14px; min-height: 42px; padding: 6px 13px; display: flex; align-items: center; gap: 7px; }
+#ui .pads button:active { background: #454b94; }
+.menu-pads { position: absolute; left: calc(max(10px, env(safe-area-inset-left)) + 218px); top: max(8px, env(safe-area-inset-top)); display: flex; flex-wrap: wrap; gap: 3px; max-width: calc(100vw - 418px); }
+.menu-pads .ico { width: 27px; height: 27px; }
+#ui .menu-pads button { font-size: 12.5px; padding: 3px 5px; background: rgb(16 20 46 / .58); min-height: 32px; justify-content: center; }
+#ui .menu-pads button:has(.ico, svg) { padding: 0 4px; }
+.acts { position: absolute; right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); display: grid; justify-items: end; gap: 9px; pointer-events: none; }
+.acts .hints { display: flex; flex-wrap: wrap-reverse; justify-content: flex-end; gap: 7px; max-width: 340px; }
+.acts .big { display: flex; gap: 9px; }
+#ui .acts .jump:first-child:not(:last-child) { width: 60px; height: 60px; font-size: 14px; align-self: end; }
+#ui .acts .jump { width: 78px; height: 78px; border-radius: 50%; justify-content: center; font-size: 16px; }
+#ui .acts .main { background: var(--lamp); color: var(--deep); font-weight: 700; min-height: 52px; font-size: 17px; order: -1; }
+#ui .one .acts .jump { width: 104px; height: 104px; font-size: 20px; font-weight: 700; background: var(--lamp); color: var(--deep); }
+#ui .one .acts .jump:active { background: #ffe08a; }
+#ui .one .acts .main { background: rgb(20 23 56 / .8); color: var(--text); font-weight: 500; font-size: 14px; min-height: 40px; }
+.touch .menu-keys, .touch .tip .keys { display: none; }
+/* The buttons are below on the right, so words go above; where exactly is up to hud.ts. */
+.touch .tip { left: 0; top: 0; transform: translateY(-100%); }
+.touch .tip:not(:empty) { max-width: min(280px, calc(50vw - 40px)); }
+.touch .tip:not(.hung, :empty) { max-width: min(280px, calc(50vw - 82px)); }
+.touch .slot { width: 44px; height: 44px; pointer-events: auto; z-index: 2; }
+.touch .slot .ico { width: 32px; height: 32px; }
+.touch .veil { z-index: 3; }
+.touch .bar { z-index: 2; bottom: max(8px, env(safe-area-inset-bottom)); gap: 4px; }
+/* On a small phone its last slot would lie under the button that rolls: there it ends beside that button, with a rope or a wire in hand, too. */
+@media (max-width: 810px) { .touch .bar { left: auto; right: calc(max(12px, env(safe-area-inset-right)) + 155px); transform: none; } }
+.touch.hud { font-size: 13px; }
+.touch .orders { width: 210px; left: max(10px, env(safe-area-inset-left)); top: 8px; }
+.touch .order p:last-child:not(:nth-child(2)) { display: none; }
+.touch .status { top: 8px; right: max(10px, env(safe-area-inset-right)); gap: 4px; }
+.touch .pill { min-height: 24px; padding: 1px 10px; }
+.touch .pill.xu { font-size: 15px; }
+.touch .status .row:first-child { flex-wrap: wrap; justify-content: flex-end; max-width: 178px; gap: 4px 6px; }
+.touch .status .skies { order: 1; }
+.touch .pill > .soft, .touch .dial, .touch .skies > :not(.signs) { display: none; }
+.touch .gauge { bottom: max(8px, env(safe-area-inset-bottom)); gap: 5px; }
+.touch .breath { bottom: 66px; }
+/* The big button is the key, so the word stands between the brackets instead of it. */
+.touch .tugbox { bottom: max(6px, env(safe-area-inset-bottom)); width: min(400px, 48vw); grid-template: 'p p p' 'l beat r' 'rail rail rail' 'wind wind wind' / 1fr 176px 1fr; gap: 3px 0; padding: 4px 14px 8px; border-radius: 18px; }
+.touch .tugbox p { font-size: 12px; }
+.touch .tugbox .l, .touch .tugbox .r { font-size: 12.5px; white-space: normal; line-height: 1.15; text-wrap: balance; }
+.touch .tugbox .r { text-align: right; }
+.touch .tugbox .beat { height: 34px; }
+.touch .tugbox .beat kbd { display: none; }
+.touch .tugbox .word { grid-area: beat; justify-self: center; font-size: 17px; }
+.touch .tugbox .ring::before, .touch .tugbox .ring::after { top: -16px; height: 32px; }
+.touch .tugbox .ring::before { right: 58px; }
+.touch .tugbox .ring::after { left: 58px; }
+.touch .tugbox .wind span { display: none; }
+.touch .tugbox .wind .meter { width: 100%; height: 5px; }
+.touch .lionbox { bottom: max(6px, env(safe-area-inset-bottom)); width: min(340px, 42vw); gap: 4px; padding: 5px 14px 8px; border-radius: 18px; }
+.touch .lionbox p { font-size: 12px; }
+.touch .lionbox .pair { grid-template-columns: 1fr 26px auto 26px 1fr; gap: 8px; font-size: 12.5px; }
+.touch .lionbox .keyed { min-width: 84px; }
+.touch .lionbox .keyed kbd, .touch .lionbox .hint, .touch .lionbox .foot > kbd, .touch .lionbox .foot > kbd + span { display: none; }
+.touch .lionbox .foot .glee { margin-left: 0; }
+.touch .blindbox .state { top: 8px; gap: 4px; }
+.touch.hud.blind .says { top: 78px; }
+#ui:has(.hud.blind) .menu-pads button:not(:last-child) { display: none; }
+.touch .blindbox p, .touch .callbar p { font-size: 12px; max-width: 46vw; padding: 3px 12px 4px; }
+.touch .blindbox .row { padding: 6px 14px; gap: 10px; font-size: 13px; }
+.touch .blindbox .key { display: none; }
+.touch .blindbox .meter { width: 110px; }
+.touch .word > b { font-size: 25px; }
+.touch .word.friend > b { font-size: 31px; }
+.touch .shout { font-size: 28px; }
+/* Thumbs need room: the words lie beside each other above the way the bean walks. */
+.touch .callbar { z-index: 2; bottom: max(6px, env(safe-area-inset-bottom)); gap: 5px; }
+.touch .callbar .row { padding: 5px; gap: 5px; }
+#ui.touch .callbar button { pointer-events: auto; touch-action: none; min-width: 58px; min-height: 46px; padding: 4px 8px; font-size: 14.5px; align-content: center; }
+.touch .callbar kbd { display: none; }
+.touch .breath p { font-size: 12.5px; padding: 3px 12px 4px; }
+.touch .pulling .breath { bottom: 118px; }
+.touch .plans { grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 9px; }
+.touch .plan .shot { aspect-ratio: 288 / 118; }
+.touch .dash { padding: 5px 2px; border-radius: 16px; }
+.touch .dash > * { padding: 0 9px; }
+.touch .dash .speed { min-width: 78px; }
+.touch .dash .fuel { width: 96px; font-size: 12px; }
+.touch .load .ico { width: 26px; height: 26px; }
+.touch .check { position: static; width: auto; padding: 5px 11px 7px; font-size: 12px; }
+.touch .orders:has(.check:not([hidden])) .order p { display: none; }
+.touch .check .line { font-size: 13px; }
+.touch .check > :not(.line)::before { top: 5px; }
+.touch .check .can, .touch .desk { display: none; }
+.touch .dash .big { font-size: 25px; }
+.touch .says, .touch.hud:has(.race:not([hidden])) .says { top: 48px; }
+/* Here the buttons at the top take two rows. */
+@media (max-width: 860px) { .touch .says, .touch.hud:has(.race:not([hidden])) .says { top: 94px; } }
+/* Beside the orders, not over them. */
+@media (max-width: 960px) { .touch .says { left: calc(max(10px, env(safe-area-inset-left)) + 218px); right: max(10px, env(safe-area-inset-right)); width: auto; transform: none; } }
+.touch .banner { padding: 8px 18px 10px; border-radius: 16px; }
+.touch .banner strong { font-size: 22px; }
+.touch .banner p { font-size: 13.5px; }
+/** To the side, so the way ahead stays in view. */
+.touch .race { top: 42px; left: auto; right: max(10px, env(safe-area-inset-right)); transform: none; width: 150px; padding: 4px 12px 6px; border-radius: 14px; }
+.touch .race .line, .touch .race .goal-m { font-size: 12px; line-height: 1.25; }
+.touch .race .time { font-size: 26px; }
+.touch.hud:has(.race:not([hidden])) .finds { top: 146px; }
+/* It has the place of the second row and the third. */
+.touch.hud:has(.race:not([hidden])) .status :is(.body, .skies, .row > :nth-child(n + 4)) { display: none; }
+/* Wide and low: it ends above the buttons for the thumb, and beside the middle of the picture. */
+.touch .finds { right: max(10px, env(safe-area-inset-right)); top: 66px; width: min(318px, 47vw); }
+.touch .find { padding: 8px 12px 9px; gap: 2px; }
+.touch .find:has(.ico) { grid-template-columns: 38px 1fr; column-gap: 9px; }
+.touch .find .ico { width: 38px; height: 38px; }
+.touch .find b { font-size: 13.5px; }
+.touch .find p { font-size: 11.8px; line-height: 1.34; }
+.touch .toasts { max-width: 40vw; font-size: 13px; }
+/* Two buttons side by side reach far into the picture: what is announced ends before them, and rather takes a second line. */
+@media (max-width: 960px) { .touch .toasts { align-self: flex-start; justify-items: start; max-width: calc(100% - 196px); } .touch .toast { border-radius: 17px; text-wrap: balance; } }
+/* Beside what is told of the thing in front of one. */
+@media (min-width: 641px) and (max-width: 960px) { .touch.hud:has(.tip:not(.hung, :empty, [hidden])) .toasts { max-width: calc(100% - min(280px, 50vw - 82px) - 10px); } }
+/* The column is told how wide it may be: a long row of tabs would else push the close button off the screen. */
+.touch .panel { grid-template-columns: minmax(0, 1fr); padding: 12px 14px; width: calc(100vw - 20px - env(safe-area-inset-left) - env(safe-area-inset-right)); max-height: calc(100dvh - 12px); gap: 9px; }
+.touch .esc { display: none; }
+#ui.touch .panel h2 { font-size: 19px; white-space: nowrap; }
+.touch .panel > header { gap: 10px; }
+.touch .panel > header .tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+#ui.touch .panel > header .tabs button { white-space: nowrap; font-size: 13.5px; padding: 6px 11px; flex: none; }
+#ui.touch .panel > header > .quiet { white-space: nowrap; background: #2a2e60; color: var(--text); }
+.touch .parts { grid-template-columns: minmax(0, 1fr) 230px; gap: 10px; overflow: hidden; }
+.touch .split { grid-template-columns: 1fr 1fr; gap: 12px; overflow: hidden; }
+.touch .split.scroll { overflow: auto; }
+.touch .heads { flex-wrap: nowrap; min-width: 0; }
+.touch .heads .story, .touch .brief .said { display: none; }
+.touch .briefs { gap: 8px; }
+.touch .brief { padding: 9px 11px; gap: 5px; }
+.touch .brief .head > .ico { display: none; }
+.touch .brief p, .touch .daily p { font-size: 13px; }
+.touch .info:not(.toast) { overflow: auto; padding: 10px; gap: 5px; font-size: 13.5px; }
+.touch .info .ico { width: 48px; height: 48px; }
+/* What takes the part into the hand stays in sight. On a low screen colours lie in one row that slides, so that two rows of parts fit above it, and the picture of the part, seen on its button already, makes room for its price. */
+.touch .info > .go { position: sticky; bottom: 0; }
+@media (max-height: 380px) {
+  .touch .parts .paints { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .touch .parts .paints > * { flex: none; }
+  .touch .parts .info > .ico { display: none; }
+}
+.touch .panel .scroll { overscroll-behavior: contain; }
+.touch .menu { width: min(390px, 48vw); gap: 8px; max-height: 100dvh; overflow: auto; }
+.touch .menu h1 { font-size: 46px; }
+.touch .menu .edition { left: auto; right: 0; top: 20px; }
+.touch .menu.tuning { width: min(470px, 60vw); }
+/* The smallest phones: narrower slots, and room for all buttons at the top in two rows. */
+@media (max-width: 640px) {
+  .touch .bar { gap: 3px; }
+  .touch .slot { width: 36px; }
+  .touch .orders, #ui.touch .coach { width: 172px; }
+  .touch .says { left: calc(max(10px, env(safe-area-inset-left)) + 180px); top: 80px; }
+  .touch .says > :empty { display: none; }
+  /* What is announced has the strip between the buttons at the top and those of a thing with many uses, the newest alone. */
+  .touch .toasts { max-width: calc(100% - 66px); font-size: 12.5px; line-height: 1.3; }
+  .touch .toast { padding: 6px 13px; }
+  .touch .toast:not(:last-child) { display: none; }
+  /* Those take two rows, so that they end below the middle, where the thing itself is seen. */
+  .acts { gap: 8px; }
+  #ui .acts .hints button { font-size: 12.5px; min-height: 38px; padding: 4px 9px; }
+  #ui .acts .hints .main { font-size: 15px; min-height: 46px; padding: 4px 12px; }
+  .touch .menu-pads { left: calc(max(10px, env(safe-area-inset-left)) + 179px); max-width: calc(100vw - 354px); }
+  .touch .tip:not(:empty) { font-size: 12px; padding-bottom: 6px; }
+  /* A size stands beside its name, and where somebody is told what to do next the order needs no words of its own: else one reaches up to the buttons and the other down to the slots. */
+  .touch .tip:has(.warn) { grid-template-columns: auto 1fr; align-items: baseline; column-gap: 7px; }
+  .touch .tip:has(.warn) > :not(b, b + div:not(.warn, .bad)) { grid-column: 1 / -1; }
+  .touch .orders:has(.coach:not([hidden])) .order p { display: none; }
+}
+.touch .menu .lead { font-size: 14px; }
+.touch .menu .near { position: static; width: auto; }
+/* A phone held sideways is not high enough for all of it. Where friends are playing comes before what one does alone, and that shares a row with the settings. */
+.touch .menu:has(> .near:not([hidden])) { grid-template-columns: 1fr 1fr; }
+.touch .menu:has(> .near:not([hidden])) > * { grid-column: 1 / -1; order: 2; }
+.touch .menu:has(> .near:not([hidden])) > :is(h1, label, .paints) { order: 0; }
+.touch .menu:has(> .near:not([hidden])) > .near { order: 1; }
+.touch .menu:has(> .near:not([hidden])) > .lead { display: none; }
+.touch .menu:has(> .near:not([hidden])) > :is(.big, .big + .rowb) { grid-column: auto; }
+.touch .menu:has(> .near:not([hidden])) .sure + button { display: none; }
+@media (max-height: 380px) {
+  .touch .menu .lead { display: none; }
+  /* A third row, for a thing with six uses, ends just below the weather. */
+  .touch .acts { gap: 5px; }
+  .touch .acts .hints { gap: 5px 7px; }
+}
+.turn { display: none; }
+@media (orientation: portrait) {
+  .touch .turn { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; padding: 30px; background: var(--night); font-size: 24px; font-weight: 700; pointer-events: auto; z-index: 9; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .toast, .banner, .find, .print { animation: none; }
+}

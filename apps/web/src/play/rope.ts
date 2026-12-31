@@ -2,7 +2,7 @@ import type { Mirror, PlayerView, RopeRow } from '@starlight/net';
 import { add, bagText, cargoDef, dist, dot, gripAt, has, isCritter, isFish, len, LIFT_LIMIT, LIFT_STRONG, meets, mouthOf, partDef, qConj, ROPE_BREAK, ROPE_COST, ROPE_MAX, ROPE_THROW, rotate, sameEnd, scale, sizeOf, sub, v3, type CargoKind, type Command, type End, type Terrain, type Vec } from '@starlight/sim';
 import { partPose } from '../view/machines';
 import { endPoint, viaPoint, type RopeSpot, type RopeView } from '../view/ropes';
-import type { Tip } from './hands';
+import type { Tip } from './tool';
 import { pick, type Hit } from './pick';
 import { handy, markOf, seatOf } from './reach';
 

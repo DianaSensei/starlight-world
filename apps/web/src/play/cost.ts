@@ -1,6 +1,6 @@
 import type { Mirror } from '@starlight/net';
 import { bagText, has, lack, priceOf, type Bag } from '@starlight/sim';
-import type { Tip } from './hands';
+import type { Tip } from './tool';
 
 /** What is not in the bag for this, or nothing when there is enough. */
 export const lacking = (m: Mirror, cost: Bag): string | undefined => (!m.town?.sandbox && !has(m.town?.bag ?? {}, cost) ? `Thiếu ${bagText(lack(m.town?.bag ?? {}, cost))}` : undefined);

@@ -2,7 +2,7 @@ import type { ConView, Mirror } from '@starlight/net';
 import { cargoDef, isPlank, kgOf, MATS, partDef, type CargoKind, type Command, type MatId, type Part } from '@starlight/sim';
 import { partPose } from '../view/machines';
 import { sitter } from './friends';
-import type { Tip } from './hands';
+import type { Tip } from './tool';
 import { still } from './pick';
 
 /** Two run to the same seat, and one is quicker: what the other one presses E for so soon after it is still the seat, s. */
