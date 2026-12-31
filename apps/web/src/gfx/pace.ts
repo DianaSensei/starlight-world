@@ -9,6 +9,22 @@ const OFTEN = 0.02;
 /** A larger size has to prove itself: less is forgiven for a while. Few late pictures can mean many that waited. */
 const FIRST = 0.009;
 const SOON = 30000;
+/**
+ * Two late ones within a quarter of a second, or three within one, end such a try at once: each late picture adds one, and every picture that
+ * comes takes this share of the sum away. On a walk into a busier part of the town they came some 18 pictures apart.
+ */
+const FADE = 0.03;
+const ENOUGH = 1.6;
+/**
+ * A card with too much to do takes the pictures in and lets them wait: for seconds none comes late, but the hand pulls at a view that lags a tenth
+ * of a second behind. When so many pictures in a row begin while one from longer ago than this, ms, is still not done, the size is too large.
+ */
+const QUEUE = 60;
+const FULL = 8;
+/** So long nothing is learnt from a new size, ms: what waits was still drawn at the old one. */
+const SETTLE = 700;
+/** What the card has done since the queue was short tells by how much. It has to be a little less at least, or the queue stays long. */
+const LESS = 0.96;
 /** After so many smooth looks in a row, some 11 s, a larger size is tried. */
 const SMOOTH = 15;
 /** A size that proved too heavy is not tried again for so long, ms; if it fails again soon after it was, twice as long, up to the last. */
@@ -57,6 +73,14 @@ export class Pace {
   /** Since the last larger size, ms, and the one before it. */
   private grown = Infinity;
   private good = 0;
+  /** How many came late just now, the older the less. */
+  private rush = 0;
+  /** Asks how many pictures the card has not finished yet. */
+  waits = (): number => 0;
+  /** So many in a row began behind a long queue. */
+  private full = 0;
+  /** Since the queue was short, or this size taken: so many pictures were begun, in so many ms, and so many waited at first. */
+  private readonly busy = { begun: 0, ms: 0, had: 0 };
   /** Refreshes for a picture on a card that cannot keep up; 0 as long as it can. */
   private calm = 0;
   private screen = 1000 / 60;
@@ -144,7 +168,7 @@ export class Pace {
     this.calm = this.strain = this.seen = this.sum = this.late = 0;
     this.recall();
     this.lean = false;
-    this.resize(this.good, Math.max(this.wait, 700));
+    this.resize(this.good, Math.max(this.wait, SETTLE));
   }
 
   /** At every refresh, with its time in ms: is it time for the next picture? */
@@ -153,14 +177,22 @@ export class Pace {
     this.at = t;
     const since = t - this.drawn;
     if (since < (this.every - 0.5) * this.beat) return false;
+    // Nothing smaller is left. The card does no more of them if more wait, so the hand does better behind a short queue than behind a long one.
+    const waits = this.waits();
+    const queue = waits * this.every * this.beat;
+    if (queue > QUEUE && this.ratio <= this.least && since < 250) return false;
     this.step = since;
     this.drawn = this.now = t;
     // After a pause, such as another tab, there is nothing to learn.
     if (since < 250) {
       this.past[this.count++ % MANY] = this.tardy(since) ? -since : since;
-      this.judge(since);
+      this.judge(since, waits, queue);
     }
     return true;
+  }
+  /** No size is smaller than one pixel for one of the page. */
+  private get least(): number {
+    return Math.min(1, this.most);
   }
   private tardy(since: number): boolean {
     return since > (this.every + 0.5) * this.beat;
@@ -200,14 +232,27 @@ export class Pace {
       this.rest = REST;
     }
   }
-  private judge(since: number): void {
+  private judge(since: number, waits: number, queue: number): void {
     this.heavyFor -= since;
     this.grown += since;
     if (this.rests > 0 && (this.rests -= since) <= 0) this.turn();
+    const { busy } = this;
+    if (queue < QUEUE / 2 || this.wait > SETTLE) busy.begun = 0;
+    if (busy.begun++) busy.ms += since;
+    else Object.assign(busy, { ms: 0, had: waits });
     if ((this.wait -= since) > 0) return;
     const plan = this.every * this.beat;
+    const least = this.least;
     // What the page itself made late does not get better by fewer pixels. With half the time for each it often only waits for the card.
     const slow = this.tardy(since) && (this.swift || this.took < plan * 0.8);
+    this.rush = this.rush * (1 - FADE) + Number(slow);
+    if (this.grown < SOON && this.rush > ENOUGH && this.ratio > this.good) return this.shrink(this.good);
+    this.full = queue > QUEUE ? this.full + 1 : 0;
+    if (this.full >= FULL && this.ratio > least) {
+      const done = Math.max(1, busy.had + busy.begun - 1 - waits);
+      const to = this.ratio * clamp(Math.sqrt((plan * done) / busy.ms), 0.6, LESS);
+      return this.shrink(Math.max(least, this.grown < SOON ? Math.min(to, this.good) : to));
+    }
     this.seen++;
     this.sum += slow || since < plan ? since : plan;
     this.late += Number(slow);
@@ -216,26 +261,22 @@ export class Pace {
     this.seen = this.sum = this.late = 0;
     this.often += (share - this.often) * 0.12;
     this.smooth = share > 0.03 ? 0 : this.smooth + 1;
-    const least = Math.min(1, this.most);
     if (this.swift && (this.strain = Math.max(0, this.strain + (share > LATE && this.ratio <= least ? 1 : -0.5))) >= STRAIN) {
       if (this.lean) return this.giveUp();
       this.lean = true;
       this.strain = 0;
-      return this.resize(this.ratio, 700);
+      return this.resize(this.ratio, SETTLE);
     }
     if ((share > LATE || this.often > (this.grown < SOON ? FIRST : OFTEN) * (this.swift ? EASY : 1)) && this.ratio > least) {
-      const tried = this.grown < SOON;
-      this.heavy = this.tops[Number(this.swift)] = this.ratio;
-      this.heavyFor = this.again = tried ? Math.min(NEVER, this.again * 2) : AGAIN;
       // Twice the time for a picture means twice too many pixels. A little less again leaves room for a busier view.
       const to = this.ratio * clamp(Math.sqrt(plan / mean) * 0.96, 0.6, 0.94);
-      this.resize(Math.max(least, tried ? Math.min(to, this.good) : to), 700);
+      this.shrink(Math.max(least, this.grown < SOON ? Math.min(to, this.good) : to));
     } else if (share > 0.15 && !this.calm && !this.swift) {
       // Nothing smaller is left. One step slower and even is better than now this and now that, unless it costs too much.
       const n = Math.ceil(mean / this.beat - 0.1);
       if (n > this.every && n * this.beat < mean * CALM) this.calm = n;
       this.heavyFor = NEVER / 3;
-      this.resize(this.ratio, 700);
+      this.resize(this.ratio, SETTLE);
     } else if (this.smooth >= SMOOTH) {
       const next = Math.min(this.most, this.ratio * (this.heavy === Infinity ? 1.12 : 1.06));
       if (this.calm) {
@@ -245,19 +286,26 @@ export class Pace {
         if (this.ratio >= this.heavy) this.heavy = this.tops[Number(this.swift)] = Infinity;
         this.good = this.ratio;
         this.grown = 0;
-        this.resize(next, 700);
+        this.resize(next, 250);
       }
       this.smooth = 0;
     }
   }
+  /** This size is too heavy. */
+  private shrink(to: number): void {
+    this.heavy = this.tops[Number(this.swift)] = this.ratio;
+    this.heavyFor = this.again = this.grown < SOON ? Math.min(NEVER, this.again * 2) : AGAIN;
+    this.resize(to, SETTLE);
+  }
   private resize(to: number, wait: number): void {
     this.ratio = to;
     this.wait = wait;
-    this.smooth = this.often = 0;
+    this.busy.begun = 0;
+    this.smooth = this.often = this.rush = this.full = this.seen = this.sum = this.late = 0;
   }
 }
 
-/** How fast the screen is, ms from one refresh to the next, asked while there is nothing to draw yet. */
+/** What the card has done the screen is, ms from one refresh to the next, asked while there is nothing to draw yet. */
 export function refresh(): Promise<number> {
   return new Promise((ok) => {
     const at: number[] = [];
