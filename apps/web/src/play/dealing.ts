@@ -53,12 +53,17 @@ export function dishes(m: Mirror): Dish[] {
   const me = m.players.get(m.you)?.track.p;
   if (!t || t.sandbox || !me) return [];
   const day = gameDay(m.shown);
-  const done = new Set<MatId>();
-  return Object.entries(t.regulars).filter(([, r]) => r.on).sort(([a], [b]) => flat(ZONES[a], me) - flat(ZONES[b], me)).flatMap(([place, r]) => {
+  const crates: Partial<Record<MatId, number>> = {};
+  const all = Object.entries(t.regulars).filter(([, r]) => r.on).sort(([a], [b]) => flat(ZONES[a], me) - flat(ZONES[b], me)).map(([place, r]) => {
     const { mat } = stepOf(place, r.grade);
     // Machines that are to serve somebody need a crate to start with, whatever they have had today.
     const left = Math.max(wants(place, r, day), r.auto ? 1 : 0);
-    if (done.has(mat) || [...m.items.values()].filter((i) => i.load?.mat === mat).length >= left) return [];
+    crates[mat] = (crates[mat] ?? 0) + left;
+    return { place, mat, left };
+  });
+  const done = new Set<MatId>();
+  return all.flatMap(({ place, mat, left }) => {
+    if (!left || done.has(mat) || [...m.items.values()].filter((i) => i.load?.mat === mat).length >= crates[mat]!) return [];
     const next = toCook(mat, PACK, t.bag);
     if (!next && ((t.bag[mat] ?? 0) < PACK || !REACTIONS.some((x) => x.food && x.out[mat]))) return [];
     done.add(mat);

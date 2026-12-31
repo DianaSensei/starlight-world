@@ -175,6 +175,10 @@ test('the pot: what the customers of today wait for, the nearest first, with all
   expect(dishes(mirror({ riceball: 6 }, { hill: on() }))[0].pot).toEqual({ rice: 4, water: 2 });
   // Enough for a crate: it only has to be packed.
   expect(dishes(mirror({ riceball: PACK }, { hill: on() }))).toEqual([{ who: 'Cô Ba', mat: 'riceball', next: null, pot: {} }]);
+  // One crate is there: enough for one of them, and not for two.
+  const crate = { items: new Map([[7, { load: { mat: 'riceball', n: PACK } }]]) };
+  expect(dishes({ ...mirror({}, { hill: on() }), ...crate } as unknown as Mirror)).toEqual([]);
+  expect(dishes({ ...mirror({}, { hill: on(), village: on() }), ...crate } as unknown as Mirror)).toHaveLength(1);
   // Enough for today, unless machines are to start with a crate.
   expect(dishes(mirror({}, { hill: on(0, { got: 1 }) }))).toEqual([]);
   expect(dishes(mirror({}, { hill: on(0, { got: 1, auto: true }) }))).toHaveLength(1);
