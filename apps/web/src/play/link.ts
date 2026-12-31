@@ -10,6 +10,8 @@ export interface Link {
   readonly lag: number;
   readonly pull: number;
   send(m: ClientMsg): void;
+  /** What is sent now gets there. */
+  readonly holds: boolean;
   /** Runs the world for a while; nothing to do online. */
   advance(seconds: number): void;
   save(): boolean;
@@ -31,6 +33,7 @@ export interface Worries {
 }
 export class SoloLink implements Link {
   readonly online = false;
+  readonly holds = true;
   readonly pull = 1e9;
   readonly host: Host;
   private readonly id: number;

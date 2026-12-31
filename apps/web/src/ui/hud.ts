@@ -6,6 +6,7 @@ import type { Tip, Tool } from '../play/hands';
 import { loadUsed, saveUsed } from '../play/store';
 import { FOLK } from '../view/residents';
 import { BlindBox, CallBar, Calls } from './blind';
+import { Chatter } from './chatter';
 import { CheckCard } from './check';
 import { el, fill, icon, kbd, num, show, text } from './dom';
 import { Gauge, type Drive } from './gauge';
@@ -23,7 +24,7 @@ import { KiteBox } from './kite';
 import { RodBox } from './rod';
 import type { Angling } from '../play/rod';
 
-const KEYS = [['KeyQ', 'Q', 'Linh kiện'], ['KeyX', 'X', 'Nối dây'], ['KeyU', 'U', 'Dây thừng'], ['KeyB', 'B', 'Bản vẽ'], ['Tab', 'Tab', 'Túi'], ['KeyJ', 'J', 'Sổ đơn'], ['KeyM', 'M', 'Bản đồ'], ['KeyO', 'O', 'Máy ảnh'], ['KeyH', 'H', 'Trợ giúp']] as const;
+const KEYS = [['KeyQ', 'Q', 'Linh kiện'], ['KeyX', 'X', 'Nối dây'], ['KeyU', 'U', 'Dây thừng'], ['KeyB', 'B', 'Bản vẽ'], ['Tab', 'Tab', 'Túi'], ['KeyJ', 'J', 'Sổ đơn'], ['KeyM', 'M', 'Bản đồ'], ['KeyO', 'O', 'Máy ảnh'], ['Enter', 'Enter', 'Trò chuyện'], ['KeyH', 'H', 'Trợ giúp']] as const;
 /** Two fingers on a trackpad do what a wheel does by going apart. */
 const PINCH: Record<string, string> = { 'Lăn chuột': 'Chụm ngón' };
 /** What the buttons are called where there are no keys. */
@@ -126,7 +127,7 @@ export class Hud {
   /** The buttons along the top, on a phone. */
   private pads: DOMRect | undefined;
   /** What words must not lie over: orders, what is being announced, the buttons of a phone; and the signs as they hang now. */
-  private walls: Box[] = [];
+  walls: readonly Box[] = [];
   private hung: Box[] = [];
   private wallT = 0;
   /** So often still they are looked up again soon. */
@@ -140,8 +141,9 @@ export class Hud {
   private cardT = 0;
   private readonly pool: HTMLElement[] = [];
   private pays: { p: Vec; xu: number; t: number }[] = [];
-  private readonly chatLog = el('div');
-  readonly chatInput = el<'input'>('input', { hidden: true, maxLength: 120, placeholder: 'Nhắn cả phố, Enter để gửi' });
+  readonly chatter = new Chatter();
+  /** Somebody else is in town. */
+  private company = false;
   private tipKey = '';
   private tipOf: Tip | null = null;
   /** How much of it is left out where there is no room: 0 nothing, 1 all but its first line, 2 all but its name. */
@@ -162,12 +164,12 @@ export class Hud {
     this.status.append(
       el('div.row', this.skies.root, el('div.pill', el('span.dial', this.hand), this.clock, this.air), this.flamePill, el('div.pill', this.level), this.purse), this.body);
     this.drawKeys();
-    this.root.append(this.tags, this.orders, this.status, this.reticle, this.grip, this.tip, this.bar, this.keys, this.gauge.root, this.breath.root, this.race.root, this.tug.root, this.lion.root, this.kite.root, this.rod.root, this.calling.root, this.blind.root, el('div.says', this.mends, this.banners, this.toasts), this.finds, el('div.chat', this.chatLog, this.chatInput));
+    this.root.append(this.tags, this.chatter.air, this.orders, this.status, this.reticle, this.grip, this.tip, this.bar, this.keys, this.gauge.root, this.breath.root, this.race.root, this.tug.root, this.lion.root, this.kite.root, this.rod.root, this.calling.root, this.blind.root, el('div.says', this.mends, this.banners, this.toasts), this.finds, this.chatter.root);
   }
 
   /** Key names leave the screen one by one, as the player shows they know them. */
   private drawKeys(): void {
-    const left = KEYS.filter(([code]) => (this.used[code] ?? 0) < 3);
+    const left = KEYS.filter(([code]) => (this.used[code] ?? 0) < 3 && (code !== 'Enter' || this.company));
     fill(this.keys, ...left.map(([, k, t]) => el('span', kbd(k), t)), !left.some(([code]) => code === 'KeyH') && el('span.faint', kbd('H'), 'Trợ giúp'));
   }
   learned(code: string): void {
@@ -193,6 +195,10 @@ export class Hud {
   frame(m: Mirror, cam: Camera, me: Vec, tip: Tip | null, mark: Vec | null, hot: boolean, seat: Drive | null, ground: number, playing: boolean, dt: number): void {
     const t = m.town;
     show(this.status, !!t);
+    if (m.players.size > 1 !== this.company) {
+      this.company = !this.company;
+      this.drawKeys();
+    }
     const pulls = this.tug.frame(m, cam, playing, performance.now() / 1000);
     this.root.classList.toggle('blind', this.blind.frame(m, cam, playing, dt));
     const look = cam.getDirection(Vector3.Backward());
@@ -631,11 +637,5 @@ export class Hud {
     this.calls.add(e);
     this.blind.hear(e, m);
     if (e.who === m.you) this.calling.called(e.w);
-  }
-  chat(who: string, msg: string): void {
-    const l = el('div', el('b', `${who}: `), msg);
-    this.chatLog.append(l);
-    while (this.chatLog.children.length > 7) this.chatLog.firstElementChild?.remove();
-    setTimeout(() => l.remove(), 15000);
   }
 }

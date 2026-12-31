@@ -39,7 +39,7 @@ class Wire {
   }
 }
 const welcome: ServerMsg = { t: 'welcome', you: 1, protocol: 1, online: true };
-const chat = (text: string): ServerMsg => ({ t: 'chat', from: 1, text });
+const chat = (text: string): ServerMsg => ({ t: 'chat', from: 1, name: 'An', color: 1, text, when: 1 });
 const last = (): Wire => Wire.all.at(-1)!;
 const page = { visibilityState: 'visible', on: new Map<string, () => void>() };
 const add = (t: string, f: () => void): void => void page.on.set(t, f);
