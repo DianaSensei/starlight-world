@@ -106,7 +106,8 @@ export class Stage {
       if (mark) sent.push(mark);
     });
     this.pace.waits = () => {
-      while (sent.length && gl.getSyncParameter(sent[0], gl.SYNC_STATUS) === gl.SIGNALED) gl.deleteSync(sent.shift()!);
+      // There is no answer for marks from before the card was lost: nobody waits for those.
+      while (sent.length && gl.getSyncParameter(sent[0], gl.SYNC_STATUS) !== gl.UNSIGNALED) gl.deleteSync(sent.shift()!);
       return sent.length;
     };
     lightShade();
