@@ -9,6 +9,7 @@ import type { Smoke } from '../gfx/smoke';
 import type { Model } from '../gfx/kit';
 import type { Stage } from '../gfx/stage';
 import { Batches } from './batches';
+import { drawHearts, GARDEN, keyOf, taleOf } from './garden';
 import { SPOTS, Whirls } from './spots';
 
 /** What dresses a kind of building up: a model for every one of them, or some that take turns. */
@@ -26,6 +27,9 @@ const GLOW = [1, 0.62, 0.3] as const;
  *  comes in a file of its own that the page asks for after its first picture. */
 export class DressView {
   set: Batches | null = null;
+  /** What comes and goes with the orders of the town, and which of it lies there now. */
+  private turns: Batches | null = null;
+  private laid = '';
   private litter: Litter | null = null;
   /** Vents of the island of fire, which breathe. */
   private vents: readonly Vec[] = [];
@@ -65,6 +69,12 @@ export class DressView {
     for (const s of SPOTS) if (set.has(s.name)) set.lay(s.name, s.at, qYaw(s.yaw), 1, 1, 1);
     set.end();
     this.set = set;
+    const turns = new Batches(scene, models, kit.mat, shadow, sight, true);
+    for (const { name } of GARDEN) if (turns.has(name)) {
+      turns.levels(name);
+      await pause();
+    }
+    this.turns = turns;
     const low = this.stage.tier === 'low';
     const bits = await inPieces(strewing(this.land, (x, z, m) => !taken(x, z, m), isFree(taken), low ? 0.55 : 1), pause);
     const litter = new Litter(models, bits);
@@ -80,6 +90,16 @@ export class DressView {
   /** Whoever sells in the evening lights a lamp: one after the other as it gets dark. */
   draw(b: Batches, smoke: Smoke, m: Mirror, dt: number, time: number, night: number, eye: Vec, spots: LampSpot[]): void {
     this.whirls.draw(b, m, dt, eye, this.covered);
+    const tale = taleOf(m);
+    drawHearts(b, tale, eye, time, spots);
+    const { turns } = this;
+    const key = keyOf(tale);
+    if (turns && key !== this.laid) {
+      this.laid = key;
+      turns.begin();
+      for (const g of GARDEN) if (turns.has(g.name) && g.when?.(tale) !== false) turns.lay(g.name, g.at, qYaw(g.yaw), 1, 1, 1);
+      turns.end();
+    }
     this.vents.forEach((v, k) => {
       if (Math.hypot(v.x - eye.x, v.z - eye.z) > 75) return;
       spots.push({ x: v.x, y: v.y + 0.25, z: v.z, k: 0.5 + 0.12 * Math.sin(time * 2.1 + k * 3), c: [1, 0.4, 0.12], r: 3 });
@@ -101,6 +121,7 @@ export class DressView {
   /** Picks what is in view. */
   sort(): void {
     this.set?.sort();
+    this.turns?.sort();
     this.litter?.sort();
   }
 }

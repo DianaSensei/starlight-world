@@ -104,8 +104,10 @@ function yardLawn(x: number, z: number): boolean {
 const TAKEN = [...BUILDINGS.map((b) => ({ x: b.x, z: b.z, r: b.half ? Math.max(b.half[0], b.half[2]) + 0.8 : 1 })), ...Object.values(DEPOTS), ...Object.values(ZONES).map((z) => ({ ...z, r: z.r + 0.4 }))];
 /** The yard where goods wait, which is paved. */
 const onYard = (x: number, z: number, m: number): boolean => Math.abs(x - DEPOTS.home.x) < 2.66 + m && Math.abs(z - DEPOTS.home.z) < 2.52 + m;
+/** The way through the garden in the clouds, and the mat of whoever mends its lantern. */
+const inGarden = (x: number, z: number, m: number): boolean => (Math.abs(x - SKY.x) < 1.02 + m && z > SKY.z - 4.1 - m && z < SKY.z + 2.95 + m) || Math.hypot(x - SKY.x - 2.62, z - SKY.z + 5.05) < 0.72 + m;
 /** On or right beside a building, a store or a court. */
-export const taken = (x: number, z: number, m = 0): boolean => onYard(x, z, m) || TAKEN.some((b) => Math.hypot(b.x - x, b.z - z) < b.r + m) || (z < -98 && x < -76 && offPond(x, z) < m + 0.3);
+export const taken = (x: number, z: number, m = 0): boolean => onYard(x, z, m) || inGarden(x, z, m) || TAKEN.some((b) => Math.hypot(b.x - x, b.z - z) < b.r + m) || (z < -98 && x < -76 && offPond(x, z) < m + 0.3);
 
 /** Open meadow: not a pad, a road or a building. `verge`: how much closer to the road it may come, m. */
 export const isFree = (avoid: (x: number, z: number) => boolean, verge = 0) => (x: number, z: number, m = 0): boolean =>
@@ -267,7 +269,7 @@ export class Plants {
       const d = Math.sqrt(r()) * (SKY.r - 2);
       const x = Math.cos(a) * d;
       const z = Math.sin(a) * d;
-      if (Math.hypot(x, z - 7) < 5 || Math.hypot(x, z + 6) < 4) continue;
+      if (Math.hypot(x, z - 7) < 5 || Math.hypot(x, z + 6) < 4 || inGarden(SKY.x + x, SKY.z + z, 0.2)) continue;
       const at = v3(SKY.x + x, SKY.h - 0.02, SKY.z + z);
       if (r() < 0.7) sprig(low.grass, at, a * 3, 0.8 + r() * 0.6);
       else sprig(flower, at, a * 3, 1, STRAYS[Math.floor(r() * STRAYS.length)]);
