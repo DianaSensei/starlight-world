@@ -23,6 +23,8 @@ const HANGING = derived((list) => list.flatMap((b, no) => (LAMPS[b.kind] ?? []).
   return { at: v3(b.x + d.x, b.y + d.y, b.z + d.z), shape: no % 2 ? 't_lantern' : 't_lantern3', size: b.kind === 'cart' ? 0.3 : 0.4, seed: (no * 7 + i * 3) % 11 };
 })));
 const GLOW = [1, 0.62, 0.3] as const;
+/** Goods lie under a roof, and what shades them is painted on them already: they cast no shadow of their own. */
+const UNDER = (n: string): boolean => /^d_(wares|cart|news)/.test(n);
 
 /** Goods on the counters, signs, papers and whatever else makes the town look lived in. Nobody can touch any of it, so it
  *  comes in a file of its own that the page asks for after its first picture. */
@@ -54,8 +56,7 @@ export class DressView {
       await pause();
     }
     for (const [n, m] of moves) this.kit.set(n, m);
-    // Goods lie under a roof, and what shades them is painted on them already.
-    const set = new Batches(scene, models, kit.mat, shadow, sight, true, (n) => /^d_(wares|cart|news)/.test(n));
+    const set = new Batches(scene, models, kit.mat, shadow, sight, true, UNDER);
     const seen: Partial<Record<BuildingKind, number>> = {};
     set.begin();
     for (const b of BUILDINGS) {
@@ -70,7 +71,7 @@ export class DressView {
     for (const s of SPOTS) if (set.has(s.name)) set.lay(s.name, s.at, qYaw(s.yaw), 1, 1, 1);
     set.end();
     this.set = set;
-    const turns = new Batches(scene, models, kit.mat, shadow, sight, true);
+    const turns = new Batches(scene, models, kit.mat, shadow, sight, true, UNDER);
     for (const { name } of GARDEN) if (turns.has(name)) {
       turns.levels(name);
       await pause();
