@@ -1,10 +1,12 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { DAY_SECONDS, dist, presetPlan, v3, ZONES, type PresetId } from '@starlight/sim';
+import { DAY_SECONDS, dist, norm, presetPlan, sub, v3, ZONES, type PresetId } from '@starlight/sim';
 import { beforeAll, expect, test } from 'vitest';
 import { partPose } from '../view/machines';
 import { Automating, channel, homing, SHOPS, STOVES, YARDS } from './automating';
 import type { Aid } from './bridge';
 import { flat, town as townOf, words, type Follower, type Town } from './follower';
+import { pick } from './pick';
+import { Reach } from './reach';
 
 beforeAll(() => RAPIER.init());
 
@@ -165,5 +167,38 @@ test('there is room for the drawings wherever they are asked for', () => {
     expect(t.cmd(an, { c: 'place', kind: 'stove', con: 0, x: x * 2, y: y * 2, z: z * 2, dir: 2, yaw: 0, paint: 0 }), `stove at ${x}, ${z}`).toEqual([]);
     for (const q of SHOPS) if (flat({ x, y, z }, q) < 5) throw new Error(`the stove at ${x}, ${z} is in the way of a station`);
   }
+  t.game.world.dispose();
+}, 60000);
+
+test('whoever stands beside the machine and looks at its pilot can turn it to another channel, though fans are all round it', () => {
+  const t = town();
+  const [an] = t.all;
+  const [yard] = YARDS;
+  t.go(an, yard.x, yard.z - 5);
+  expect(t.cmd(an, { c: 'stamp', plan: presetPlan('ferry'), x: yard.x * 2, y: yard.y * 2, z: yard.z * 2, yaw: 0 })).toEqual([]);
+  t.wait(30);
+  const con = [...an.m.cons.values()].find((c) => c.parts.some((p) => p.kind === 'clamp'))!;
+  const me = an.m.players.get(an.m.you)!;
+  const found = { asked: 0, not: 0, all: 0 };
+  for (const part of con.parts.filter((p) => p.kind === 'autopilot')) for (let k = 0; k < 16; k++) for (const far of [2.3, 2.7, 3.1]) {
+    const at = partPose(con, part).p;
+    const way = (k * Math.PI) / 8;
+    // As the lens stands behind a bean, and the look a hand's breadth off.
+    Object.assign(me.track.p, v3(yard.x - Math.sin(way) * far, yard.y + 0.55, yard.z - Math.cos(way) * far));
+    const pos = v3(yard.x - Math.sin(way) * (far + 3.6), yard.y + 2.4, yard.z - Math.cos(way) * (far + 3.6));
+    const dir = norm(sub(v3(at.x, at.y + (k % 3) * 0.12 - 0.12, at.z), pos));
+    const yaw = (me.faceNow = Math.atan2(dir.x, dir.z));
+    const reach = new Reach(an.m, t.w.terrain, () => []);
+    const hits = (): boolean => {
+      const hit = reach.find(pick(an.m, t.w.terrain, [], pos, dir, { from: 3, max: 7, things: true }), 'use', { pos, dir, yaw });
+      return hit?.t === 'part' && hit.part.id === part.id;
+    };
+    found.all++;
+    if (hits()) found.not++;
+    reach.knob = { con: con.id, part: part.id };
+    if (hits()) found.asked++;
+  }
+  expect(found.asked).toBe(found.all);
+  expect(found.not).toBeLessThan(found.all / 3);
   t.game.world.dispose();
 }, 60000);

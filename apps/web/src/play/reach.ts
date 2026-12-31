@@ -2,7 +2,7 @@ import type { ConView, Mirror } from '@starlight/net';
 import { add, BED_REACH, bedCells, cargoDef, type CargoKind, CELL, clamp, DIRS, dot, isCritter, len, lifted, LIFT_LIMIT, norm, partDef, qConj, rotate, scale, sizeOf, sub, v3, weightOf, type Building, type Dir, type Part, type PartKind, type ResourceNode, type Terrain, type Vec } from '@starlight/sim';
 import { partPose } from '../view/machines';
 import { FOLK } from '../view/residents';
-import type { Board } from './bridge';
+import type { Board, Knob } from './bridge';
 import { buildingsOf, groupBounds, pick, type Hit } from './pick';
 
 /** How far hands reach from the middle of the bean to the skin of a thing, metres. */
@@ -21,6 +21,10 @@ const BESIDE = 0.5;
 const BEHIND = 0.45;
 /** And so far away, m: from the quay to the far side of a boat. */
 const OVER = 3.6;
+/** The part that is to be turned to another channel is in reach from this far away, m: from the far side of its machine. */
+const TURNS = 4.4;
+/** With the look this near to it, rad, it is meant and not what stands in front of it. */
+const RIGHT = 0.12;
 /** Once it is offered it stays so for that much further, and higher, m: a boat sways and drifts off, and a bean drops into the gap, just as the key goes down. */
 const STAYS = 0.8;
 /** With a box for them this near, m, goods that spoil are not let go of into the water. */
@@ -97,6 +101,8 @@ export class Reach {
   private list: Near[] = [];
   /** The cart whose driver is waited for, or the machine that the goods in the arms are meant for. */
   board: Board | null = null;
+  /** The part that is to be turned to another channel. */
+  knob: Knob | null = null;
   /** Its nearest part in reach that leads to the seat: from the far end the seat itself is too far away. */
   private side: Hit | null = null;
 
@@ -137,6 +143,10 @@ export class Reach {
       if (n) return this.keep(n.hit);
       this.held = null;
     }
+    // Whoever looks at the machine whose pilot is asked for looks at a fan, a leg or a battery of it.
+    const front = direct?.t === 'part' && direct.con.id === this.knob?.con ? RIGHT : 0;
+    const knob = want === 'use' && list.find((n) => n.ray < (sure < 2 ? BESIDE : front) && this.turns(n.hit));
+    if (knob) return this.keep(knob.hit);
     const waits = asked && list.find((n) => n.ray < BESIDE && n.hit.t === 'part' && n.hit.con.id === this.board!.con);
     if (waits) return this.keep(waits.hit);
     // Its goods are where they belong: whoever looks over them, or over the box they are in, at the seat means the seat.
@@ -225,6 +235,9 @@ export class Reach {
     if (h.t === 'building') return opens(h.b) ? 2 : 0;
     return h.t === 'node' && !this.empty(h.node) ? 2 : 0;
   }
+  private turns(h: Hit): boolean {
+    return h.t === 'part' && h.con.id === this.knob?.con && h.part.id === this.knob.part;
+  }
   private heavy(id: number): boolean {
     const it = this.m.items.get(id);
     return !!it && weightOf(it) - lifted(it, it.track.p.y) > LIFT_LIMIT;
@@ -273,20 +286,23 @@ export class Reach {
   private parts(me: Vec, want: Want, arms: number, offer: (hit: Hit, at: Vec, r: number, less?: number, arms?: number) => void, more = 0, asked = false): void {
     for (const c of this.m.cons.values()) {
       const seat = want === 'use' ? seatOf(c) : undefined;
+      const knob = want === 'use' && c.id === this.knob?.con ? this.knob.part : 0;
+      const wide = knob ? TURNS : arms;
       const free = want === 'stow' ? new Set([...emptyBoxes(this.m, c), ...(asked && c.id === this.board!.con ? emptyClamps(this.m, c) : [])]) : null;
       let near: { d: number; p: Part; at: Vec } | null = null;
       for (const [g, b] of groupBounds(c)) {
         const body = c.bodies.get(g);
-        if (!body || len(sub(add(body.p, rotate(body.q, b.c)), me)) > b.r + arms + more + 0.5) continue;
+        if (!body || len(sub(add(body.p, rotate(body.q, b.c)), me)) > b.r + wide + more + 0.5) continue;
         const l = rotate(qConj(body.q), sub(me, body.p));
         for (const p of c.parts) {
           if (p.g !== g) continue;
-          const good = want === 'use' ? handy(p) : free?.has(p) || this.fits(p, want);
+          const good = want === 'use' ? handy(p) || p.id === knob : free?.has(p) || this.fits(p, want);
           if (!good && !seat) continue;
           const d = Math.hypot(p.x * CELL - l.x, p.y * CELL - l.y, p.z * CELL - l.z);
-          if (d > arms + more + 0.4) continue;
+          const far = p.id === knob ? TURNS : arms;
+          if (d > far + more + 0.4) continue;
           const at = add(body.p, rotate(body.q, v3(p.x * CELL, p.y * CELL, p.z * CELL)));
-          if (good && (!free || free.has(p))) offer({ t: 'part', d, at, con: c, part: p, face: 2 as Dir }, at, 0.3, 0, arms);
+          if (good && (!free || free.has(p))) offer({ t: 'part', d, at, con: c, part: p, face: 2 as Dir }, at, 0.3, 0, far);
           if (seat && d < (near?.d ?? 9)) near = { d, p, at };
           if (seat && c.id === this.board?.con && (p === seat || !handy(p)) && d < (this.side?.d ?? 9)) this.side = { t: 'part', d, at, con: c, part: p, face: 2 as Dir };
         }

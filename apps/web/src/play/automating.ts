@@ -119,7 +119,7 @@ export class Automating {
     if (!('con' in plane)) return plane.line.some((l) => typeof l === 'string' && l.includes('còn thiếu chừng')) ? this.brief('poor-ferry', plane, time) : plane;
     const { con } = plane;
     for (const [p, cfg, to] of [[back!, home.cfg, 'về trạm'], [out!, want, `tới ${PLACE_NAMES[place]}`]] as const) {
-      if (p.cfg !== cfg) return { sign: signAt('Đổi kênh ở đây', ...at(con, p)), line: [`Bộ lái này lo chuyến ${to}, phải nghe kênh ${cfg} mà đang ở kênh ${p.cfg}. Nhìn vào nó, `, ...tune(touch), ` cho tới kênh ${cfg}.`] };
+      if (p.cfg !== cfg) return { sign: signAt('Đổi kênh ở đây', ...at(con, p)), knob: { con: con.id, part: p.id }, line: [`Bộ lái này lo chuyến ${to}, phải nghe kênh ${cfg} mà đang ở kênh ${p.cfg}. Nhìn vào nó, `, ...tune(touch), ` cho tới kênh ${cfg}.`] };
     }
     if (!con.live) return { sign: signAt('Cho máy bay', ...at(con, out!)), line: ['Máy chở hàng nghe đúng hai kênh rồi. Nhìn vào máy, ', ...go, there ? ' là nó tự đi tự về.' : ' để nó ôm thùng đợi sẵn. Có cờ ở nơi giao là nó tự bay.'] };
     if (!there) {

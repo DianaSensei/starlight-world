@@ -123,7 +123,7 @@ export class Ghosting {
     if (!flag) return { line: ['Máy có hàng rồi. Đợi bạn trong phố cắm xong cờ hiệu ở Đảo Băng.'] };
     const { cfg } = got.seat!;
     const turn = tune(asked.touch);
-    if (cfg !== flag.cfg) return { sign: here('Đổi kênh ở đây', pilot), line: [`Cờ hiệu ở kênh ${flag.cfg}, máy đang nghe kênh ${cfg}. Nhìn vào bộ lái tự động, `, ...turn, ` cho tới kênh ${flag.cfg}.`] };
+    if (cfg !== flag.cfg) return { sign: here('Đổi kênh ở đây', pilot), knob: { con: con.id, part: got.seat!.id }, line: [`Cờ hiệu ở kênh ${flag.cfg}, máy đang nghe kênh ${cfg}. Nhìn vào bộ lái tự động, `, ...turn, ` cho tới kênh ${flag.cfg}.`] };
     // It takes the nearest one that it hears.
     const wrong = flags.filter((f) => f.cfg === cfg && f !== flag && flat(f.at, RING) > RING.r).find((f) => dist(f.at, pilot) < dist(flag.at, pilot));
     if (wrong) return { sign: here('Cờ này gần hơn', wrong.at), line: ['Máy bay tới cờ hiệu gần nhất cùng kênh, là lá này. Tháo nó ra, hoặc nhìn vào nó rồi ', ...turn, ' cho sang kênh khác.'] };

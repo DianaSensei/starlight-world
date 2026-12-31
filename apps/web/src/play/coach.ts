@@ -3,7 +3,7 @@ import { CANAL, HARBOURS, kitOf, MATS, partDef, sells, v3, type Ashore, type Mat
 import type { Tag } from '../ui/hud';
 import { partPose } from '../view/machines';
 import { AUTO_LEVEL, Automating } from './automating';
-import { crossing, HIGH, ROW, signAt, span, take, type Aid, type Asked, type Board, type Crossing, type Foot, type Lead, type Line } from './bridge';
+import { crossing, HIGH, ROW, signAt, span, take, type Aid, type Asked, type Board, type Crossing, type Foot, type Knob, type Lead, type Line } from './bridge';
 import { Carting, type Hold } from './carting';
 import { dealing, learnt, rested, unshared } from './dealing';
 import { Ghosting } from './ghosting';
@@ -37,6 +37,8 @@ export class Coach {
   foot: Foot | null = null;
   /** The loaded cart it asks to be driven. */
   board: Board | null = null;
+  /** The part that is to be turned to another channel. */
+  knob: Knob | null = null;
   later = '';
   alone = false;
   /** Metres walked. */
@@ -124,13 +126,13 @@ export class Coach {
   private customer(m: Mirror, asked: Asked, hold: Hold, time: number, once: (id: string, s: number) => boolean): Line | null {
     if (unshared(m) && once('jobs', 24)) return ['Đông người thì chia khâu cho nhanh. Bấm ', ['J'], ', chọn Khách quen, rồi mỗi người nhận Làm hàng hoặc Chở hàng.'];
     const aid = dealing(m, asked, hold) ?? this.auto.next(m, time, asked, hold);
-    if (aid) [this.signs, this.later, this.foot] = [aid.sign ? [aid.sign] : [], 'regulars', aid.foot ?? null];
+    if (aid) [this.signs, this.later, this.foot, this.knob] = [aid.sign ? [aid.sign] : [], 'regulars', aid.foot ?? null, aid.knob ?? null];
     return aid && aid.line;
   }
   private words(m: Mirror, bar: readonly (PartKind | null)[], time: number, hold: Hold): Line | null {
     const t = m.town;
     this.signs = [];
-    this.lead = this.foot = this.board = null;
+    this.lead = this.foot = this.board = this.knob = null;
     this.later = '';
     if (!t) return null;
     const { touch } = this.keys;
@@ -194,6 +196,7 @@ export class Coach {
       this.lead = aid.lead ?? null;
       this.foot = aid.foot ?? null;
       this.board = aid.board ?? null;
+      this.knob = aid.knob ?? null;
       return aid.line;
     }
     const wish = this.customer(m, asked, hold, time, once);

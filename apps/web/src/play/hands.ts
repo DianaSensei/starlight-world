@@ -6,7 +6,7 @@ import {
 import type { Ghost, WorldView } from '../view/world';
 import { lookOf } from '../view/goods';
 import { partPose } from '../view/machines';
-import type { Board, Foot, Lead } from './bridge';
+import type { Board, Foot, Knob, Lead } from './bridge';
 import type { Eye } from './camera';
 import { aboutMachine } from './about';
 import { flight, landing, lostAt, roomElsewhere, type Landing } from './carry';
@@ -109,9 +109,9 @@ export class Hands {
     if (t.t === 'stamp') this.yaw = 0;
   }
   /** Takes in what the coach asks for. Answers true when the drawing in hand is not needed there any more, as a friend has built it: it is put away, nobody needs a second one. */
-  asks({ lead, foot, board }: { lead: Lead | null; foot: Foot | null; board: Board | null }, now: number): boolean {
+  asks({ lead, foot, board, knob }: { lead: Lead | null; foot: Foot | null; board: Board | null; knob?: Knob | null }, now: number): boolean {
     const late = !foot && this.tool.t === 'stamp' && meant(this.foot, this.tool.name) && this.m.players.size > 1;
-    [this.lead, this.foot, this.near.board] = [lead, foot, board];
+    [this.lead, this.foot, this.near.board, this.near.knob] = [lead, foot, board, knob ?? null];
     if (late) this.putAway(now);
     return late;
   }
