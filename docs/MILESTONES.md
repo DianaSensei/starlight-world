@@ -141,6 +141,8 @@ Bản vá 0.1.1 ngày 26/12/2026, commit `e29faf72`: lời nói dài không còn
 
 Đã phát hành ngày 31/12/2026, thẻ `v0.5.0`. Từ bản này, cả 13 đơn chính có nhãn dẫn từng bước.
 
+Bản vá 0.5.1 ngày 31/12/2026, thẻ `v0.5.1`: khối và bản vẽ đang cầm hiện lại đúng màu (vàng khi đặt được, đỏ khi chưa), không còn là khối đen.
+
 **Mục tiêu:** từ phố cấp 4, người mới, một mình hay cùng bạn trong nhà, chơi trọn ba đơn cuối chỉ nhờ chỉ dẫn trên màn hình, thấy Đèn Lớn sáng lên cùng cả phố, rồi có việc muốn làm tiếp. Bay không say.
 
 | # | Loại | Việc | Xong khi | Tình trạng |
@@ -204,6 +206,7 @@ Bản vá 0.1.1 ngày 26/12/2026, commit `e29faf72`: lời nói dài không còn
 | 11 | Sửa lỗi | Băng chuyền giữ hàng khi rẽ góc, không cần xây tường | Hàng đi vòng một phút trên vòng băng có bốn góc, không rơi món nào | Xong ở bản nháp |
 | 12 | Sửa lỗi | Ôm hay chở thùng cho khách qua vạch xuất phát thì cuộc đua không tự bắt đầu | Bài kiểm: đi ngang, đặt thùng xuống trong vòng, rồi quay lại tay không mới tính giờ | Xong ở bản nháp |
 | 13 | Điều chỉnh | Nhìn vào bộ lái tự động là biết nó sẽ tới cờ nào, cách bao xa; hai cờ hiệu trùng kênh thì được báo | Đổi kênh là dòng chữ đổi theo; chưa có cờ nào ở kênh đó thì nói rõ | Xong ở bản nháp |
+| 15 | Sửa lỗi | Khối và bản vẽ đang cầm hiện thành khối đen (bản vá 0.5.1) | `tools/play/ghosts.mjs`: khối lẻ và bản vẽ, đủ hay thiếu đồ, ngày và đêm, không điểm ảnh nào đen | Xong, đã có trong 0.5.1 |
 
 Góp ý của người chơi về 0.5.0 được thêm vào bảng này và làm trước.
 
