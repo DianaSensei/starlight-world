@@ -20,6 +20,11 @@ export interface Board {
   con: number;
   load: ReadonlySet<number>;
 }
+/** A part that is to be turned to another channel: it is meant from any side of its machine, whatever is built round it. */
+export interface Knob {
+  con: number;
+  part: number;
+}
 /** A place on the ground where something is to be built: the drawing that is meant, or the part, none for a foundation, and how many quarters it is turned there, for a way out. `exact`: half a metre beside it, or turned another way, it would be of no use. `wet`: on dry land it would be of no use. */
 export type Foot = Vec & { plan?: PresetId; part?: PartKind; yaw?: number; exact?: true; wet?: true };
 /** The part that has to be in the hand for what is asked for, if it is one. */
@@ -32,6 +37,7 @@ export interface Aid {
   /** Ground that a foundation, or a drawing, is asked for. */
   foot?: Foot;
   board?: Board;
+  knob?: Knob;
 }
 export const signAt = (text: string, x: number, y: number, z: number): Tag => ({ cls: 'goal', text, p: v3(x, y, z), edge: true });
 

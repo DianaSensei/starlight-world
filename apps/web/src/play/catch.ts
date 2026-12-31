@@ -1,12 +1,13 @@
 import type { ItemView, Mirror } from '@starlight/net';
-import { beansToLift, cargoDef, dist, HOOK_H, isFish, kgText, LIFT_LIMIT, LIFT_STRONG, SCALES, v3, worth, type FishKind, type Vec } from '@starlight/sim';
+import { beansToLift, cargoDef, dist, HOOK_H, isFish, kgText, SCALES, v3, worth, type FishKind, type Vec } from '@starlight/sim';
 import { freshness } from '../ui/rod';
 import { partPose } from '../view/machines';
+import { lifts } from './arms';
 import { off } from './kiting';
 import type { Hit } from './pick';
 import { handy, opens } from './reach';
 import { fishKg, inWater, TAKES } from './rod';
-import { strong, type Say } from './things';
+import type { Say } from './things';
 
 /** A scale is meant from this near, m, and that far from straight ahead, radians; right below it any side will do. */
 const AT = 4.2;
@@ -21,7 +22,7 @@ const BOARD = 2.3;
 /** What nobody wants to buy, and what has no weight worth telling. */
 const POOR = new Set<string>(['fish_dep', 'fish_noc']);
 const nameOf = (i: ItemView): string => cargoDef(i.kind as FishKind).name;
-const tooMuch = (m: Mirror, kg: number): boolean => kg > (strong(m) ? LIFT_STRONG : LIFT_LIMIT);
+const tooMuch = (m: Mirror, kg: number): boolean => kg > lifts(m);
 
 /** A fish that lies there, or hangs on the line of a friend. */
 export function aboutFish(m: Mirror, i: ItemView): Say {

@@ -13,6 +13,8 @@ export interface Follower {
   m: Mirror;
   peer: Peer;
   bean: Player;
+  /** What it has in its hands. */
+  hold: Hold;
   next: (dt?: number) => Aid | null;
   /** What it has been told off for. */
   told: string[];
@@ -50,7 +52,7 @@ export function town(id: string, guide: (t: Terrain) => Guide, names = ['Đậu'
       for (const p of say(true)?.line ?? []) if (typeof p !== 'string') keys.add(p[0]);
       return say(false);
     };
-    return { m, peer, bean, next, told, keys };
+    return { m, peer, bean, hold, next, told, keys };
   });
   const wait = (n = 20, each?: () => boolean): boolean => {
     for (let k = 0; k < n; k++) {

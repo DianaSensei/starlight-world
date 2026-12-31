@@ -1,15 +1,17 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { Host, Mirror, type Peer } from '@starlight/net';
-import { hourAt, MAT_IDS, presetPlan, STORY, v3, type Command } from '@starlight/sim';
+import { hourAt, MAT_IDS, norm, presetPlan, STORY, sub, v3, type Command, type Vec } from '@starlight/sim';
 import { beforeAll, expect, test } from 'vitest';
 import { partPose } from '../view/machines';
 import type { WorldView } from '../view/world';
 import { aboutMachine } from './about';
-import type { Aid } from './bridge';
+import { HIGH, type Aid } from './bridge';
 import type { Eye } from './camera';
 import { Carting, type Hold } from './carting';
 import { Hands } from './hands';
 import { hoisting } from './hoisting';
+import { pick } from './pick';
+import { Reach } from './reach';
 import { TRIPS } from './trips';
 
 beforeAll(() => RAPIER.init());
@@ -328,5 +330,88 @@ test('heavy for two: whoever has taken a crate each is brought together at one o
   expect(cmd(goer, { c: 'haul', item: stays.bean.haul!.id })).toEqual([]);
   wait(10);
   for (const who of two) expect(says(who).sign!.text).toBe('Cùng đi tới đây');
+  game.world.dispose();
+}, 30000);
+
+test('cart for two: a friend before the seat is not lifted by whoever has been sent to it', () => {
+  const { game, w, an, binh, cmd, go, wait } = pair('cart');
+  go(an, -60, 44);
+  expect(cmd(an, { c: 'stamp', plan: presetPlan('cart'), x: -130, y: 6, z: 88, yaw: 0 })).toEqual([]);
+  wait(90);
+  const { m } = an;
+  const con = [...m.cons.values()].find((c) => !c.anchored && c.parts.some((p) => p.kind === 'seat'))!;
+  const { p: seat } = partPose(con, con.parts.find((p) => p.kind === 'seat')!);
+  /** What E is for with the reticle on that place. */
+  const meant = (to: Vec, asked: boolean): string => {
+    const reach = new Reach(m, w.terrain, () => []);
+    reach.board = asked ? { con: con.id, load: new Set() } : null;
+    const me = m.players.get(m.you)!;
+    const a = Math.atan2(me.track.p.x - to.x, me.track.p.z - to.z);
+    me.faceNow = a + Math.PI;
+    const pos = v3(me.track.p.x + Math.sin(a) * 3.4, me.track.p.y + 1.4, me.track.p.z + Math.cos(a) * 3.4);
+    const dir = norm(sub(to, pos));
+    const hit = reach.find(pick(m, w.terrain, [], pos, dir, { from: 3, max: 12, things: true, beans: true }), 'use', { pos, dir, yaw: a + Math.PI });
+    return hit?.t === 'part' && hit.con === con ? 'the machine' : hit?.t ?? 'nothing';
+  };
+  const tally = { barred: 0, asked: 0, turned: 0 };
+  for (let k = 0; k < 16; k++) {
+    const [x, z] = [Math.sin((k / 16) * 2 * Math.PI), Math.cos((k / 16) * 2 * Math.PI)];
+    go(binh, seat.x + x * 1.1, seat.z + z * 1.1, seat.y + 0.6);
+    go(an, seat.x + x * 1.9, seat.z + z * 1.9, seat.y + 0.6);
+    const friend = m.players.get(binh.id)!.track.p;
+    if (meant(friend, false) !== 'bean') continue;
+    tally.barred++;
+    if (meant(friend, true) === 'the machine') tally.asked++;
+    // With the seat behind one's back it is the friend who is meant.
+    go(an, seat.x + x * 0.4, seat.z + z * 0.4, seat.y + 1);
+    if (meant(m.players.get(binh.id)!.track.p, true) === 'bean') tally.turned++;
+  }
+  expect(tally.barred).toBeGreaterThan(8);
+  expect(tally.asked).toBe(tally.barred);
+  expect(tally.turned).toBeGreaterThan(5);
+  game.world.dispose();
+}, 30000);
+
+test('stove for two: whoever is sent to it with a friend in the way opens it, and lifts nobody', () => {
+  const { game, w, an, binh, cmd, go } = pair('cart');
+  go(an, -60, 44);
+  expect(cmd(an, { c: 'place', kind: 'stove', con: 0, x: -130, y: 6, z: 88, dir: 2, yaw: 0, paint: 0 })).toEqual([]);
+  const { m } = an;
+  const con = [...m.cons.values()].find((c) => c.parts.some((p) => p.kind === 'stove'))!;
+  const { p: stove } = partPose(con, con.parts[0]);
+  /** What E is for with the reticle on that place, and the sign there or nowhere. */
+  const meant = (to: Vec, sign: Vec | null, other = false): string => {
+    const reach = new Reach(m, w.terrain, () => []);
+    reach.sign = sign;
+    const me = m.players.get(m.you)!;
+    const a = Math.atan2(me.track.p.x - to.x, me.track.p.z - to.z);
+    me.faceNow = a + Math.PI;
+    const pos = v3(me.track.p.x + Math.sin(a) * 3.4, me.track.p.y + 1.4, me.track.p.z + Math.cos(a) * 3.4);
+    const dir = norm(sub(to, pos));
+    const find = () => reach.find(pick(m, w.terrain, [], pos, dir, { from: 3, max: 7.4, things: true, beans: true, items: true }), 'use', { pos, dir, yaw: a + Math.PI });
+    const first = find();
+    if (other) reach.next(a + Math.PI);
+    const hit = other ? find() : first;
+    return hit?.t === 'part' ? hit.part.kind : hit?.t ?? 'nothing';
+  };
+  const over = v3(stove.x, stove.y + HIGH, stove.z);
+  const tally = { barred: 0, asked: 0, other: 0, elsewhere: 0 };
+  for (let k = 0; k < 16; k++) {
+    for (const far of [1.9, 2.4, 2.9]) {
+      const [x, z] = [Math.sin((k / 16) * 2 * Math.PI), Math.cos((k / 16) * 2 * Math.PI)];
+      go(binh, stove.x + x * (far - 1.1), stove.z + z * (far - 1.1));
+      go(an, stove.x + x * far, stove.z + z * far);
+      const friend = m.players.get(binh.id)!.track.p;
+      if (meant(friend, null) !== 'bean') continue;
+      tally.barred++;
+      if (meant(friend, over) === 'stove') tally.asked++;
+      // R still picks them up.
+      if (meant(friend, over, true) === 'bean') tally.other++;
+      // A sign over something else, or over the friend, leaves them theirs.
+      if (meant(friend, v3(friend.x, friend.y + 2, friend.z)) === 'bean') tally.elsewhere++;
+    }
+  }
+  expect(tally.barred).toBeGreaterThan(30);
+  expect(tally).toEqual({ barred: tally.barred, asked: tally.barred, other: tally.barred, elsewhere: tally.barred });
   game.world.dispose();
 }, 30000);

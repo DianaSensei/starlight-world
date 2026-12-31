@@ -109,7 +109,9 @@
 /* It has the place of the second row and the third. */
 .touch.hud:has(.race:not([hidden])) .status :is(.body, .skies, .row > :nth-child(n + 4)) { display: none; }
 /* Wide and low: it ends above the buttons for the thumb, and beside the middle of the picture. */
-.touch .finds { right: max(10px, env(safe-area-inset-right)); top: 66px; width: min(318px, 47vw); }
+.touch .finds { right: max(10px, env(safe-area-inset-right)); top: 76px; width: min(318px, 47vw); }
+/* For a moment it has the place of the weather. */
+.touch.hud:has(.find) .skies { visibility: hidden; }
 .touch .find { padding: 8px 12px 9px; gap: 2px; }
 .touch .find:has(.ico) { grid-template-columns: 38px 1fr; column-gap: 9px; }
 .touch .find .ico { width: 38px; height: 38px; }

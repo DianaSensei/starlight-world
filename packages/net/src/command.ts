@@ -96,6 +96,7 @@ const SHAPES: Record<Command['c'], Record<string, Check>> = {
   mix: { ...at, mix: goods(99), heat: word },
   choose: { ...at, mat },
   deal: { place: word, on: bool },
+  auto: { place: word, on: bool },
   job: { place: word, job: keyOf(JOBS), on: bool },
   eat: { mat },
   accept: { id: word },

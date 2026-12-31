@@ -113,7 +113,7 @@ Bấm I là có cần. Luật ở `packages/sim/src/angling.ts` (quăng, cắn, 
 
 Tab "Khám phá" trong Sổ đơn (J). Luật ở `packages/sim/src/journal.ts` và `sights.ts`, trang ở `ui/journal.ts`, hình ở `tools/art/finds.py`.
 
-- **109 điều để tìm ra**, chia năm trang: Biển, Trời, Đất, Thú vật, Ảnh. Chưa ai tìm ra thì chỉ thấy bóng và một câu gợi ý; câu đó tả một tình huống chứ không chỉ cách làm. Tìm ra rồi thì đọc lại được phần giải thích bất cứ lúc nào, vì tấm thẻ hiện lúc phát hiện chỉ ở trên màn hình vài giây.
+- **110 điều để tìm ra**, chia năm trang: Biển, Trời, Đất, Thú vật, Ảnh. Chưa ai tìm ra thì chỉ thấy bóng và một câu gợi ý; câu đó tả một tình huống chứ không chỉ cách làm. Tìm ra rồi thì đọc lại được phần giải thích bất cứ lúc nào, vì tấm thẻ hiện lúc phát hiện chỉ ở trên màn hình vài giây.
 - **Việc ngoài trời không cần đơn hàng**: lên Đảo Mây, cưỡi cột khí nóng, lượn hơn 120 m, lăn hơn 65 km/giờ, ngắm cầu vồng (phải đứng quay lưng về mặt trời), ném bạn hơn 8 m, bay bằng ghế lái, ra khơi.
 - **Đếm chung**: đốm lửa, ngọc trai, huy chương vàng, công thức, mũ, bạn thân; bên dưới là 14 người trong phố với số tim của từng người.
 - Thêm một phát hiện: ghi một dòng vào `FINDS`, vẽ một hình `j_…`, rồi gọi `g.discover('tên')` ở chỗ luật xảy ra. Test `journal.test.ts` báo khi thiếu một trong ba thứ.
@@ -542,6 +542,7 @@ Luật nằm ở `packages/sim/src/residents.ts`, `ways.ts` và `bonds.ts`; lờ
 - **Không ai bị giữ ép**: đang bị nhấc thì bấm Space là nhảy ra.
 - **Máy cũng chơi được**: tay kẹp gắp cả đậu, nên cẩu bốc được người, mâm xoay gắn tay kẹp thành máy ném đậu và được tính kỷ lục.
 - **Đặt vào ghế**: đang nhấc bạn mà bấm E vào ghế lái thì bạn ngồi vào đó.
+- **Không nhấc nhầm**: bạn đứng chắn trước món mà nhãn hướng dẫn đang chỉ (bếp, thùng hàng, ghế lái) thì E vẫn vào món đó, nhìn trúng bạn cũng vậy. Muốn nhấc bạn lúc ấy thì bấm R đổi món.
 - **Mời ăn, bôi, rửa**: món ăn, xà phòng, hồ dán, nước ngọt đều dùng được lên bạn hoặc lên chính mình (phím R). Đậu dính xà phòng thì trượt chân và không ai ôm nổi; đậu dính hồ thì đi chậm nhưng không trượt trên băng. Tác dụng 25 giây, xuống biển là trôi.
 - **Khiêng chung**: hàng nặng thì bấm E, máy chưa có móng thì bấm K, bao nhiêu đậu cùng nắm cũng được. Mỗi đậu gánh chừng 35 kg (ăn cơm nắm thì 56 kg), đủ tay thì đồ nhấc khỏi mặt đất. Thùng sắt 70 kg cần hai đậu, máy bay chở hàng cần ba, xe thồ 200 kg cần sáu (ăn cơm nắm thì bốn). Lực đặt đúng chỗ tay nắm nên một người chỉ nhấc được một đầu; đi ngược nhau thì tuột tay. Đứng cách vài bước mà bấm thì đậu tự bước tới. Khiêng đồ nặng thì bước chậm lại, hàng tự xoay về dọc hướng đi nên qua được cầu thang rộng 1 m, và chân không bước hụt khỏi mép trừ khi nhảy. Thử hai đậu đi vụng, không ai nhìn ai, khiêng chuông lên chòi: luật cũ tới nơi 22 trên 48 lượt, luật này gần như lượt nào cũng tới.
 - **Chỉ chỗ** (L, chuột giữa, hoặc nút Chỉ chỗ): cả phố thấy dấu sáng màu của bạn ở nơi đang ngắm, kèm tên món đồ và khoảng cách, trong 8 giây.
@@ -632,7 +633,11 @@ Hết nguyên liệu, hết điện hay đầy hàng thì cả dây dừng và n
 
 Bộ lái tự động hạ cánh theo ba bước: dừng ở trên cao, dò quanh cờ xem chỗ nào đỡ được đủ bốn chân, rồi mới hạ. Đang đợi thì quạt vẫn chạy để gió không đẩy đi. Ở nhà nó tìm thùng có người đang chờ trước, đồ rơi vãi sau. Chạy thử 30 phút ở bốn lúc khác nhau trong ngày: 61 trên 61 chuyến có hàng, không lần nào đậu xuống nước.
 
-Luật nằm ở `packages/sim/src/works.ts` và `packages/sim/src/autopilot.ts`.
+**Có nhãn dẫn tới một xưởng như vậy.** Phố lên cấp 4 và đã có một mối quen thì thẻ của khách đó có nút **Để máy tự chở**. Nhãn dẫn từng bước: dựng trạm, chọn món, nấu đủ một thùng, dựng máy bay chở hàng, chỉnh kênh, cắm cờ giữa vòng của khách. Bước nào có sẵn thì bỏ qua, và mỗi lúc chỉ dẫn cho một khách. Đi chung thì người ở nhà dựng máy, người ở đảo cắm cờ.
+
+Cờ nào cũng bắt đầu ở kênh 1, mà máy bay tới lá gần nhất cùng kênh. Vì vậy lời dẫn tự tìm một kênh chưa ai dùng, rồi nhắc chỉnh cả cờ lẫn máy sang kênh đó. Thùng đầu tiên tới nơi mà không ai ôm hay lái là một phát hiện trong Sổ khám phá: Xưởng tự chạy.
+
+Luật nằm ở `packages/sim/src/works.ts` và `packages/sim/src/autopilot.ts`, lời dẫn ở `apps/web/src/play/automating.ts`.
 
 ## Điều khiển
 
@@ -652,6 +657,8 @@ Cảm giác tay mỗi người một khác, nên trang "Chuột, camera, zoom" t
 Phần này nằm ở `play/calm.ts`, `play/hand.ts` và `packages/net/src/mirror.ts`.
 
 Điện thoại, máy tính bảng thì ngón trái kéo để đi (kéo hết cỡ là chạy, trên xe là lái; đang cầm đèn rước thì kéo hết cỡ vẫn là đi bộ, vì chạy thì nến tắt), ngón phải kéo để nhìn, còn các việc làm được lúc đó hiện thành nút bấm ở góc phải. Mọi gợi ý phím trên màn hình đều có nút tương ứng, và lời dặn gọi tên nút thay cho tên phím; hoàn tác, biểu cảm và trợ giúp nằm trong nút Dừng, trò chuyện có nút bong bóng riêng ở hàng trên khi trong phố có bạn. Màn hình thấp (dưới 380 điểm) thì bảng Linh kiện xếp màu sơn thành một hàng vuốt ngang để thấy đủ hai hàng linh kiện, nút "Cầm lên" luôn nằm trong tầm mắt; thẻ khám máy đứng chung cột với đơn đang làm, và nhãn vàng không chui xuống dưới hàng nút trên cùng.
+
+Câu của luật chơi viết cho bàn phím ("Lại gần bấm E"). Trên điện thoại, `ui/thumbs.ts` đổi tên phím thành tên nút ("chạm nút vàng") ở mọi câu báo, thẻ linh kiện, bản vẽ và đơn; có bài kiểm giữ cho không câu nào còn sót phím. Thẻ báo thiếu nhiều nguyên liệu mà hết chỗ thì chỉ kể hai món đầu.
 
 ## Số thật đang dùng
 

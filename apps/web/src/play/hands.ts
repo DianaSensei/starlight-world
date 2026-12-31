@@ -6,7 +6,7 @@ import {
 import type { Ghost, WorldView } from '../view/world';
 import { lookOf } from '../view/goods';
 import { partPose } from '../view/machines';
-import type { Board, Foot, Lead } from './bridge';
+import type { Board, Foot, Knob, Lead } from './bridge';
 import type { Eye } from './camera';
 import { aboutMachine } from './about';
 import { flight, landing, lostAt, roomElsewhere, type Landing } from './carry';
@@ -19,7 +19,7 @@ import { adrift, belly, pierSpot, Slowly, spanOf, strengthOf, type PlaceCmd, typ
 import { ponding } from './pond';
 import { boxBy, emptyBoxes, machineBy, markOf, Reach, spoils } from './reach';
 import { knotOn, meantRope, ropeNear, ropeOnMe, ropeWork, underfoot, type RopeWork } from './rope';
-import { aboutThing, strong, type Say } from './things';
+import { aboutThing, type Say } from './things';
 import type { Smear, Tip, Tool } from './tool';
 import { myCloth, potting } from './pots';
 import { lioning, myLion } from './lion';
@@ -42,6 +42,8 @@ const DIR_NAMES = ['Đông', 'Tây', 'lên', 'xuống', 'Nam', 'Bắc'];
 const THROW: [string, string] = ['Giữ chuột trái', 'Ngắm rồi ném'];
 export const BUILD_REACH = 9;
 const USE_REACH = 3.4;
+/** Whoever has put one of these down goes on to use it: the hands are free for that. A row of them is pulled in one go. */
+const WORKED = new Set<PartKind>(['stove', 'furnace', 'packer', 'stall', 'beacon']);
 /** How far from the bean parts can be put, metres. */
 const ARM = 11.5;
 /** Legs of a foundation reach so far down, metres. */
@@ -107,9 +109,9 @@ export class Hands {
     if (t.t === 'stamp') this.yaw = 0;
   }
   /** Takes in what the coach asks for. Answers true when the drawing in hand is not needed there any more, as a friend has built it: it is put away, nobody needs a second one. */
-  asks({ lead, foot, board }: { lead: Lead | null; foot: Foot | null; board: Board | null }, now: number): boolean {
+  asks({ lead, foot, board, knob, signs }: { lead: Lead | null; foot: Foot | null; board: Board | null; knob?: Knob | null; signs?: readonly { p: Vec }[] }, now: number): boolean {
     const late = !foot && this.tool.t === 'stamp' && meant(this.foot, this.tool.name) && this.m.players.size > 1;
-    [this.lead, this.foot, this.near.board] = [lead, foot, board];
+    [this.lead, this.foot, this.near.board, this.near.knob, this.near.sign] = [lead, foot, board, knob ?? null, signs?.[0]?.p ?? null];
     if (late) this.putAway(now);
     return late;
   }
@@ -610,9 +612,11 @@ export class Hands {
     this.cmd = cells.length === 1 ? cmd : { ...cmd, c: 'row', to: { x: cmd.x + to.x, y: cmd.y + to.y, z: cmd.z + to.z } };
   }
   /** The button came up: everything shown is built at once. */
-  letGo(): void {
+  letGo(now: number): void {
     this.pull = null;
-    if (this.cmd?.c === 'place' || this.cmd?.c === 'row') this.send(this.cmd);
+    const { cmd } = this;
+    if (cmd?.c === 'place' || cmd?.c === 'row') this.send(cmd);
+    if (cmd?.c === 'place' && WORKED.has(cmd.kind)) this.putAway(now);
   }
 
   private aimBrush(what: Smear): void {
@@ -647,7 +651,7 @@ export class Hands {
     if (you.lifting) {
       this.tip = { title: 'Đang nhấc bạn', lines: ['Nhìn cao thì ném xa hơn.'], keys: [['E', 'Đặt xuống'], THROW] };
       this.cmd = { c: 'drop' };
-      if (this.winding) this.arc = flight(m, this.terrain, v3(this.me.x, this.me.y + 1, this.me.z), this.own, this.eye.yaw, this.eye.pitch, 'friend', strong(m));
+      if (this.winding) this.arc = flight(m, this.terrain, v3(this.me.x, this.me.y + 1, this.me.z), this.own, this.eye.yaw, this.eye.pitch, 'friend');
       if (hit?.t === 'part' && hit.part.kind === 'seat') {
         this.tip.keys[0] = ['E', 'Đặt vào ghế'];
         this.cmd = { c: 'use', con: hit.con.id, part: hit.part.id };
@@ -687,7 +691,7 @@ export class Hands {
         if (this.winding) {
           // The label stays, or the button under a thumb would be made anew.
           this.tip.keys[0] = ['E', this.setLabel];
-          this.arc = flight(m, this.terrain, it.track.p, this.own, this.eye.yaw, this.eye.pitch, it, strong(m));
+          this.arc = flight(m, this.terrain, it.track.p, this.own, this.eye.yaw, this.eye.pitch, it);
           return;
         }
         this.land = landing(m, this.terrain, view.nodes, this.me, this.eye.yaw, hit, it);

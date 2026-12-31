@@ -711,7 +711,7 @@ export class App {
       }
       if (hands.pull && !keys.left) {
         if (hands.pull.moved) hud.knows('Cả dãy');
-        hands.letGo();
+        hands.letGo(this.time);
       }
       if (keys.left && hands.building) hands.click(true, this.time);
       const a = hands.action;

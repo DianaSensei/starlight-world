@@ -33,7 +33,7 @@ import { blownAt, feed, hear, settleHerd, stepCritters, type Dug, type Mind } fr
 import { Townsfolk } from './residents';
 import { stepRaces, type Best, type Run } from './races';
 import { grow } from './growth';
-import { deal, setJob, stepRegulars, type Regulars } from './regulars';
+import { deal, leadTo, setJob, stepRegulars, type Regulars } from './regulars';
 import { dropRope } from './rope';
 import { kiteOn, layRack, stepKiting, takeKite, takeLine } from './kiting';
 import { cast, stepAngling, strike, takeCast, takeRod, unhook } from './angling';
@@ -516,6 +516,8 @@ export class Game {
         return deal(this, cmd.place, cmd.on);
       case 'job':
         return setJob(this, pl, cmd.place, cmd.job, cmd.on);
+      case 'auto':
+        return leadTo(this, cmd.place, cmd.on);
       case 'choose':
         return choose(this, pl, con, part, cmd.mat);
       case 'eat':

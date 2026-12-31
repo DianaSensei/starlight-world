@@ -1,13 +1,14 @@
 import type { ItemView, Mirror, PlayerView, RopeRow } from '@starlight/net';
-import { BAITS, beansToLift, cargoDef, clamp, dist, flung, gripAt, hauntAt, HELPED, isFish, kgText, LIFT_LIMIT, LIFT_STRONG, NEAR_FISH, PUFF, REEFS, shed, shoalAt, sizeOf, takers, v3, weightOf, type CargoKind, type CastState, type Command, type FishKind, type Haunt, type MatId, type Shoal, type Terrain, type Vec } from '@starlight/sim';
+import { BAITS, beansToLift, cargoDef, clamp, dist, flung, gripAt, hauntAt, HELPED, isFish, kgText, NEAR_FISH, PUFF, REEFS, shed, shoalAt, sizeOf, takers, v3, weightOf, type CargoKind, type CastState, type Command, type FishKind, type Haunt, type MatId, type Shoal, type Terrain, type Vec } from '@starlight/sim';
 import { partPose } from '../view/machines';
 import { endPoint } from '../view/ropes';
 import { angles, type OwnRod } from '../view/rod';
+import { lifts } from './arms';
 import type { Tip } from './tool';
 import type { Hit } from './pick';
 import { off } from './kiting';
 import { catcher, postAt, type Post, type RopeWork } from './rope';
-import { strong, type Say } from './things';
+import type { Say } from './things';
 
 /** The button is held for so long before the arm goes back, and so long until it is all the way back, s. */
 const [STARTS, DRAWS] = [0.12, 1];
@@ -312,7 +313,7 @@ export class Rod {
     if (pull > RED) return say(left ? 'Dây sắp đứt! Buông nút quấn ra.' : 'Dây căng quá! Nhả bớt dây.', 'bad', keys);
     if (it.kind === 'fish_dep') return say('Nhẹ hều, không giãy. Có mùi là lạ...', '', keys);
     if (it.fin?.spent) {
-      if (kg > (strong(m) ? LIFT_STRONG : LIFT_LIMIT)) return say(near < TAKES ? `Hạ được rồi! Nặng ${kgText(kg)}: ${beansToLift(kg) > 1 ? 'gọi bạn cùng móc nó lên, hoặc dùng cẩu.' : 'móc nó lên.'}` : 'Nó kiệt sức rồi. Quấn dây kéo nó vào bờ.', 'good', keys);
+      if (kg > lifts(m)) return say(near < TAKES ? `Hạ được rồi! Nặng ${kgText(kg)}: ${beansToLift(kg) > 1 ? 'gọi bạn cùng móc nó lên, hoặc dùng cẩu.' : 'móc nó lên.'}` : 'Nó kiệt sức rồi. Quấn dây kéo nó vào bờ.', 'good', keys);
       return say(near < TAKES ? 'Nó kiệt sức rồi, bắt lấy!' : 'Nó kiệt sức rồi. Quấn dây vào.', 'good', keys);
     }
     if (it.fin?.runs) return say(left ? 'Nó đang lao: buông tay cho dây chạy!' : crew ? 'Nó đang lao. Hai cần cùng ghìm, nó mau mệt.' : 'Nó đang lao, cứ để dây chạy ra.', left && pull > 0.6 ? 'bad' : '', keys);
@@ -384,7 +385,7 @@ export function rodWork(m: Mirror, you: PlayerView, row: RopeRow, hit: Hit | nul
   let aside = true;
   if (fish && dist(fish.track.p, you.track.p) < TAKES && (fish.fin?.spent || !fish.fin?.alive || !inWater(fish) || fishKg(fish) <= 1)) {
     const kg = fishKg(fish);
-    const heavy = kg > (strong(m) ? LIFT_STRONG : LIFT_LIMIT);
+    const heavy = kg > lifts(m);
     tip.title = cargoDef(fish.kind as FishKind).name;
     tip.keys.push(['E', heavy ? (inWater(fish) ? 'Móc cá lên' : 'Khiêng chung') : 'Bắt cá']);
     Object.assign(out, { use: { c: heavy ? 'haul' : 'grab', item: fish.id }, at: fish.track.p });
