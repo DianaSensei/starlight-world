@@ -590,6 +590,48 @@ Bán thẳng ở sạp chỉ được 50% giá, và không bao giờ quá tiền
 
 Luật nằm ở `packages/sim/src/trade.ts`.
 
+### Khách quen
+
+Năm người ở năm đảo cần hàng đều mỗi ngày trong game. Nhận mối trong sổ (**J**, mục Khách quen), đặt thùng vào vòng ở chỗ họ là họ nhận và trả Xu ngay.
+
+| Ai | Ở đâu | Nấc 1 | Nấc 2 | Nấc 3 |
+| --- | --- | --- | --- | --- |
+| Cô Ba | Đồi Gió | 1 cơm nắm | 2 trà nóng | 3 món hầm |
+| Ông Năm | Làng Chài | 1 cơm nắm | 2 trà đá | 3 cơm chiên |
+| Bà Tuyết | Đảo Băng | 1 trà nóng | 2 than | 3 món hầm |
+| Chị Than | Đảo Lửa | 1 trà đá | 2 xà phòng | 3 nước ngọt |
+| Sư thầy Mây | Đảo Mây | 1 trà nóng | 2 kẹo | 3 cơm chiên |
+
+Số trong bảng là số thùng mỗi ngày, một thùng mười món. Nấc 1 cần đủ hai ngày, hai nấc sau ba ngày.
+
+- **Lỡ ngày nào cũng không mất gì.** Các ngày đã đủ vẫn còn, nghỉ bao lâu quay lại cũng được. Ngày mới bắt đầu lúc 6 giờ sáng.
+- **Chở bằng gì cũng được**: ôm đi bộ, xe, thuyền, máy bay, kể cả máy không có ai ngồi. Họ trả cao hơn khách ở quầy 30%.
+- **Thùng dư cứ để trong vòng**, hôm sau họ lấy tiếp.
+- **Khách đầu tiên có nhãn dẫn từng bước**: mua gì, đặt bếp ở đâu, nấu mấy lần, đóng thùng, ôm tới đâu, và làm gì trong lúc chờ sáng.
+- **Đi chung thì chia khâu**: người lo làm hàng, người lo chở. Thẻ của khách ghi mỗi người đã góp bao nhiêu thùng. Ai rời phố thì khâu đó trống lại cho người khác.
+
+Luật nằm ở `packages/sim/src/regulars.ts`, lời dẫn ở `apps/web/src/play/dealing.ts`.
+
+### Đảo lớn dần
+
+Giao đủ một nấc thì đảo đó có thêm sạp, nhà, người bán, người mua và dây đèn, mỗi đảo ba nấc. Chúng nhô lên khỏi mặt đất lần lượt từng món, có tiếng gõ, và ở lại luôn. Chỗ nào người chơi đã xây hoặc đang có ai đứng thì món đó đợi tới khi trống.
+
+Phố nhớ từng món theo số thứ tự trong `packages/sim/src/growth.ts`, nên danh sách đó chỉ được thêm vào cuối, không chen giữa và không xoá.
+
+### Xưởng tự chạy
+
+Muốn khỏi làm tay thì nối ba thứ có sẵn thành một dây:
+
+1. **Bếp có tín hiệu** nấu lại đúng món vừa nấu, 6 giây một mẻ.
+2. **Máy đóng thùng** lấy mười món trong kho thành một thùng, 4 giây một thùng, đẩy ra theo mũi tên. Chỗ ra còn thùng thì nó đợi. Chỉ chạy ở Bến Xưởng và Chợ Đêm, vì kho chỉ với tới đó.
+3. **Máy bay chở hàng** tự bay giữa hai cờ hiệu, đậu mỗi đầu 5 giây.
+
+Hết nguyên liệu, hết điện hay đầy hàng thì cả dây dừng và nói lý do, có lại thì chạy tiếp. Sổ bản vẽ có sẵn Trạm đóng thùng và Máy bay chở hàng.
+
+Bộ lái tự động hạ cánh theo ba bước: dừng ở trên cao, dò quanh cờ xem chỗ nào đỡ được đủ bốn chân, rồi mới hạ. Đang đợi thì quạt vẫn chạy để gió không đẩy đi. Ở nhà nó tìm thùng có người đang chờ trước, đồ rơi vãi sau. Chạy thử 30 phút ở bốn lúc khác nhau trong ngày: 61 trên 61 chuyến có hàng, không lần nào đậu xuống nước.
+
+Luật nằm ở `packages/sim/src/works.ts` và `packages/sim/src/autopilot.ts`.
+
 ## Điều khiển
 
 Máy tính dùng chuột hoặc trackpad cùng bàn phím. Rê chuột hay vuốt hai ngón là nhìn quanh, nhấc ngón lên thì khung nhìn dừng êm ngay chỗ đó chứ không trôi tiếp như khi cuộn trang; lăn chuột hay chụm, xoè hai ngón là gần, xa (lúc xây là nâng, hạ); phím − và = làm việc y như con lăn; ← → xoay người khi đi bộ, bẻ lái khi lái máy. Trang tự nhận ra con lăn hay trackpad từ chính các lần cuộn (`play/scroll.ts`). Nhận nhầm thì chọn tay trong Cài đặt, cùng chỗ với đảo chiều lên xuống và tắt gia tốc chuột của máy.

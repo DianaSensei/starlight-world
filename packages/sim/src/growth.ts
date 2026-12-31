@@ -36,6 +36,7 @@ add('sky', 1, [['cart', -27.6, -118.6, 1.88, 1], ['stall', -12.2, -119, -1.8, 3]
 add('sky', 2, [['stall', -24.4, -114.4, 2.56, 8], ['cart', -15.2, -114.4, -2.52, 7], ['post', -25.6, -123, 0, 3], ['post', -14.4, -123, 0, 3]]);
 add('sky', 3, [['table', -30.6, -121.8, 0, 3], ['table', -9.6, -122.4, 0, 8], ['banner', -29.4, -115.6, 0.3, 8], ['banner', -10.6, -115.6, 0.3, 1], ['post', -25.6, -117, 0, 8], ['post', -14.4, -117, 0, 8], ['kumquat', -20, -114.6, 0]]);
 
+/** A town remembers what has come up by its number here: more goes to the end, and nothing is taken out. */
 export const GROWTH: readonly Growing[] = list;
 /** Strings of lanterns between the posts that come together: numbers in `GROWTH`. Nothing hangs over the way before both of them stand. */
 export const STRINGS: readonly { a: number; b: number }[] = [...new Set(list.map((g) => `${g.pad}${g.step}`))].flatMap((key) => {
