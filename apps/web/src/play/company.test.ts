@@ -223,6 +223,11 @@ test('a drawing goes away once a friend has built what it was for, but not one t
   expect(mine.asks(none, 6.1)).toBe(false);
   // The click for the drawing that comes a moment later does nothing.
   expect([6.1, 6.4, 6.6].map((t) => mine.startled(t))).toEqual([true, true, false]);
+  // Nor does M, which was to buy what the drawing lacked, open the map.
+  mine.tip = null;
+  expect([6.1, 6.4, 6.6].map((t) => mine.buys(t))).toEqual(['late', 'late', null]);
+  mine.tip = { title: van.name, lines: [], keys: [], short: { wood: 3 } };
+  expect(mine.buys(9)).toEqual({ wood: 3 });
   mine.setTool({ t: 'part', kind: 'wood' });
   expect(mine.startled(6.2)).toBe(false);
   const other = hands(binh.m);

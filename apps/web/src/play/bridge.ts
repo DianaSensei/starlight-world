@@ -15,7 +15,7 @@ export interface Lead {
   from: Vec;
   to: Vec;
 }
-/** A cart that is asked to be driven: what lies on it gives way to its seat. */
+/** A cart or a machine that is asked to be driven: what lies on it, and what else there is to use on it, gives way to its seat. */
 export interface Board {
   con: number;
   load: ReadonlySet<number>;

@@ -46,6 +46,8 @@ export interface Tip {
   warn?: string;
   /** What is missing and could be bought right here. */
   short?: Bag;
+  /** What is missing costs more than there is. */
+  dear?: boolean;
   /** Hangs on a whole block instead of a point, so it keeps further away. */
   block?: boolean;
   /** Only its keys count, and a box of their own has them. */
@@ -141,6 +143,10 @@ export class Hands {
   }
   get building(): boolean {
     return this.tool.t !== 'none';
+  }
+  /** What M is for: to buy what is missing, or for the map. A press that was meant for goods never opens the map. */
+  buys(now: number): Bag | 'dear' | 'late' | null {
+    return this.tip?.short ?? (this.tip?.dear ? 'dear' : this.startled(now) ? 'late' : null);
   }
   turn(shift: boolean): string | null {
     if (this.rope?.belt) {
