@@ -1,11 +1,12 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { floatHull, lieAtAnchor, PUSHES, trim, type Anchor } from './afloat';
 import type { Jet } from './air';
+import { steer } from './autopilot';
 import { Bells, type Toll } from './bell';
 import { COATS } from './coat';
 import { FlightComputer } from './flight';
 import { cellKey, CELL, DIRS, opposite, type Dir } from './grid';
-import { add, addScaled, clamp, cross, dot, len, norm, qConj, qMul, rotate, scale, sub, v3, type Quat, type Vec } from './math';
+import { add, addScaled, clamp, cross, dot, len, qConj, qMul, rotate, scale, sub, v3, type Quat, type Vec } from './math';
 import { CellMap, hasFoundation, jointChild, localCentre, localRot, wheelMount, type Construct, type Part, type Pose } from './construct';
 import { Rigging } from './sail';
 import { isJoint, isWheel, kgOf, partDef, volOf, WHEEL_HALF_WIDTH, WHEEL_RADIUS } from './parts';
@@ -454,34 +455,15 @@ export class Machine {
     const at = this.posOf(p);
     const goal = this.served > 0.05 ? this.env.beacon(p.cfg, at) : null;
     const gate = this.read(p, true);
+    const there = this.value(p) > 0;
     this.signal.set(p.id, 0);
     if (!goal || (gate.wired && gate.v <= 0)) return NO_CONTROLS;
-    const flies = this.con.parts.some((q) => q.kind === 'gyro');
-    const to = sub(goal, at);
-    const flat = Math.hypot(to.x, to.z);
-    if (flat < 2.2) {
-      const low = !flies || at.y - this.env.surface(at.x, at.y, at.z) < 3.2;
-      if (low) this.signal.set(p.id, 1);
-      return flies ? { fwd: 0, turn: 0, act: 0, down: low ? 0 : 1 } : NO_CONTROLS;
-    }
-    const f = this.dirOf(p, rotate(localRot(p), { x: 0, y: 0, z: 1 }));
-    // Positive angle: the goal is to the right.
-    const angle = Math.atan2(f.z * to.x - f.x * to.z, f.x * to.x + f.z * to.z) * -1;
-    const v = this.bodyOf(p).linvel();
-    const speed = Math.hypot(v.x, v.z);
-    const slow = flat < 12 ? clamp(flat / 12 - speed / 14, -0.5, 1) : 1;
-    let act = 0;
-    let down = 0;
-    if (flies) {
-      let floor = -1e9;
-      const d = norm(v3(to.x, 0, to.z));
-      for (const k of [0, 6, 14, 24]) if (k <= flat + 4) floor = Math.max(floor, this.env.surface(at.x + d.x * k, 200, at.z + d.z * k));
-      const want = Math.max(floor + 7, goal.y + 4);
-      act = at.y < want - 1 ? 1 : 0;
-      down = at.y > want + 3 ? 1 : 0;
-      if (at.y < want - 5) return { fwd: 0, turn: clamp(angle * 1.4, -1, 1), act, down };
-    }
-    return { fwd: Math.abs(angle) > 1 ? 0 : slow * Math.cos(angle), turn: clamp(angle * 1.6, -1, 1), act, down };
+    const ask = steer({
+      at, goal, there, v: this.bodyOf(p).linvel(), ahead: this.dirOf(p, rotate(localRot(p), { x: 0, y: 0, z: 1 })),
+      flies: this.con.parts.some((q) => q.kind === 'gyro'), surface: (x, y, z) => this.env.surface(x, y, z),
+    });
+    if (ask.there) this.signal.set(p.id, 1);
+    return ask;
   }
 
   private think(dt: number): void {
