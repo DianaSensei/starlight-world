@@ -4,7 +4,7 @@ import type { Tag } from '../ui/hud';
 import { partPose } from '../view/machines';
 import { crossing, HIGH, ROW, signAt, span, take, type Aid, type Asked, type Board, type Crossing, type Foot, type Lead, type Line } from './bridge';
 import { Carting, type Hold } from './carting';
-import { dealing, rested, unshared } from './dealing';
+import { busy, dealing, rested, unshared } from './dealing';
 import { Ghosting } from './ghosting';
 import { hoisting } from './hoisting';
 import { Lifting } from './lifting';
@@ -165,7 +165,8 @@ export class Coach {
     // Until the first cart has been driven, the next to ask for something is all there is to do.
     const ask = !t.orders.length && !t.done.includes('cart') && t.offers.find((o) => o.story);
     if (ask) return [`${ask.who} có việc cho bạn. Đi theo nhãn trắng tới gặp, hoặc bấm `, ['J'], ' mở sổ đơn.'];
-    if (!t.orders.length && t.level >= 2 && !t.found.includes('sale') && (Object.keys(t.bag) as MatId[]).some((k) => sells(k) && MATS[k].kind === 'made' && k !== 'charcoal' && t.bag[k]! >= 4)) return ['Trong túi có món khách thích. Bấm ', ['Q'], ', đặt một Quầy hàng rồi bày lên bán.'];
+    // Whoever cooks for a customer does so for a crate, not for a stall.
+    if (!t.orders.length && t.level >= 2 && !busy(m) && !t.found.includes('sale') && (Object.keys(t.bag) as MatId[]).some((k) => sells(k) && MATS[k].kind === 'made' && k !== 'charcoal' && t.bag[k]! >= 4)) return ['Trong túi có món khách thích. Bấm ', ['Q'], ', đặt một Quầy hàng rồi bày lên bán.'];
     if (!t.orders.length && t.done.includes('cart') && !t.stats.briefs && once('brief', 20)) return ['Hôm nay có ba đề ráp máy, mỗi đề một luật riêng. Bấm ', ['J'], ', chọn Đề hôm nay.'];
     const [id, by] = this.trips.find(([x]) => has(x)) ?? [];
     const guides: [string, () => Aid | null | undefined][] = [

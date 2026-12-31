@@ -428,7 +428,6 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .jobs button { flex: 1; display: flex; justify-content: space-between; gap: 8px; }
 .jobs button span { color: var(--soft); font-weight: 500; }
 .jobs .on span { color: inherit; }
-#ui .jobs button.on { background: #b4512c; }
 
 .tallies { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .tally { display: flex; gap: 10px; align-items: center; background: rgb(12 14 38 / .4); border-radius: 13px; padding: 6px 13px 6px 8px; font-size: 14px; }
@@ -563,7 +562,7 @@ kbd { display: inline-block; min-width: 32px; padding: 0 6px; border-radius: 6px
 .card.here { outline: 2px solid var(--lamp); }
 .heats { display: grid; gap: 5px; }
 #ui .heats button { text-align: left; display: flex; justify-content: space-between; gap: 10px; }
-#ui .heats button.on { background: #b4512c; }
+#ui :is(.heats, .cost, .jobs) button.on { background: #b4512c; }
 .eq { font-size: 13.5px; color: var(--jade); }
 
 .menu { position: absolute; left: 6vw; top: 50%; transform: translateY(-50%); width: 370px; display: grid; gap: 14px; pointer-events: auto; text-shadow: 0 2px 6px rgb(10 11 32 / .6); }
