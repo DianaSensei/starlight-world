@@ -183,6 +183,45 @@ Bản vá 0.1.1 ngày 26/12/2026, commit `e29faf72`: lời nói dài không còn
 
 **Không làm trong bản này:** mật khẩu phố, máy chủ ngoài internet, nối tài khoản Starlight, đảo lớn mới.
 
+## 0.6.0: Phố Làm Ăn
+
+Đang làm.
+
+**Mục tiêu:** Đèn Lớn sáng rồi, một mình hay cùng bạn, người chơi dựng được một dây chuyền tự chạy, hàng tự sang đảo khác, Xu về trong lúc mình làm việc khác. Đảo nào được giao hàng đều thì đông vui lên trông thấy.
+
+| # | Loại | Việc | Xong khi | Tình trạng |
+| --- | --- | --- | --- | --- |
+| 1 | Tính năng | Khách quen: người ở năm đảo đặt hàng đều mỗi ngày trong game (cơm nắm, trà, than, xà phòng…), giao bằng gì cũng được, kể cả máy tự chạy | Đủ số ngày của một nấc mà không ai phải ngồi lái; lỡ một ngày thì không mất gì đã có | Xong ở bản nháp: máy bay tự chở bốn chuyến liền tới Làng Chài trong bài kiểm; trên trang thật đã bay một chuyến sang Đảo Băng |
+| 2 | Tính năng | Hai khâu còn thiếu của một xưởng tự chạy: bếp tự nấu lại món vừa nấu khi có tín hiệu, máy đóng thùng lấy mười món trong kho ra thành một thùng. Hai bản vẽ mới: Trạm đóng thùng, Máy bay chở hàng | Từ bếp tới đảo khác không cần tay người; tắt điện hay hết nguyên liệu thì cả dây dừng, có lại thì chạy tiếp | Xong ở bản nháp |
+| 3 | Tính năng | Nhãn dẫn từng bước cho khách quen đầu tiên: mua, nấu, đóng thùng, chở, chờ sáng mai | Kịch bản chỉ làm theo nhãn, trên trang thật, tới ngày giao thứ hai | Xong ở bản nháp: trên trang thật, chỉ làm theo nhãn, đủ hai ngày trong 135 giây, không lỗi |
+| 4 | Tính năng | Đảo lên đời: giao đều thì thêm sạp, thêm người, thêm đèn | Mỗi đảo ba nấc, nhìn từ bến là nhận ra; mỗi nấc tốn card thêm không quá 0,3 ms | Năm đảo, 73 món, đã xem ảnh trước và sau. Cả ba nấc tốn thêm 1,0 ms ở Làng Chài và 0,7 ms ở Đồi Gió: còn phải làm nhẹ bớt |
+| 5 | Tính năng | Chơi chung: mỗi người nhận một khâu (làm hàng, chở hàng), thẻ khách quen ghi ai đã góp bao nhiêu thùng | Hai người, hai khâu, cùng xong một ngày hàng chỉ theo nhãn | Xong ở bản nháp: hai trang thật, một người làm hàng một người chở, xong một ngày trong 56 giây |
+| 6 | Điều chỉnh | Xưởng lớn vẫn mượt | 300 món đang chạy trên băng chuyền: mức Cao, máy M1 Pro, khung hình giữa không quá 16,7 ms | Xong ở bản nháp: 296 món đang chạy, khung hình giữa 16,7 ms, không khung nào quá 20 ms, độ nét giữ nguyên |
+| 7 | Điều chỉnh | Tách các tệp mã quá 800 dòng, game không đổi | Mọi bài kiểm tra đạt, ảnh so trước và sau như cũ | Đã tách, không còn tệp nào quá 800 dòng; còn so ảnh |
+| 8 | Sửa lỗi | Bộ lái tự động tới nơi thì báo đứng yên, không nhấp nháy; món ngủ trên băng chuyền dừng thì chạy lại khi băng chạy | Máy bay hai chiều chạy 30 phút, mỗi chuyến đổi chiều đúng một lần | Xong ở bản nháp: 30 phút ở bốn lúc trong ngày, 61 trên 61 chuyến có hàng, không lần nào đậu xuống nước (trước đó 21 trên 59 chuyến bay không, 19 lần xuống nước) |
+| 9 | Điều chỉnh | Đỡ khựng lúc đi bộ (việc của phiên C, làm đầu tiên): cỡ hình không thử quá sức rồi lui, cầm linh kiện lần đầu không khựng | Đi bộ một phút ở mức Cao: không nhiều hình muộn hơn 0.4.0 (7 trên 3.410) mà vẫn nét như 0.5.0 | Đang làm |
+| 10 | Sửa lỗi | Đèn đặt sau khi rùa đã tới hàng cọc vẫn gọi được rùa ra biển | Ba cách đặt đèn, cả tám con ra biển; để mặc thì vẫn lạc | Xong ở bản nháp của phiên C |
+| 11 | Sửa lỗi | Băng chuyền giữ hàng khi rẽ góc, không cần xây tường | Hàng đi vòng một phút trên vòng băng có bốn góc, không rơi món nào | Xong ở bản nháp |
+| 12 | Sửa lỗi | Ôm hay chở thùng cho khách qua vạch xuất phát thì cuộc đua không tự bắt đầu | Bài kiểm: đi ngang, đặt thùng xuống trong vòng, rồi quay lại tay không mới tính giờ | Xong ở bản nháp |
+| 13 | Điều chỉnh | Nhìn vào bộ lái tự động là biết nó sẽ tới cờ nào, cách bao xa; hai cờ hiệu trùng kênh thì được báo | Đổi kênh là dòng chữ đổi theo; chưa có cờ nào ở kênh đó thì nói rõ | Xong ở bản nháp |
+
+Góp ý của người chơi về 0.5.0 được thêm vào bảng này và làm trước.
+
+**Tiêu chí đạt**
+
+1. Từ một phố vừa lên cấp 3, một kịch bản chỉ làm theo chỉ dẫn, tay ngắm lệch như người thật, nhận khách quen đầu tiên và xong hai ngày giao, ba lần liền, không kẹt, không lỗi trang. Mười ba đơn vẫn chạy trọn như ở 0.5.0.
+2. Hai người chung một phố, mỗi người một khâu, xong một ngày hàng chỉ theo nhãn.
+3. Khung điện thoại 667 × 331 và 844 × 390: nhận khách quen và giao trọn một ngày bằng ngón tay.
+4. Xưởng và máy bay tự chạy trong 30 phút: chuyến nào cũng có hàng, không lần nào đậu xuống nước. Trên trang thật, một nấc của một khách ở đảo khác xong mà không ai phải lái.
+5. Ba máy chung một phố trong 10 phút, một máy rớt mạng rồi tự vào lại; đậu của mình bước sau không quá 80 ms suốt thời gian đó.
+6. Khung nhìn không đổi tốc quá 16 m/s giữa hai hình và không tự xoay quá 1,5 rad/s.
+7. Phố lưu từ 0.1.0 tới 0.5.0 mở ra vẫn đứng nguyên và chơi tiếp được.
+8. `reach.mjs` từ 98 %, `fit.mjs` 100 %; vào phố dưới 10 giây; khung hình giữa không quá 16,7 ms ở mức Cao trên máy M1 Pro, kể cả khi 300 món đang chạy trên băng chuyền; máy chủ chạy 30 phút bộ nhớ không tăng dần.
+9. Kiểm tra tự động, kiểu và bản dựng đều đạt trên đúng commit phát hành.
+10. Máy thật: một điện thoại và một máy thứ hai. Chưa ai thử thì ghi trong phần lỗi đã biết.
+
+**Không làm trong bản này:** mật khẩu phố, máy chủ ngoài internet, nối tài khoản Starlight, mua bán giữa người chơi.
+
 ## Các bản sau
 
 Mới là phác thảo. Phạm vi từng bản chốt khi bản trước cắt xong, sau khi có góp ý từ người chơi.
