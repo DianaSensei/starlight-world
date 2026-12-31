@@ -4,9 +4,11 @@ import { PINCH } from './scroll';
 
 /** Keys shown in tips, and the key they stand for. */
 const CODES: Record<string, string> = { E: 'KeyE', 'Giữ E': 'KeyE', R: 'KeyR', G: 'KeyG', T: 'KeyT', M: 'KeyM', F: 'KeyF', X: 'KeyX', Y: 'KeyY', Z: 'KeyZ', K: 'KeyK', V: 'KeyV', O: 'KeyO', I: 'KeyI', 'Giữ T': 'KeyT', Space: 'Space', '1': 'Digit1', '2': 'Digit2' };
-const MENU: [code: string, name: string][] = [['KeyQ', 'Linh kiện'], ['KeyB', 'Bản vẽ'], ['Tab', 'Túi'], ['KeyJ', 'Đơn'], ['KeyX', 'Nối'], ['KeyU', 'Thừng'], ['KeyL', 'Chỉ'], ['KeyO', 'Máy ảnh'], ['KeyI', 'Câu cá'], ['KeyM', 'Bản đồ'], ['Escape', 'Dừng']];
+const MENU: [code: string, name: string][] = [['KeyQ', 'Linh kiện'], ['KeyB', 'Bản vẽ'], ['Tab', 'Túi'], ['KeyJ', 'Đơn'], ['KeyX', 'Nối'], ['KeyM', 'Bản đồ'], ['KeyU', 'Thừng'], ['KeyL', 'Chỉ'], ['KeyO', 'Máy ảnh'], ['KeyI', 'Câu cá'], ['Enter', 'Trò chuyện'], ['Escape', 'Dừng']];
 /** The row is full, so these are pictures. */
 const PICTURES: Record<string, string> = { KeyO: 'j_snap', KeyI: 'c_bob', KeyM: 'j_isle' };
+/** A speech bubble with three dots in it. */
+const WORDS = '<svg viewBox="0 0 24 24" width="23" height="23"><path d="M5 3.5h14a3 3 0 0 1 3 3v7.5a3 3 0 0 1-3 3h-7l-5.5 4.2V17H5a3 3 0 0 1-3-3V6.5a3 3 0 0 1 3-3Z" fill="#fff"/><g fill="#1a1d42"><circle cx="7.5" cy="10.3" r="1.5"/><circle cx="12" cy="10.3" r="1.5"/><circle cx="16.5" cy="10.3" r="1.5"/></g></svg>';
 /** A quick tap still holds the key this long, ms, so the game sees it. */
 const TAP = 90;
 /** How far the thumb moves for a full step, px. */
@@ -37,8 +39,9 @@ export class Touch {
   /** What is written on the buttons that thumbs are on. */
   private readonly names = new Map<number, string>();
   private actKey = '';
-  /** Pointing things out needs somebody to point them out to. */
+  /** Pointing things out needs somebody to point them out to, and so does talking. */
   private readonly point: HTMLElement;
+  private readonly words: HTMLElement;
 
   constructor(private readonly keys: Keys) {
     const walk = el('div.walk', { onpointerdown: (e: PointerEvent) => this.grip(e) });
@@ -54,7 +57,10 @@ export class Touch {
       pads[i].title = name;
       pads[i].replaceChildren(icon(PICTURES[code]));
     });
-    this.point = pads[MENU.findIndex(([code]) => code === 'KeyL')];
+    [this.point, this.words] = ['KeyL', 'Enter'].map((key) => pads[MENU.findIndex(([code]) => code === key)]);
+    this.words.title = 'Trò chuyện';
+    this.words.innerHTML = WORDS;
+    this.words.classList.add('words');
     this.root.append(look, walk, this.ring, el('div.menu-pads', ...pads), this.acts);
     // No click follows a touch here, or it would land on the panel that just opened.
     this.root.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
@@ -141,10 +147,15 @@ export class Touch {
     }, cls)] : [];
   }
 
+  /** So many lines have come that nobody has looked at. */
+  unread(n: number): void {
+    this.words.classList.toggle('new', n > 0);
+  }
   /** `big`: names of the two large buttons, the lower one first. */
   frame(on: boolean, hints: readonly [string, string][], seated: boolean, mates: boolean, big: readonly [string, string] = seated ? ['Xuống', 'Lên'] : ['Lăn', 'Nhảy']): void {
     show(this.root, on);
     show(this.point, mates);
+    show(this.words, mates);
     if (!on) {
       if (this.stick) this.drop();
       this.eye = this.mate = null;

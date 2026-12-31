@@ -1,5 +1,6 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
-import { BREATH, calendarDay, castsState, dress, DT, earBits, enrol, finBits, Game, idleInput, isFish, KEEPER, lionsState, potsState, pulls, raiseLookout, tugState, type End, type FxId, type Machine, type Rope, type SaveData } from '@starlight/sim';
+import { BREATH, calendarDay, castsState, dress, DT, earBits, enrol, finBits, Game, idleInput, isFish, KEEPER, lionsState, potsState, pulls, raiseLookout, tugState, type End, type FxId, type Machine, type Player, type Rope, type SaveData } from '@starlight/sim';
+import { Gossip } from './gossip';
 import { PROTOCOL, type BodyRow, type ClientMsg, type GaugeRow, type RopeRow, type ServerMsg, type Snap } from './protocol';
 
 /** How a lantern burns: 1 out, 2 about to go out, 3 well; 0 without one. */
@@ -21,6 +22,8 @@ export interface Peer {
   tab: string;
   /** Its line broke; the town waits for it so long yet, s. */
   away?: number;
+  /** It is writing something to the others. */
+  writes?: boolean;
 }
 /** Whose bean stood where when it was seen last, and when that was, ms. */
 type Spot = [mark: string, x: number, y: number, z: number, at: number];
@@ -54,6 +57,7 @@ export class Host {
   /** Players shown out by the keeper, by mark, and when they may come back, ms. */
   private readonly barred = new Map<string, number>();
   private readonly spots = new Map<string, Spot>();
+  private readonly gossip = new Gossip();
   /** Called when the keeper shows somebody out; whoever holds the line must cut it. */
   onOut: (id: number) => void = () => {};
   /**
@@ -121,6 +125,8 @@ export class Host {
     if (this.game.world.casts.size) send({ t: 'casts', casts: castsState(this.game.world) });
     send(this.snap(true));
     this.who();
+    const past = this.gossip.recent(Date.now());
+    if (past.length) send({ t: 'said', past });
   }
   /** The line of a player broke. The bean stays as it is for so many seconds, so that the page finds it again. */
   lost(id: number, seconds: number): void {
@@ -129,6 +135,7 @@ export class Host {
     if (!peer.tab || seconds <= 0) return this.leave(id);
     Object.assign(peer, { away: seconds, send: () => {} });
     this.idle(id);
+    this.writes(peer, false);
     this.who();
     this.tell(peer, 'mất mạng, phố đang chờ.');
   }
@@ -150,6 +157,7 @@ export class Host {
     const spot = peer.away === undefined ? undefined : this.spotOf(peer);
     if (spot) this.spots.set(spot[0], spot);
     this.peers.delete(id);
+    this.gossip.forget(id);
     const name = this.game.world.players.get(id)?.name;
     this.game.world.removePlayer(id);
     this.who();
@@ -177,7 +185,8 @@ export class Host {
       if (pl.hat !== hat) this.who();
     }
     else if (m.t === 'watch') peer.watch = m.con;
-    else if (m.t === 'chat') this.cast({ t: 'chat', from: id, text: m.text });
+    else if (m.t === 'chat') this.say(peer, pl, m.text, !!m.here);
+    else if (m.t === 'writes') this.writes(peer, m.on);
     else if (m.t === 'hello') {
       pl.name = m.name;
       pl.color = m.color;
@@ -185,6 +194,21 @@ export class Host {
       this.who();
     }
     else if (m.t === 'out') this.out(pl.folk, m.who);
+  }
+  private say(peer: Peer, { name, color, body }: Player, text: string, here: boolean): void {
+    if (!this.gossip.may(peer.id, this.frame * DT)) {
+      this.writes(peer, false);
+      return this.game.note(peer.id, 'bad', 'Nhắn chậm lại chút nhé, tin vừa rồi chưa gửi.');
+    }
+    const p = body.translation();
+    // Whoever hears a line knows that its writing is done.
+    peer.writes = false;
+    this.cast({ t: 'chat', ...this.gossip.add({ from: peer.id, name, color, text, at: here ? [r2(p.x), r2(p.y), r2(p.z)] : undefined }, Date.now()) });
+  }
+  private writes(peer: Peer, on: boolean): void {
+    if (on === !!peer.writes) return;
+    peer.writes = on;
+    for (const p of this.peers.values()) if (p !== peer) p.send({ t: 'writes', who: peer.id, on });
   }
   private out(keeper: number, who: number): void {
     const p = this.game.world.players.get(who);

@@ -10,6 +10,7 @@ import { pausePanel, startMenu } from '../ui/menu';
 import { bagPanel } from '../ui/bag';
 import { owns } from '../ui/hats';
 import { chartPanel } from '../ui/chart';
+import type { Flag } from '../ui/marks';
 import { benchPanel, endingPanel, helpPanel, ordersPanel, palettePanel, reactorPanel, turnTo, type PanelHost } from '../ui/panels';
 import { plansPanel } from '../ui/plans';
 import { skyBox } from '../ui/sky';
@@ -100,7 +101,7 @@ export class App {
     this.lens.onTrouble = (text) => this.hud.note({ kind: 'bad', text });
     this.keys = new Keys(canvas);
     this.coach = new Coach(this.keys, new Ashore(terrain), terrain);
-    this.keys.blocked = () => this.panel !== null || this.mode === 'menu' || document.activeElement === this.hud.chatInput;
+    this.keys.blocked = () => this.panel !== null || this.mode === 'menu' || this.hud.chatter.on;
     this.keys.onKey = (c, e) => this.key(c, e);
     this.keys.onLeft = () => this.leftClick();
     this.keys.onRight = () => {
@@ -113,8 +114,11 @@ export class App {
     canvas.addEventListener('click', () => {
       if (this.mode === 'play' && !this.panel) this.keys.lock();
     });
+    // Whoever talks goes on playing with a tap beside the words, also on what lies over the picture.
+    this.hud.root.addEventListener('click', (e) => this.hud.chatter.on && !e.composedPath().includes(this.hud.chatter.root) && this.keys.lock());
     this.touch = new Touch(this.keys);
     ui.append(this.hud.root, this.lens.root, this.touch.root, this.talk.root, this.veil, el('div.turn', 'Xoay ngang máy để chơi.'));
+    this.chats();
     this.hud.onSlot = this.hud.calling.onWord = (i) => this.keys.touch && this.keys.press(`Digit${i + 1}`);
     if (FINGERS) this.fingers();
     else window.addEventListener('pointerdown', (e) => e.pointerType === 'touch' && this.fingers());
@@ -165,6 +169,28 @@ export class App {
     this.ui.classList.add('touch');
   }
 
+  /** The chat with everything it sets going. */
+  private chats(): void {
+    const { chatter } = this.hud;
+    Object.assign(chatter, {
+      onSend: (text: string, here: boolean) => {
+        if (!this.link.holds) this.hud.note({ kind: 'bad', text: 'Đang mất mạng, tin chưa gửi được.' });
+        else this.link.send({ t: 'chat', text, here });
+        return this.link.holds;
+      },
+      onWrites: (on: boolean) => this.link.send({ t: 'writes', on }),
+      onEmote: (e: number) => this.cmd({ c: 'emote', e }),
+      onVisit: (who: number) => this.cmd({ c: 'visit', who }),
+      onFlag: (f: Flag) => {
+        this.hud.flag = f;
+        this.hud.note({ kind: 'good', text: `Đã cắm cờ ở ${f.name}. Theo biển hồng mà đi.` });
+      },
+      onClose: () => this.mode === 'play' && !this.panel && this.keys.lock(),
+      onVoice: (at: Vec, colour: number, letter: number) => this.sound.babble(at, colour, 1, letter),
+      onLine: () => this.sound.word(),
+    } satisfies Partial<typeof chatter>);
+  }
+
   // ------------------------------------------------------------- sessions
 
   private attach(): (m: ServerMsg) => void {
@@ -185,7 +211,8 @@ export class App {
       this.sound.note(n.kind);
       if (n.kind === 'ending') this.finale.start(this.lastMe);
     };
-    m.onChat = (from, text) => this.hud.chat(m.players.get(from)?.name ?? 'Đậu', text);
+    m.onChat = (s) => this.hud.chatter.hear(s, m);
+    m.onPast = (past) => this.hud.chatter.past(past, m);
     m.onTown = (t) => {
       this.panels.m = m;
       // Opened before the town answered, or while its line was gone.
@@ -204,6 +231,7 @@ export class App {
   private solo(fresh: boolean): void {
     this.link?.close();
     this.hud.lost(false);
+    this.hud.chatter.clear();
     stayIn('');
     if (fresh) clearGame();
     try {
@@ -255,6 +283,7 @@ export class App {
   /** `reads`: with the way in for friends on the screen, so the mouse stays free. */
   private online(code: string, again = false, reads = false): void {
     this.link.close();
+    this.hud.chatter.clear();
     if (again) stayIn(code);
     const first = this.attach();
     this.town = code;
@@ -387,10 +416,11 @@ export class App {
     if (!t && p !== 'pause') return;
     this.talk.close();
     this.lens.close();
+    this.hud.chatter.shut();
     const node = p === 'chart' ? chartPanel({ ...h, yaw: () => this.eye.yaw, ground: (x, z) => this.terrain.at(x, z), flag: { get: () => this.hud.flag, set: (f) => (this.hud.flag = f) } }) : p === 'parts' ? palettePanel(h) : p === 'orders' ? ordersPanel(h) : p === 'bag' ? bagPanel(h) : p === 'plans' ? plansPanel(h) : p === 'help' ? helpPanel(h) : p === 'bench' ? benchPanel(h) : p === 'reactor' || p === 'stove' ? reactorPanel(h, con, part, p === 'stove') : p === 'stall' ? stallPanel(h, con, part) : p === 'ending' ? endingPanel(h) : pausePanel({
       settings: this.settings, pace: this.stage.pace, apply: () => this.apply(), known: !!t, sandbox: !!t?.sandbox, sky: t?.sandbox ? skyBox(t, (c) => this.cmd(c)) : null, folk: t && this.link.online ? { m: this.mirror, code: this.town, link: linkTo(this.town, location, this.near.at), toast: this.panels.toast, send: (c) => this.cmd(c), out: (who) => this.link.send({ t: 'out', who }), visit: (who) => (this.closePanel(true), this.cmd({ c: 'visit', who })) } : null,
       bring: SERVER && t && this.link instanceof SoloLink ? { m: this.mirror, suggest: () => codeFor(this.settings.name), bring: (code) => this.bring(code) } : null,
-      more: t && this.keys.touch ? ([['Hoàn tác', 'KeyZ'], ['Biểu cảm', 'KeyV'], ['Nhắn tin', 'Enter'], ['Trợ giúp', 'KeyH']] as const).map(([n, code]): [string, () => void] => [n, () => {
+      more: t && this.keys.touch ? ([['Hoàn tác', 'KeyZ'], ['Biểu cảm', 'KeyV'], ['Trò chuyện', 'Enter'], ['Trợ giúp', 'KeyH']] as const).map(([n, code]): [string, () => void] => [n, () => {
         this.closePanel(true);
         this.keys.press(code);
         this.keys.down.delete(code);
@@ -418,7 +448,9 @@ export class App {
     if (relock && this.mode === 'play') this.keys.lock();
   }
   private locked(on: boolean): void {
-    if (!on && this.mode === 'play' && !this.panel && document.activeElement !== this.hud.chatInput) this.open('pause');
+    if (!on && this.mode === 'play' && !this.panel && !this.hud.chatter.on) this.open('pause');
+    // A click on the world puts the chat away.
+    if (on) this.hud.chatter.shut();
     if (on && this.panel === 'pause') this.closePanel(false);
   }
 
@@ -440,17 +472,7 @@ export class App {
 
   private key(code: string, e: KeyboardEvent): void {
     if (this.mode === 'menu' || this.finale.skip()) return;
-    if (document.activeElement === this.hud.chatInput) {
-      if (code === 'Enter' || code === 'Escape') {
-        const text = this.hud.chatInput.value.trim();
-        if (code === 'Enter' && text) this.link.send({ t: 'chat', text });
-        this.hud.chatInput.value = '';
-        this.hud.chatInput.blur();
-        this.hud.chatInput.hidden = true;
-        this.keys.lock();
-      }
-      return;
-    }
+    if (this.hud.chatter.on) return this.hud.chatter.key(code, e.target);
     const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
     const digit = /^Digit([1-9])$/.exec(code);
     if (this.panel) {
@@ -567,10 +589,8 @@ export class App {
         this.emoteAt = this.time;
         return this.cmd({ c: 'emote', e: this.emoteNo });
       case 'Enter':
-        this.hud.chatInput.hidden = false;
-        this.hud.chatInput.focus();
-        this.keys.unlock();
-        return;
+        this.hud.chatter.open(this.keys.touch);
+        return this.keys.unlock();
       case 'Escape': return this.open('pause');
     }
   }
@@ -764,7 +784,8 @@ export class App {
     view.frame(m, dt, this.time, filming ? stage.camera.position : eye.pos, { ghosts: hands.ghosts, frame: hands.frame, spot: hands.spot, arrow: hands.arrow, land: hands.land, arc: this.rod.path.length ? this.rod.path : hands.arc, rod: this.rod.own, ride: ride?.con.id, through: filming || looks || this.mode !== 'play' ? undefined : eye.through, below: looks ? null : this.riding.drop, pings: looks ? [] : hud.lights(m), posing: looks, face: this.lens.self ? eye.yaw + Math.PI : meeting.face, target: !looks && !hands.building && hands.hit?.t === 'item' ? hands.hit.id : 0, wires, from: hands.wiring.from?.part, ends: hands.wiring.ends, loose: hands.wiring.loose, hideMe: this.mode === 'play' && eye.inside && !filming, yaw: eye.yaw });
     this.sea.update(stage.sky.state, stage.camera.position, this.time, dt);
     const t = m.town;
-    if (this.keys.touch) this.touch.frame(playing && document.activeElement !== hud.chatInput, looks ? this.lens.pads : ride ? helm(ride.con, ride.part).more : who && !tip ? [['E', this.talk.label]] : [...this.rod.pads, ...(this.hands.tip?.keys ?? [])].filter(([, x]) => x !== 'Thu dây'), !!ride, m.players.size > 1, ride ? helm(ride.con, ride.part).pads : myPlace(m) >= 0 ? ['', 'HÒ DÔ'] : myCloth(m) ? ['', 'ĐẬP'] : myLion(m) ? [myLion(m)!.tail ? '' : 'Đứng vai', 'Nhún'] : p?.swim || p?.rides ? ['Lặn', 'Ngoi'] : p?.rope ? (!hanging(p) ? [this.roped === 'line' ? 'Thu dây' : 'Kéo', 'Nhảy'] : m.ropes.get(p.rope)?.b ? ['Phanh', 'Leo'] : ['Tụt', 'Leo']) : undefined);
+    if (this.keys.touch) this.touch.unread(hud.chatter.unread);
+    if (this.keys.touch) this.touch.frame(playing && !hud.chatter.on, looks ? this.lens.pads : ride ? helm(ride.con, ride.part).more : who && !tip ? [['E', this.talk.label]] : [...this.rod.pads, ...(this.hands.tip?.keys ?? [])].filter(([, x]) => x !== 'Thu dây'), !!ride, m.players.size > 1, ride ? helm(ride.con, ride.part).pads : myPlace(m) >= 0 ? ['', 'HÒ DÔ'] : myCloth(m) ? ['', 'ĐẬP'] : myLion(m) ? [myLion(m)!.tail ? '' : 'Đứng vai', 'Nhún'] : p?.swim || p?.rides ? ['Lặn', 'Ngoi'] : p?.rope ? (!hanging(p) ? [this.roped === 'line' ? 'Thu dây' : 'Kéo', 'Nhảy'] : m.ropes.get(p.rope)?.b ? ['Phanh', 'Leo'] : ['Tụt', 'Leo']) : undefined);
     if (this.mode === 'play' && t) {
       hud.setBar(this.bar, hands.tool, t.bag, t.sandbox);
       hud.coach(this.coach.say(m, this.bar, this.time, { tool: hands.tool, pulls: !!hands.pull, ride: ride?.con }), this.coach);
@@ -774,6 +795,7 @@ export class App {
       hud.breath.frame(m, this.terrain.at(me.x, me.z), playing && !ride, this.keys.touch);
       hud.frame(m, stage.camera, me, tip, hands.mark, (!!hands.action && !hands.mark) || (hands.building && !!hands.ghosts.length && !hands.tip?.bad), ride ? { ...ride, speed: this.riding.speed, hook, drop: this.riding.drop } : null, ride ? this.terrain.ground(me.x, me.y, me.z) : 0, playing, dt);
     }
+    hud.chatter.frame({ m, cam: stage.camera, own: playing && !eye.inside && !hands.building, touch: this.keys.touch, walls: hud.walls, dt });
     this.lens.frame(m, dt);
     this.dress(p?.hat);
     this.hear(me, ride, dt);
