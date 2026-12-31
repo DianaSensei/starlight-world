@@ -1,21 +1,22 @@
-import { BUILDINGS, qYaw, v3, type Vec } from '@starlight/sim';
+import { qYaw, v3, type Vec } from '@starlight/sim';
 import type { Air, LampSpot } from '../gfx/air';
 import type { Fire } from '../gfx/fire';
 import type { Smoke } from '../gfx/smoke';
 import type { Batches } from './batches';
+import { derived } from './standing';
 
 /** Fires that never go out: the middle of their embers, how big they are, and how much they smoke. */
-const FIRES = BUILDINGS.flatMap((b) =>
+const FIRES = derived((list) => list.flatMap((b) =>
   b.kind === 'brazier' ? [{ x: b.x, y: b.y + 1, z: b.z, s: 0.95, smoke: 0.5 }]
   : b.kind === 'campfire' ? [{ x: b.x, y: b.y + 0.14, z: b.z, s: 0.72, smoke: 1 }]
   : b.kind === 'smithy' ? [{ x: b.x - 0.62 * Math.sin(b.yaw), y: b.y + 0.56, z: b.z - 0.62 * Math.cos(b.yaw), s: 0.55, smoke: 0 }] : [],
-);
+));
 
 /** Every open fire of the town: flames, the light they throw, sparks, and a thread of smoke. */
 export function drawHearths(b: Batches, stage: { fire: Fire; smoke: Smoke; air: Air }, time: number, night: number, eye: Vec, spots: LampSpot[]): void {
   const spark = b.get('fx_spark');
   const gale = stage.air.wear[2];
-  FIRES.forEach((f, k) => {
+  FIRES().forEach((f, k) => {
     const far = Math.hypot(f.x - eye.x, f.y - eye.y, f.z - eye.z);
     if (far > 130) return;
     const flick = 1 + 0.16 * Math.sin(time * 11 + k * 5) * Math.sin(time * 7.3 + k);

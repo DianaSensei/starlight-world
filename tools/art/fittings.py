@@ -24,7 +24,7 @@ def _lean(x, y):
 # Where the pieces of a part that move on their own sit while it rests: place, turn and how far they are stretched along Y, once for every copy.
 # This goes into kit.bin with the models, where the game finds it, and it is how the icons are taken.
 REST = {
-    **{n: [((0, 0, 0), (0, 0, 0))] for n in ('fan.spin', 'prop.spin', 'drill.spin', 'rotor.top', 'belt.top', 'plate.top', 'firework.cap', 'winch.drum', 'rudder.blade')},
+    **{n: [((0, 0, 0), (0, 0, 0))] for n in ('fan.spin', 'prop.spin', 'drill.spin', 'rotor.top', 'belt.top', 'plate.top', 'firework.cap', 'winch.drum', 'rudder.blade', 'packer.press')},
     'sail.cloth': [((0, .64, 0), (0, 0, 0))], 'sail.tell': [((0, 3.42, 0), (0, 0, 0))], 'sail.gear': [((0, 0, 0), (0, 0, 0))], 'sail.lift': [((0, 3.12, 0), (0, 0, 0), .29)],
     **{n: [((0, -.06, 0), (0, 0, 0))] for n in ('balloon.bag', 'hydro.bag')},
     'hinge.leaf': [((0, .25, 0), (0, 0, 0))], 'rotor.pinion': [((.176, 0, .176), (0, 0, 0))], 'piston.head': [((0, .25, 0), (0, 0, 0))],

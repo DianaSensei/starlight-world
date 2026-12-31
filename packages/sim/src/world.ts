@@ -3,12 +3,13 @@ import { cage, cargoDef, isCritter, isKite, type Cargo, type CargoKind } from '.
 import { cleanWires, hasFoundation, pieces, regroup, worldCentre, type Construct, type Part } from './construct';
 import type { WorldEvent } from './events';
 import { jetsOf, type Jet } from './air';
+import { blast } from './blast';
 import { layGround } from './ground';
 import { keepOn } from './keep';
 import { layIce } from './ice';
 import { below, belts, clamps, drills, tack } from './handling';
 import { crushForce, GROUPS, Machine, type Controls, type MachineEnv, type MachineEvent } from './machine';
-import { add, addScaled, clamp, dist, len, makeRng, norm, qConj, qMul, rotate, scale, sub, v3, type Quat, type Vec } from './math';
+import { add, addScaled, clamp, dist, len, makeRng, qConj, qMul, rotate, sub, v3, type Quat, type Vec } from './math';
 import { dryOff } from './dive';
 import { Elder, shove } from './elder';
 import type { Leap } from './jelly';
@@ -169,7 +170,7 @@ export class World {
         for (const it of this.items.values()) if (it.fixed?.c === c) l.push(this.itemBodies.get(it.id)!.body);
         return l;
       },
-      below: (m) => below(this, m),
+      below: (m, wide, beacon) => below(this, m, wide, beacon),
       boxTemp: (c, p) => this.boxes.get(`${c}:${p}`)?.temp,
     };
   }
@@ -409,28 +410,7 @@ export class World {
   }
 
   explode(at: Vec, r: number, power: number): void {
-    this.emit({ t: 'boom', at, r });
-    const shove = (b: RAPIER.RigidBody): void => {
-      if (!b.isDynamic()) return;
-      const c = b.worldCom();
-      const d = dist(c, at);
-      if (d > r) return;
-      const k = 1 - d / r;
-      b.applyImpulse(scale(add(norm(sub(c, at)), v3(0, 0.6, 0)), Math.min(power * k, b.mass() * 14)), true);
-    };
-    for (const p of this.players.values()) if (!p.seat) {
-      p.jumpLock = 0.3;
-      shove(p.body);
-    }
-    for (const i of this.itemBodies.values()) shove(i.body);
-    const hits: [Construct, Set<number>][] = [];
-    for (const m of this.machines.values()) {
-      const out = new Set<number>();
-      for (const p of m.con.parts) if (dist(m.posOf(p), at) < r * 0.36 && p.kind !== 'foundation' && p.kind !== 'iron') out.add(p.id);
-      if (out.size) hits.push([m.con, out]);
-      for (const b of m.bodies.values()) shove(b);
-    }
-    for (const [c, out] of hits) if (this.constructs.has(c.id)) this.sever(c, out);
+    blast(this, at, r, power);
   }
 
   // ------------------------------------------------------------------- goods

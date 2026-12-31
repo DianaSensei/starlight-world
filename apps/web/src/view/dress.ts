@@ -11,16 +11,17 @@ import type { Stage } from '../gfx/stage';
 import { Batches } from './batches';
 import { drawHearts, GARDEN, keyOf, taleOf } from './garden';
 import { SPOTS, Whirls } from './spots';
+import { derived, standing } from './standing';
 
 /** What dresses a kind of building up: a model for every one of them, or some that take turns. */
 export const SETS: Partial<Record<BuildingKind, readonly [name: string, models: number]>> = { stall: ['d_wares', 8], cart: ['d_cart', 4], board: ['d_news', 3], gate: ['d_gate', 3], house: ['d_home', 6], shrine: ['d_shrine', 1], smithy: ['d_smithy', 1], igloo: ['d_igloo', 2], hut: ['d_hut', 3], banyan: ['d_banyan', 1], dock: ['d_dock', 3] };
 
 /** Two small lamps under the roof of every stall and one in every cart: where they hang on it, how big and what colour. */
 const LAMPS: Partial<Record<BuildingKind, readonly Vec[]>> = { stall: [v3(-0.85, 2.72, 0.62), v3(0.85, 2.72, 0.62)], cart: [v3(0.42, 2.36, 0.5)] };
-const HANGING = BUILDINGS.flatMap((b, no) => (LAMPS[b.kind] ?? []).map((o, i) => {
+const HANGING = derived((list) => list.flatMap((b, no) => (LAMPS[b.kind] ?? []).map((o, i) => {
   const d = rotate(qYaw(b.yaw), o);
   return { at: v3(b.x + d.x, b.y + d.y, b.z + d.z), shape: no % 2 ? 't_lantern' : 't_lantern3', size: b.kind === 'cart' ? 0.3 : 0.4, seed: (no * 7 + i * 3) % 11 };
-}));
+})));
 const GLOW = [1, 0.62, 0.3] as const;
 
 /** Goods on the counters, signs, papers and whatever else makes the town look lived in. Nobody can touch any of it, so it
@@ -74,6 +75,10 @@ export class DressView {
       turns.levels(name);
       await pause();
     }
+    for (const [name, n] of [SETS.stall!, SETS.cart!]) for (let i = 0; i < n; i++) if (turns.has(`${name}${i}`)) {
+      turns.levels(`${name}${i}`);
+      await pause();
+    }
     this.turns = turns;
     const low = this.stage.tier === 'low';
     const bits = await inPieces(strewing(this.land, (x, z, m) => !taken(x, z, m), isFree(taken), low ? 0.55 : 1), pause);
@@ -93,11 +98,16 @@ export class DressView {
     const tale = taleOf(m);
     drawHearts(b, tale, eye, time, spots);
     const { turns } = this;
-    const key = keyOf(tale);
+    const key = `${keyOf(tale)} ${standing.no}`;
     if (turns && key !== this.laid) {
       this.laid = key;
       turns.begin();
       for (const g of GARDEN) if (turns.has(g.name) && g.when?.(tale) !== false) turns.lay(g.name, g.at, qYaw(g.yaw), 1, 1, 1);
+      standing.list.slice(BUILDINGS.length).forEach((b, i) => {
+        const of = SETS[b.kind];
+        const name = of && `${of[0]}${i % of[1]}`;
+        if (name && turns.has(name)) turns.lay(name, v3(b.x, b.y, b.z), qYaw(b.yaw), 1, 1, 1, b.paint);
+      });
       turns.end();
     }
     this.vents.forEach((v, k) => {
@@ -110,7 +120,7 @@ export class DressView {
         smoke.add(v3(v.x + u * u * 1.1 + Math.sin(i * 2.4 + u * 3) * 0.1, v.y + 0.22 + u * 2.6, v.z + u * u * 0.4 + Math.cos(i * 1.7 + u * 3) * 0.1), 0.2 + u * 0.85, [0.93, 0.91, 0.84], 0.34 * sigh * Math.sin(Math.min(1, u * 1.2 + 0.08) * Math.PI), i * 5 + k * 11);
       }
     });
-    for (const h of HANGING) {
+    for (const h of HANGING()) {
       if (Math.hypot(h.at.x - eye.x, h.at.z - eye.z) > 90) continue;
       const on = Math.min(1, Math.max(0, night * 6 - h.seed * 0.3));
       const k = on * (0.94 + 0.06 * Math.sin(time * 7 + h.seed * 5));

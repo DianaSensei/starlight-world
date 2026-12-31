@@ -35,7 +35,7 @@
 @media (max-width: 810px) { .touch .bar { left: auto; right: calc(max(12px, env(safe-area-inset-right)) + 155px); transform: none; } }
 .touch.hud { font-size: 13px; }
 .touch .orders { width: 210px; left: max(10px, env(safe-area-inset-left)); top: 8px; }
-.touch .order p:last-child:not(:nth-child(2)) { display: none; }
+.touch .order p:last-child:not(:nth-child(2), .row) { display: none; }
 .touch .status { top: 8px; right: max(10px, env(safe-area-inset-right)); gap: 4px; }
 .touch .pill { min-height: 24px; padding: 1px 10px; }
 .touch .pill.xu { font-size: 15px; }

@@ -21,6 +21,8 @@ import { Ambient } from './ambient';
 import { drawBean, HANG, inFace, sashOf } from './beans';
 import { Cover } from './cover';
 import { drawColumn, FlameView, trail } from './flames';
+import { breath, bubble, bubbles } from './breath';
+import { GrowthView } from './growth';
 import { Fx } from './fx';
 import { drawHearths } from './hearths';
 import { bandOf, drips, frostOf, lookOf, simmer } from './goods';
@@ -144,6 +146,7 @@ export class WorldView {
   private readonly still: Batches;
   private readonly critters = new CritterView();
   readonly town = new TownView();
+  readonly growth = new GrowthView();
   private readonly lighthouse: LighthouseView;
   readonly pops = new Pops();
   /** Pictures that wait for their moment. */
@@ -209,11 +212,7 @@ export class WorldView {
     const small = (n: string): boolean => n.startsWith('fx_') || /^(b_(face|eye|shut|brow|smile|laugh|oh|grit|sash)|d_wear)/.test(n) || n.startsWith('t_lantern') || n.startsWith('q_') || n.endsWith('.spin') || n.startsWith('r_') || n === 'w_lamp' || n.endsWith('.corner') || n === 'bamboo.knot' || n === 'bamboo.tie' || INNER.test(n) || HAIRY.test(n);
     this.still = new Batches(stage.scene, kit, stage.kit.mat, stage.shadow, stage.sight, true, (n) => n.startsWith('fx_') || n.startsWith('r_'));
     this.reef = new ReefView(terrain);
-    this.town.still(this.still, () => {
-      layPlaces(this.still, terrain);
-      this.reef.still(this.still);
-      this.wreck.still(this.still);
-    });
+    this.settle();
     this.town.dry = new Dry(stage.scene, kit);
     this.lighthouse = new LighthouseView(stage);
     this.town.street = new Street(terrain, this.cover.over);
@@ -246,6 +245,15 @@ export class WorldView {
     this.nodeById = new Map(this.nodes.map((n) => [n.id, n]));
   }
 
+  /** Lays out everything that never moves. */
+  private settle(): void {
+    this.town.still(this.still, this.growth.lit, () => {
+      layPlaces(this.still, this.terrain);
+      this.reef.still(this.still);
+      this.wreck.still(this.still);
+    });
+  }
+
   /** Where a model that moves about is drawn right now. */
   places(model: string): (Vec & { k: number })[] {
     return this.dyn.spots(model);
@@ -269,6 +277,7 @@ export class WorldView {
       k.set(stage.sky.state.glow, time);
       k.see(marks.through?.at ?? eye, marks.through?.k ?? 0);
     }
+    if (m.town && this.growth.step(m.town.grown, fx, dt)) this.settle();
     this.hiders.frame(marks.through, eye, time, this.still, this.dress.set);
     this.wake?.begin(eye);
     dyn.begin();
@@ -284,12 +293,13 @@ export class WorldView {
     this.machines.draw(m, dyn, this.clear, fx, stage, eye, dt, time, spots, marks.ride && own ? { con: marks.ride, eye, me: own, haze: this.haze } : undefined, marks.through && { ...marks.through, parts: this.parts });
     const cheer = (p: { x: number; z: number }): boolean => this.cheers.some((c) => Math.hypot(c.at.x - p.x, c.at.z - p.z) < 30) || this.dragon.greets(p);
     // Best friends put a lantern of their own up.
-    const lit = m.town ? [...m.town.done, ...m.town.found.filter((f) => f.startsWith('pal'))] : [];
+    const lit = m.town ? [...m.town.done, ...m.town.found.filter((f) => f.startsWith('pal')), ...this.growth.lit] : [];
     this.town.hearts = taleOf(m).hearts;
     this.town.draw(dyn, lit, dt, time, stage.sky.state.night, eye, own, spots, this.wake, cheer, m.sky.rain > 0.2, m.sky.season[3] > 0.5);
     this.lighthouse.draw(dyn, m.town?.lamp, eye, time, dt, stage.sky.state.night, Math.max(seasons.weather.rain * 0.6, seasons.weather.gloom), spots);
     drawHearths(dyn, stage, time, stage.sky.state.night, eye, spots);
     this.folk.draw(dyn, m, dt, time, eye, own, cheer);
+    this.growth.draw(dyn, m, time, eye, own, cheer);
     this.dress.draw(dyn, stage.smoke, m, dt, time, stage.sky.state.night, eye, spots);
     this.ambient.draw(dyn, stage.smoke, eye, time, stage.sky.state, seasons.weather, spots);
     seasons.draw(dyn, stage.smoke, m, eye, time, dt, spots);
@@ -307,7 +317,7 @@ export class WorldView {
     this.cloth.frame(blind, this.walk.get(m.you)?.speed ?? 0, time, dt);
     this.flames.draw(dyn, m.town?.flames, eye, time, stage.sky.state.night, spots, stage.fire);
     this.reef.draw(dyn, fx, m, eye, time, dt, stage.sky.state.night, spots, this.wake);
-    this.elder.draw(dyn, fx, m, eye, time, dt, stage.sky.state.night, spots, this.wake, (p, wild) => this.bubble(p, wild));
+    this.elder.draw(dyn, fx, m, eye, time, dt, stage.sky.state.night, spots, this.wake, (p, wild) => bubble(fx, p, wild));
     this.dragon.draw(dyn, fx, m, eye, time, dt, stage.sky.state.night, spots, this.wake);
     this.wreck.draw(dyn, fx, m, eye, time, dt, stage.sky.state.night, seasons.weather.rain < 0.3 && seasons.weather.gale < 0.6, spots, this.wake);
     this.wall.draw(dyn, fx, m.town ?? undefined, eye, dt, time, stage.sky.state.night, spots);
@@ -445,41 +455,11 @@ export class WorldView {
     if (i.kind === 'cream' && !i.broken) frostOf(this.dyn, i);
     if (!puff || d.t0 === undefined || i.broken) return;
     if (p.y < -0.3) {
-      if (i.temp > 55) this.bubble(v3(p.x, p.y + 0.24, p.z), 0.3);
+      if (i.temp > 55) bubble(this.fx, v3(p.x, p.y + 0.24, p.z), 0.3);
     } else if (i.kind === 'pho') simmer(this.fx, i, held);
     else if (i.kind === 'cream') drips(this.fx, i);
     else if (i.temp > 55) this.fx.add({ p: v3(p.x, p.y + 0.24, p.z), v: v3(0.1, 0.45, 0.05), size: 0.05, grow: 0.14, paint: 9, life: 1.2, drag: 0.6 });
     else if (i.temp < 0) this.fx.add({ p: v3(p.x + (Math.random() - 0.5) * 0.3, p.y - 0.1, p.z + (Math.random() - 0.5) * 0.3), v: v3(0, -0.2, 0), size: 0.05, grow: 0.12, paint: 7, life: 0.9, drag: 0.6 });
-  }
-
-  /** Frosty breath, sweat, or fire, so friends can see how a bean is doing. */
-  private breath(p: PlayerView, dt: number): void {
-    if ((p.soapy || p.sticky) && Math.random() < dt * 9) {
-      const o = v3(p.track.p.x + (Math.random() - 0.5) * 0.6, p.track.p.y - 0.4 + Math.random() * 0.7, p.track.p.z + (Math.random() - 0.5) * 0.6);
-      if (p.soapy) this.fx.add({ model: 'fx_bubble', p: o, v: v3((Math.random() - 0.5) * 0.5, 0.3, (Math.random() - 0.5) * 0.5), size: 0.05 + Math.random() * 0.06, paint: 0, life: 1.6, g: -0.2 });
-      else this.fx.add({ p: v3(o.x, p.track.p.y - 0.55, o.z), v: v3(), size: 0.07, paint: 9, life: 1.4, drag: 9 });
-    }
-    if (p.track.p.y < -0.6 || (!p.freezing && !p.hot && !p.spicy) || Math.random() > dt * (p.spicy ? 22 : 7)) return;
-    const at = p.track.p;
-    const f = v3(Math.sin(p.faceNow), 0, Math.cos(p.faceNow));
-    const mouth = v3(at.x + f.x * 0.3, at.y + 0.12, at.z + f.z * 0.3);
-    if (p.spicy) this.fx.add({ p: mouth, v: v3(f.x * 3 + (Math.random() - 0.5), 0.3 + Math.random() * 0.5, f.z * 3 + (Math.random() - 0.5)), model: 'fx_spark', size: 0.09, grow: 0.1, paint: Math.random() < 0.5 ? 3 : 6, lit: 3, life: 0.35 });
-    else if (p.freezing) this.fx.add({ p: mouth, v: v3(f.x * 0.6, 0.25, f.z * 0.6), size: 0.05, grow: 0.16, paint: 9, life: 1 });
-    else this.fx.add({ p: v3(at.x + (Math.random() - 0.5) * 0.5, at.y + 0.4, at.z + (Math.random() - 0.5) * 0.5), v: v3(0, 0.4, 0), size: 0.035, paint: 7, life: 0.5, g: 5 });
-  }
-
-  /** Air from the mouth of a diver: a few bubbles with every breath, more while it works hard. */
-  private bubbles(p: PlayerView, dt: number): void {
-    const at = p.track.p;
-    const puff = (this.time * 0.42 + p.id * 0.37) % 1 < 0.16;
-    if (at.y > -0.4 || Math.random() > dt * (puff ? 26 : 1.2)) return;
-    const [x, z] = [Math.sin(p.faceNow), Math.cos(p.faceNow)];
-    this.bubble(v3(at.x + x * 0.36 + (Math.random() - 0.5) * 0.1, at.y + 0.12, at.z + z * 0.36 + (Math.random() - 0.5) * 0.1), 0.35);
-  }
-  /** One bubble on its way up; it is gone when it reaches the surface. */
-  private bubble(p: Vec, wild: number): void {
-    const up = 1 + Math.random() * 0.7;
-    this.fx.add({ model: 'fx_bubble', p, v: v3((Math.random() - 0.5) * wild, up, (Math.random() - 0.5) * wild), size: 0.022 + Math.random() ** 2 * 0.06, grow: 0.012, paint: 9, life: Math.min(3.2, Math.max(0.1, -p.y / (up + 0.5))), g: -1.1, drag: 0.7 });
   }
 
   /** A foot comes down where its swing ends, a quarter turn into its phase; after a leap both do. News of a friend's landing comes before the picture has them down. A floor somebody builds on is gone for a moment, and that is no leap. */
@@ -508,7 +488,7 @@ export class WorldView {
       const glides = p.grounded && !p.strides && !p.seated && !p.rides && !p.roll && dt > 0 && onIce(p.track.p.x, p.track.p.z) ? Math.min(1, Math.hypot(d.x, d.z) / dt / 3) : 0;
       w.slip += (glides - w.slip) * Math.min(1, dt * 7);
       w.last = { ...p.track.p };
-      this.breath(p, dt);
+      breath(this.fx, p, dt);
       w.kite = p.glide ? Math.min(1, w.kite + dt * 4.5) : Math.max(0, w.kite - dt * 7);
       w.ball = p.roll ? w.ball + (w.speed * dt) / 0.4 : 0;
       if (!p.seated && !p.rides && !p.flies) this.wake?.box(p.track.p, QID, 0.22, 0.5, 0.22, p.swim ? Math.min(0.5, w.speed * 0.13) : 0);
@@ -538,7 +518,7 @@ export class WorldView {
       // The body is in line with the rope, below the hands.
       const at = hang ? addScaled(v3(p.track.p.x, p.track.p.y + HANG, p.track.p.z), hang, -HANG) : p.track.p;
       drawBean(this.dyn, { at, hang, face: sticks ? Math.atan2(DRUM_AT.x - at.x, DRUM_AT.z - at.z) : face, sticks, speed: p.seated ? 0 : Math.max(w.speed, 3.6 * w.slip), phase: w.slip > 0.1 && w.speed < 1 ? 1.15 + 0.4 * Math.sin(time * 2.4) : w.phase, grounded: p.grounded || p.seated, swim: p.swim || p.held, dive: p.dive, lifting: p.lifting, seated: p.seated || p.rides || p.flies, tug: holds(m.pull, p.id), falls: this.tug.falls(m, p.id), spool, rod, flank, cradle: this.angling.fish.arms.get(p.id), says: p.says > m.shown, cord: p.rope > 0 && !p.carry && !rod ? { up: this.ropes.raise.get(p.id) ?? 0, pull: p.pulls } : undefined, carry: p.carry > 0 || p.haul > 0 || p.rope > 0 || shoots || this.lions.under.has(p.id), holds: p.lamp && !shoots ? (hand, turn) => this.march.carry(p, hand, turn) : undefined, pitch: shoots ? 0.2 : p.pitch, color: p.dust ? (p.dust === 'flour' ? 9 : 10) : p.color, whack: this.pots.stick(m, p.id), hat: this.lions.under.has(p.id) ? undefined : `h_${p.hat || hatOf(p.color)}`, emote, time: time + p.id, vy: p.seated || p.rides || p.flies || w.kite ? 0 : w.vy, glow: 0.85, kite: w.kite, roll: p.roll ? w.ball : undefined, sash: sashOf(p.color), pack: !this.lions.under.has(p.id) && !p.seated && !p.rides && !p.flies });
-      if (p.dive || p.rides) this.bubbles(p, dt);
+      if (p.dive || p.rides) bubbles(this.fx, p, dt, this.time);
       else if (p.swim && w.speed > 0.5) for (let i = 0; i < 3; i++) if (Math.random() < dt * 14) this.fx.drop(v3(p.track.p.x + (Math.random() - 0.5) * 0.5, 0.02, p.track.p.z + (Math.random() - 0.5) * 0.5), v3((Math.random() - 0.5) * 1.8, 0.8 + Math.random() * 1.4, (Math.random() - 0.5) * 1.8), 0.01 + Math.random() * 0.016, 0);
       else if (p.grounded && !p.seated && !p.roll && w.speed > 5.6 && Math.random() < dt * 9) this.fx.puff(v3(p.track.p.x, p.track.p.y - 0.58, p.track.p.z), 1, 0.5, 9, 0.06, 0.45);
     }
@@ -600,16 +580,16 @@ export class WorldView {
           fx.splash(e.at, 1, 0.38);
           break;
         case 'dive':
-          for (let i = 0; i < 26; i++) this.bubble(v3(e.at.x + (Math.random() - 0.5) * 0.7, Math.min(-0.15, e.at.y) - Math.random() * 0.9, e.at.z + (Math.random() - 0.5) * 0.7), 1.2);
+          for (let i = 0; i < 26; i++) bubble(this.fx, v3(e.at.x + (Math.random() - 0.5) * 0.7, Math.min(-0.15, e.at.y) - Math.random() * 0.9, e.at.z + (Math.random() - 0.5) * 0.7), 1.2);
           fx.splash(e.at, 0.5, 0.3);
           break;
         case 'gasp':
-          for (let i = 0; i < 34; i++) this.bubble(v3(e.at.x + (Math.random() - 0.5) * 0.5, Math.min(-0.2, e.at.y + Math.random() * 0.4), e.at.z + (Math.random() - 0.5) * 0.5), 1.6);
+          for (let i = 0; i < 34; i++) bubble(this.fx, v3(e.at.x + (Math.random() - 0.5) * 0.5, Math.min(-0.2, e.at.y + Math.random() * 0.4), e.at.z + (Math.random() - 0.5) * 0.5), 1.6);
           break;
         case 'pearl':
           fx.sparks(e.at, 40, 2.6, 9, 1.4, -0.6, 0.05);
           fx.sparks(e.at, 18, 1.6, 7, 1.8, -0.9, 0.06);
-          for (let i = 0; i < 20; i++) this.bubble(v3(e.at.x + (Math.random() - 0.5) * 0.6, e.at.y, e.at.z + (Math.random() - 0.5) * 0.6), 1.2);
+          for (let i = 0; i < 20; i++) bubble(this.fx, v3(e.at.x + (Math.random() - 0.5) * 0.6, e.at.y, e.at.z + (Math.random() - 0.5) * 0.6), 1.2);
           fx.flashes.push({ p: { ...e.at }, k: 1.4 });
           break;
         case 'carp':
@@ -628,7 +608,7 @@ export class WorldView {
           break;
         case 'bell':
           this.wreck.ring(this.time);
-          for (let i = 0; i < 10; i++) this.bubble(v3(e.at.x + (Math.random() - 0.5) * 0.5, e.at.y, e.at.z + (Math.random() - 0.5) * 0.5), 0.8);
+          for (let i = 0; i < 10; i++) bubble(this.fx, v3(e.at.x + (Math.random() - 0.5) * 0.5, e.at.y, e.at.z + (Math.random() - 0.5) * 0.5), 0.8);
           break;
         case 'toll':
           this.machines.bells.strike(e.p, e.k, e.how === 'hum');
@@ -657,7 +637,7 @@ export class WorldView {
         case 'bounce':
           if (e.k !== undefined) {
             this.reef.strike(e.at, m.shown, e.k);
-            for (let i = 0; i < (e.k % 1 ? 16 : 9); i++) this.bubble(v3(e.at.x + (Math.random() - 0.5) * 1.3, e.at.y + 0.3, e.at.z + (Math.random() - 0.5) * 1.3), 0.9);
+            for (let i = 0; i < (e.k % 1 ? 16 : 9); i++) bubble(this.fx, v3(e.at.x + (Math.random() - 0.5) * 1.3, e.at.y + 0.3, e.at.z + (Math.random() - 0.5) * 1.3), 0.9);
             if (e.k % 1) fx.sparks(v3(e.at.x, e.at.y + 0.5, e.at.z), 18, 2.2, 3, 0.8, -0.5, 0.05);
             break;
           }

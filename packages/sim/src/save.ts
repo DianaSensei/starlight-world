@@ -16,6 +16,8 @@ import type { Bag, MatId } from './materials';
 import type { OrderDef } from './orders';
 import { earSave, newEar, type EarSave } from './pavlov';
 import type { Best } from './races';
+import { grow } from './growth';
+import { loadRegulars, type Regulars } from './regulars';
 import { loadRopes, saveRopes, type RopeSave } from './roping';
 import { loadStar, saveStar, type StarSave } from './star';
 import type { SkyWish } from './weather';
@@ -55,6 +57,8 @@ export interface SaveData {
   marks?: string[];
   /** How well the town knows its people. */
   bonds?: Record<string, Bond>;
+  /** Customers who want goods every day. */
+  regulars?: Regulars;
   /** Fish the town has caught, and those that lie in boxes or somewhere on land. */
   book?: Book;
   catch?: CatchSave[];
@@ -71,7 +75,7 @@ export function saveGame(g: Game): SaveData {
   for (const m of w.machines.values()) if (m.con.live) m.savePoses();
   return {
     v: 1, time: w.time, xu: g.xu, level: g.level, bag: g.bag, done: g.done, found: g.found, taken: g.taken, sandbox: g.sandbox, wish: w.wish, flames: [...g.flames], pearls: [...g.pearls], sunk: g.sunk, hatched: g.clutch.night, best: g.best, hats: g.hats, carp: g.carp, dragon: g.dragon, gem: g.gem, starNight: g.starNight, star: saveStar(g), herd: g.herd.map((i) => w.itemPos(i)), ears: g.herd.map((i) => earSave(g.minds.get(i)?.ear)), dug: { day: g.dug.day, got: g.dug.got }, stats: g.stats, offers: g.offers,
-    today: g.today, deeds: g.deeds, marks: g.marks, bonds: g.bonds, book: g.book, catch: saveCatch(g), ropes: saveRopes(w),
+    today: g.today, deeds: g.deeds, marks: g.marks, bonds: g.bonds, regulars: g.regulars, book: g.book, catch: saveCatch(g), ropes: saveRopes(w),
     active: g.active.map((a) => ({ def: a.def, done: a.done, t0: a.trek?.t0, night: a.night, day: a.day, items: a.items.flatMap((i) => {
       const it = w.items.get(i);
       return it ? [{ kind: it.kind, temp: it.temp, kept: it.kept, p: w.itemPos(i), broken: it.broken, fell: a.trek?.fell.has(i) || undefined, in: berth(w, it) }] : [];
@@ -84,7 +88,7 @@ export function loadGame(g: Game, s: SaveData): void {
   const w = g.world;
   w.time = s.time;
   w.wish = s.wish;
-  Object.assign(g, { xu: s.xu, level: s.level, bag: s.bag, done: s.done, found: s.found, taken: s.taken ?? {}, sandbox: s.sandbox, stats: s.stats, offers: s.offers, best: s.best ?? {}, hats: s.hats ?? [], carp: s.carp, dragon: s.dragon, gem: s.gem ?? false, starNight: s.starNight ?? -1, today: s.today ?? g.today, deeds: s.deeds ?? g.deeds, marks: s.marks ?? [], bonds: s.bonds ?? {}, book: s.book ?? {}, sunk: s.sunk ?? g.sunk });
+  Object.assign(g, { xu: s.xu, level: s.level, bag: s.bag, done: s.done, found: s.found, taken: s.taken ?? {}, sandbox: s.sandbox, stats: s.stats, offers: s.offers, best: s.best ?? {}, hats: s.hats ?? [], carp: s.carp, dragon: s.dragon, gem: s.gem ?? false, starNight: s.starNight ?? -1, today: s.today ?? g.today, deeds: s.deeds ?? g.deeds, marks: s.marks ?? [], bonds: s.bonds ?? {}, regulars: loadRegulars(s.regulars), book: s.book ?? {}, sunk: s.sunk ?? g.sunk });
   g.sideNo = 1 + Math.max(0, ...s.offers.map((o) => Number(o.id.replace('side', '')) || 0), ...s.active.map((a) => Number(a.def.id.replace('side', '')) || 0));
   for (const i of s.pearls ?? []) if (i < CLAMS.length) g.pearls.add(i);
   for (const i of s.flames ?? []) if (i < FLAMES.length) g.flames.add(i);
@@ -123,5 +127,6 @@ export function loadGame(g: Game, s: SaveData): void {
   g.clutch = newClutch(s.hatched);
   s.ears?.forEach((e, n) => Object.assign(g.minds.get(g.herd[n]) ?? {}, { ear: newEar(e) }));
   if (s.dug) g.dug = { day: s.dug.day, got: [...s.dug.got], at: buried(w.terrain, s.dug.day) };
+  grow(g);
   g.changed = true;
 }

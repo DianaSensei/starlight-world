@@ -8,7 +8,7 @@ const way = new Ashore(terrain);
 /** A town with one bean in it, as much of it as the coach looks at. */
 function town(): { m: Mirror; me: { swim: boolean; dive: boolean; seated: boolean; track: { p: ReturnType<typeof v3> } } } {
   const me = { swim: false, dive: false, seated: false, track: { p: v3(-40, 3.7, 40) } };
-  const t = { sandbox: false, orders: [], offers: [], done: ['first', 'bridge', 'cart'], level: 4, found: [], bag: {}, stats: { briefs: 1 } };
+  const t = { sandbox: false, orders: [], offers: [], done: ['first', 'bridge', 'cart'], level: 4, found: [], bag: {}, stats: { briefs: 1 }, regulars: {} };
   return { m: { town: t, players: new Map([[1, me]]), you: 1, cons: new Map(), items: new Map() } as unknown as Mirror, me };
 }
 
@@ -129,4 +129,16 @@ test('a bridge gets its pier before anything is carried over it, and one that br
   // Taken over once, it is good enough whatever the numbers say.
   order.done = 1;
   expect(sees(made(1, 6, [...feet, ...deck]))).toMatchObject({ sign: '', later: '' });
+});
+
+test('whoever has just taken on a customer hears about that before anything else', () => {
+  const { m } = town();
+  const t = m.town!;
+  const c = new Coach({ touch: false }, way, terrain);
+  Object.assign(t, { done: [...t.done, 'boat'], stats: {}, bag: { riceball: 6 } });
+  const text = (now: number): string => c.say(m, [], now)?.flat().join('') ?? '';
+  expect(text(10)).not.toMatch(/Cô Ba/);
+  t.regulars = { hill: { on: true, grade: 0, days: 0, got: 0, day: -1 } };
+  expect(text(10.1)).toMatch(/^Cô Ba cần một thùng cơm nắm/);
+  expect(c.later).toBe('regulars');
 });

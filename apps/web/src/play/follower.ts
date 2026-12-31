@@ -37,7 +37,7 @@ export function town(id: string, guide: (t: Terrain) => Guide, names = ['Đậu'
     const peer = h.join((s) => {
       m.take(s);
       if (s.t === 'note' && s.note.kind === 'bad') told.push(s.note.text);
-    }, name, n + 1) as Peer;
+    }, name, n + 1, `mark-${name}`) as Peer;
     const bean = w.players.get(peer.id)!;
     const by = guide(w.terrain);
     const hold: Hold = { tool: { t: 'none' }, pulls: false };

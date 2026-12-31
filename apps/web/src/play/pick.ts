@@ -1,5 +1,5 @@
 import type { ConView, ItemView, Mirror, PlayerView } from '@starlight/net';
-import { add, addScaled, BUILDINGS, cargoDef, CELL, cragR, CRAGS, DIRS, dot, isCritter, isWheel, len, localCentre, localRot, PARKED, PLAYER_RADIUS, qConj, rotate, sub, SUNK, v3, WHEEL_HALF_WIDTH, WHEEL_RADIUS, type Building, type CargoKind, type Dir, type Part, type Person, type ResourceNode, type Terrain, type Vec } from '@starlight/sim';
+import { add, addScaled, BUILDINGS, cargoDef, CELL, cragR, CRAGS, DIRS, dot, GROWTH, isCritter, isWheel, len, localCentre, localRot, PARKED, PLAYER_RADIUS, qConj, rotate, sub, SUNK, v3, WHEEL_HALF_WIDTH, WHEEL_RADIUS, type Building, type CargoKind, type Dir, type Part, type Person, type ResourceNode, type Terrain, type Vec } from '@starlight/sim';
 import { partPose } from '../view/machines';
 import { FOLK } from '../view/residents';
 
@@ -147,6 +147,15 @@ export interface Around extends Clutter {
   cons: readonly ConView[];
   items: readonly ItemView[];
 }
+const built = new WeakMap<readonly number[], readonly Building[]>();
+/** What the town has put up, with what has come up on the islands of regular customers: the rules have its walls as soon as the news of it is here, and it takes a moment longer to rise. */
+export function buildingsOf(m: Mirror): readonly Building[] {
+  const grown = m.town?.grown;
+  if (!grown?.length) return BUILDINGS;
+  let all = built.get(grown);
+  if (!all) built.set(grown, (all = [...BUILDINGS, ...grown.flatMap((i) => GROWTH[i] ?? [])]));
+  return all;
+}
 /** All there is of that within `r` metres of a place: looked up once, it answers for many parts there. */
 export function clutterAt(m: Mirror, nodes: readonly ResourceNode[], at: Vec, r: number): Around {
   const near = (p: { x: number; z: number }, own: number): boolean => Math.hypot(p.x - at.x, p.z - at.z) < r + own;
@@ -155,7 +164,7 @@ export function clutterAt(m: Mirror, nodes: readonly ResourceNode[], at: Vec, r:
       const body = c.bodies.get(g);
       return body && near(add(body.p, rotate(body.q, b.c)), b.r + 1);
     })),
-    buildings: BUILDINGS.filter((b) => b.half && near(b, Math.hypot(b.half[0], b.half[2]) + 1)),
+    buildings: buildingsOf(m).filter((b) => b.half && near(b, Math.hypot(b.half[0], b.half[2]) + 1)),
     crags: CRAGS.filter((c) => near(c, cragR(c) + 1)),
     nodes: nodes.filter((n) => near(n, 2)),
     items: [...m.items.values()].filter((i) => near(i.track.p, 1)),
@@ -164,7 +173,7 @@ export function clutterAt(m: Mirror, nodes: readonly ResourceNode[], at: Vec, r:
   };
 }
 /** What stands in the way of a new part, so the preview can say it before the rules do. */
-export const taken = (m: Mirror, nodes: readonly ResourceNode[], at: Vec, skipCon = 0): string | undefined => bumps({ cons: m.cons.values(), buildings: BUILDINGS, crags: CRAGS, nodes, items: m.items.values(), players: m.players.values(), you: m.you }, at, skipCon);
+export const taken = (m: Mirror, nodes: readonly ResourceNode[], at: Vec, skipCon = 0): string | undefined => bumps({ cons: m.cons.values(), buildings: buildingsOf(m), crags: CRAGS, nodes, items: m.items.values(), players: m.players.values(), you: m.you }, at, skipCon);
 export function bumps({ cons, buildings, crags, nodes, items, players, you }: Clutter, at: Vec, skipCon = 0): string | undefined {
   for (const c of cons) {
     if (c.id === skipCon) continue;
@@ -187,14 +196,14 @@ export function bumps({ cons, buildings, crags, nodes, items, players, you }: Cl
     if (!b.half) continue;
     const dx = at.x - b.x;
     const dz = at.z - b.z;
-    // Boxes that just touch are in each other's way for the rules, too.
+    // What just touches is in the way for the rules, too.
     if (Math.abs(at.y - b.y - b.half[1]) > b.half[1] + ROOM + 1e-3) continue;
     const cs = Math.cos(b.yaw);
     const sn = Math.sin(b.yaw);
     // Two boxes turned against each other: they are apart as soon as one side of either has the other one in front of it.
     const [c, n] = [Math.abs(cs), Math.abs(sn)];
     const wide = ROOM * (c + n);
-    if (b.round ? beside(dx, dz) < b.half[0] : Math.abs(dx * cs - dz * sn) < b.half[0] + wide && Math.abs(dx * sn + dz * cs) < b.half[2] + wide && Math.abs(dx) < ROOM + b.half[0] * c + b.half[2] * n && Math.abs(dz) < ROOM + b.half[0] * n + b.half[2] * c) return 'Vướng công trình của phố';
+    if (b.round ? beside(dx, dz) < b.half[0] + 1e-3 : Math.abs(dx * cs - dz * sn) < b.half[0] + wide && Math.abs(dx * sn + dz * cs) < b.half[2] + wide && Math.abs(dx) < ROOM + b.half[0] * c + b.half[2] * n && Math.abs(dz) < ROOM + b.half[0] * n + b.half[2] * c) return 'Vướng công trình của phố';
   }
   for (const c of crags) if (Math.hypot(...off(at, c.x, c.y, c.z)) < cragR(c)) return 'Vướng tảng đá';
   for (const n of nodes) {
@@ -325,7 +334,7 @@ export function pick(m: Mirror, terrain: Terrain, nodes: readonly ResourceNode[]
       const t = sphere(o, d, v3(p.x, p.y + 0.65, p.z), 0.55);
       if (t < Infinity) take({ t: 'person', d: t, at: addScaled(o, d, t), person: p });
     }
-    for (const b of BUILDINGS) {
+    for (const b of buildingsOf(m)) {
       if (!b.half || Math.abs(b.x - o.x) + Math.abs(b.z - o.z) > q.max + 6) continue;
       const cs = Math.cos(b.yaw);
       const sn = Math.sin(b.yaw);

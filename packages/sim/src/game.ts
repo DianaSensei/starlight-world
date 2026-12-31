@@ -1,5 +1,4 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
-import { freeHold } from './bed';
 import { greet, present, type Bond } from './bonds';
 import { cargoDef, weightOf } from './cargo';
 import { putAt, throwDir, throwSpeed } from './carry';
@@ -9,14 +8,13 @@ import { briefsFor, finishBrief, newTrek, RULES, stepBriefs, type Brief, type To
 import { stepReef } from './dive';
 import { stepFlames } from './flames';
 import { eat, liftLimit } from './food';
-import { hand } from './handling';
 import { takeHold } from './haul';
 import { mix } from './lab';
 import { lay, layRow, place, stamp, undo } from './building';
 import { checkOrders } from './goals';
 import { bagText, has, lack, MATS, priceOf, put, type Bag } from './materials';
 import { pays } from './shop';
-import { add, dist, makeRng, scale, v3, type Vec } from './math';
+import { dist, makeRng, scale, v3, type Vec } from './math';
 import { MAX_LEVEL, randomOrder, STORY, type OrderDef } from './orders';
 import { PAINTS, partDef, PARTS, type PartKind } from './parts';
 import { guarded, KEEPER, setLaw, setPal, type Deeds } from './deeds';
@@ -34,21 +32,24 @@ import { CRAGS, cragAt, cragR } from './crags';
 import { blownAt, feed, hear, settleHerd, stepCritters, type Dug, type Mind } from './critters';
 import { Townsfolk } from './residents';
 import { stepRaces, type Best, type Run } from './races';
+import { grow } from './growth';
+import { deal, setJob, stepRegulars, type Regulars } from './regulars';
 import { dropRope } from './rope';
 import { kiteOn, layRack, stepKiting, takeKite, takeLine } from './kiting';
 import { cast, stepAngling, strike, takeCast, takeRod, unhook } from './angling';
-import { gut, seize, stepStale, weigh, type Book } from './catch';
+import { seize, stepStale, weigh, type Book } from './catch';
 import { fixLength, foldRopes, grabRope, passRope, reel, stepRoping, tie, untie } from './roping';
 import { stepSights } from './sights';
 import { beat } from './drum';
 import { photo } from './snaps';
+import { press } from './press';
 import { stepRoll } from './roll';
 import { keep } from './strain';
 import { newWatch, stepLighthouse, type Lamp, type Watch } from './lighthouse';
 import { broodOf, newClutch, stepTurtles, type Brood, type Clutch } from './turtles';
 import { cheer, stepSalute } from './salute';
 import { scoopSnow, stepSnow, type Ball } from './snowball';
-import { stepBells, tollBy } from './tolls';
+import { stepBells } from './tolls';
 import { stepStar, type Star } from './star';
 import { heave, stepTug, takeTug } from './tug';
 import { IN_LION, layStands, lionOf, snapLion, springLion, stepLions, takeLion } from './lion';
@@ -59,7 +60,8 @@ import { layWreck, lifted, stepWreck, type Chest, type ChestSave } from './wreck
 import { ping, stepMates, visit } from './mates';
 import { loadGame, saveGame, type SaveData } from './save';
 import { findOf } from './journal';
-import { pack, shelve, stepTrade, stock, Trade, unpack } from './trade';
+import { pack, stepTrade, stock, Trade, unpack } from './trade';
+import { choose, stepWorks, Works } from './works';
 import { DT, World } from './world';
 
 export interface ActiveOrder {
@@ -98,6 +100,9 @@ export interface TownState {
   best: Record<string, Best>;
   hats: string[];
   bonds: Record<string, Bond>;
+  regulars: Regulars;
+  /** What stands on the islands of regular customers, by its number in `GROWTH`. */
+  grown: number[];
   /** Kinds of fish the town has caught, with the best of each. */
   book: Book;
   /** World time at which the music of the pole dance began. */
@@ -158,6 +163,10 @@ export class Game {
   /** How long goods have rested in their ring, s. */
   readonly settle = new Map<number, number>();
   readonly trade = new Trade();
+  readonly works = new Works();
+  /** Customers on other islands who want goods every day. */
+  regulars: Regulars = {};
+  readonly grown: number[] = [];
   /** Flames found, by number. */
   readonly flames = new Set<number>();
   readonly pearls = new Set<number>();
@@ -257,7 +266,7 @@ export class Game {
 
   state(): TownState {
     return {
-      xu: this.xu, level: this.level, bag: { ...this.bag }, done: [...this.done], found: [...this.found], taken: { ...this.taken }, sandbox: this.sandbox, wish: this.world.wish, deeds: { own: this.deeds.own, folk: this.deeds.folk.map((f) => ({ name: f.name, pals: [...f.pals] })) }, today: { day: this.today.day, best: { ...this.today.best } }, flames: [...this.flames], pearls: [...this.pearls], best: { ...this.best }, hats: [...this.hats], bonds: { ...this.bonds }, book: { ...this.book }, stats: { ...this.stats }, sap: this.world.sap?.at, carp: this.carp, dragon: this.dragon, gem: this.gem, answer: this.world.dragon?.answer, lamp: { ...this.lamp }, brood: broodOf(this.clutch),
+      xu: this.xu, level: this.level, bag: { ...this.bag }, done: [...this.done], found: [...this.found], taken: { ...this.taken }, sandbox: this.sandbox, wish: this.world.wish, deeds: { own: this.deeds.own, folk: this.deeds.folk.map((f) => ({ name: f.name, pals: [...f.pals] })) }, today: { day: this.today.day, best: { ...this.today.best } }, flames: [...this.flames], pearls: [...this.pearls], best: { ...this.best }, hats: [...this.hats], bonds: { ...this.bonds }, regulars: structuredClone(this.regulars), grown: [...this.grown], book: { ...this.book }, stats: { ...this.stats }, sap: this.world.sap?.at, carp: this.carp, dragon: this.dragon, gem: this.gem, answer: this.world.dragon?.answer, lamp: { ...this.lamp }, brood: broodOf(this.clutch),
       orders: this.active.map((a) => ({
         id: a.def.id, title: a.def.title, who: a.def.who, text: a.def.text, tip: a.def.tip, done: a.done, to: a.def.to, from: a.def.from, xu: a.def.xu, brief: a.def.brief, t0: a.trek?.t0, now: a.now, night: a.night, day: a.day, story: !!a.def.story, items: [...a.items],
         total: a.def.kind === 'deliver' ? a.def.cargo!.reduce((s, c) => s + c.n, 0) : a.def.goal!,
@@ -347,7 +356,7 @@ export class Game {
       case 'smear':
         return smear(this, pl, con, part, cmd.mat);
       case 'use':
-        if (con && m && part) return this.use(pl, con, part, m.posOf(part));
+        if (con && m && part) return press(this, pl, con, part, m.posOf(part));
         return;
       case 'pack': {
         const box = con && part?.kind === 'icebox' ? w.boxes.get(`${con.id}:${part.id}`) : undefined;
@@ -503,6 +512,12 @@ export class Game {
       }
       case 'mix':
         return mix(this, pl, con, part, cmd.mix, cmd.heat);
+      case 'deal':
+        return deal(this, cmd.place, cmd.on);
+      case 'job':
+        return setJob(this, pl, cmd.place, cmd.job, cmd.on);
+      case 'choose':
+        return choose(this, pl, con, part, cmd.mat);
       case 'eat':
         return eat(this, pl, cmd.mat);
       case 'stock':
@@ -600,83 +615,6 @@ export class Game {
     return bagText(lack(this.bag, cost));
   }
 
-  private use(pl: Player, con: Construct, part: Part, at: Vec): string | void {
-    const w = this.world;
-    if (!this.near(pl, at, 5)) return 'Xa quá, lại gần hơn.';
-    switch (part.kind) {
-      case 'seat':
-        if (pl.lift) {
-          const b = w.players.get(pl.lift)!;
-          if (!w.sit(b, con.id, part.id)) return 'Ghế này có người rồi.';
-          return this.note(b.id, 'info', `${pl.name} đặt bạn vào ghế. Bấm E để đứng dậy.`);
-        }
-        if (pl.by) return 'Đang bị nhấc. Bấm Space để nhảy xuống.';
-        if (!w.sit(pl, con.id, part.id)) return 'Ghế này có người rồi.';
-        if (!con.live) w.setLive(con, true);
-        return;
-      case 'lever':
-      case 'memory':
-        part.on = !part.on;
-        w.dirty.add(con.id);
-        w.emit({ t: 'click', at });
-        return;
-      case 'bell':
-        return tollBy(this, pl, con.id, part);
-      case 'clamp':
-        if (pl.carry && !con.wires.some((x) => x.b === part.id)) return hand(w, pl, con, part);
-        part.on = part.on === false;
-        w.dirty.add(con.id);
-        w.emit({ t: 'click', at });
-        return;
-      case 'generator':
-        if (!this.take({ charcoal: 1 })) return 'Kho hết than củi. Nung 3 gỗ trong lò để có 2 than.';
-        part.wh = (part.wh ?? 0) + 400;
-        w.dirty.add(con.id);
-        w.emit({ t: 'click', at });
-        return;
-      case 'rocket':
-        if (!part.used) return 'Tên lửa đã nạp sẵn, chờ tín hiệu.';
-        if (!this.take({ co2: 1 })) return 'Cần 1 bình CO₂. Trộn soda với giấm trong lò.';
-        part.used = false;
-        w.dirty.add(con.id);
-        w.emit({ t: 'click', at });
-        return;
-      case 'firework':
-        if (!part.used) return 'Pháo đã nạp sẵn, chờ tín hiệu.';
-        if (!this.take({ spark: 1 })) return 'Cần 1 bột pháo màu.';
-        part.used = false;
-        w.dirty.add(con.id);
-        w.emit({ t: 'click', at });
-        return;
-      case 'stove':
-      case 'table':
-        return gut(this, pl, at);
-      case 'stall': {
-        const it = pl.carry ? w.items.get(pl.carry) : undefined;
-        if (it?.load && !shelve(this, con, part, it)) return 'Quầy không đủ chỗ cho cả thùng.';
-        return;
-      }
-      case 'icebox': {
-        const inside = w.boxed(con.id, part.id);
-        if (pl.carry) {
-          const box = freeHold(con, part, (p) => !!w.boxed(con.id, p.id));
-          if (!box) return 'Thùng nào cũng có hàng rồi.';
-          const id = pl.carry;
-          w.letGo(pl);
-          w.fix(id, con.id, box.id, true);
-          w.emit({ t: 'click', at });
-          return;
-        }
-        if (!inside) return 'Thùng đang trống. Ôm hàng tới rồi bấm E để cất.';
-        w.unfix(inside.id);
-        w.itemBody(inside.id)?.setTranslation(add(at, v3(0, 0.75, 0)), true);
-        w.hold(pl, inside.id);
-        w.emit({ t: 'grab', at });
-        return;
-      }
-    }
-  }
-
   // ------------------------------------------------------------------ orders
 
   private accept(id: string): string | void {
@@ -745,6 +683,8 @@ export class Game {
     if (this.world.tick % 3 === 1) stepKiting(this, DT * 3);
     if (this.world.tick % 3 === 0) stepAngling(this, DT * 3);
     if (this.world.tick % 15 === 0) checkOrders(this, 0.25);
+    if (this.world.tick % 15 === 5) stepRegulars(this, 0.25);
+    if (this.world.tick % 120 === 9) grow(this);
     if (this.world.tick % 6 === 1) stepBriefs(this);
     if (this.world.tick % 2 === 0) stepRaces(this);
     if (this.world.tick % 4 === 1) stepFlames(this);
@@ -754,6 +694,7 @@ export class Game {
     if (this.world.tick % 30 === 9) stepDust(this.world, 0.5);
     if (this.world.tick % 30 === 13) stepElements(this, 0.5);
     if (this.world.tick % 30 === 19) stepTrade(this, 0.5);
+    if (this.world.tick % 30 === 21) stepWorks(this, 0.5);
     if (this.world.tick % 30 === 23) stepMates(this, 0.5);
     if (this.world.tick % 30 === 25) stepStale(this, 0.5);
     if (this.world.tick % 30 === 27) stepLighthouse(this, 0.5);

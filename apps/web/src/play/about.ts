@@ -1,5 +1,5 @@
 import type { ConView, Mirror } from '@starlight/net';
-import { cargoDef, isPlank, kgOf, MATS, partDef, type CargoKind, type Command, type MatId, type Part } from '@starlight/sim';
+import { cargoDef, heatById, isPlank, kgOf, MATS, partDef, react, type CargoKind, type Command, type MatId, type Part } from '@starlight/sim';
 import { partPose } from '../view/machines';
 import { sitter } from './friends';
 import type { Tip } from './tool';
@@ -42,13 +42,19 @@ export function aboutMachine(m: Mirror, c: ConView, p: Part, stressOn: number): 
     if (inside && driver && (beaten || !still(m, c))) lines.push('Hàng cứ để yên trong thùng');
     else if (inside) use('Lấy hàng ra');
     keys.push(['1', 'Bỏ gói tự nóng'], ['2', 'Bỏ gói siêu lạnh']);
-  } else if (p.kind === 'furnace') keys.push(['E', 'Trộn nguyên liệu']);
-  else if (p.kind === 'stove') keys.push(['E', 'Nấu ăn']);
+  } else if (p.kind === 'furnace' || p.kind === 'stove') {
+    keys.push(['E', p.kind === 'stove' ? 'Nấu ăn' : 'Trộn nguyên liệu']);
+    const made = p.job && react(p.job.mix, heatById(p.job.heat)!).hit;
+    if (made && c.wires.some((x) => x.b === p.id)) lines.push(`Có tín hiệu thì làm tiếp ${made.name.toLowerCase()}`);
+  }
   else if (p.kind === 'stall') {
     const inside = Object.keys(p.stock ?? {}) as MatId[];
     lines.push(inside.length ? inside.map((k) => `${MATS[k].name} ${p.stock![k]}`).join(', ') : 'Chưa bày gì');
     if (p.earned) lines.push(`Đã thu ${p.earned} Xu`);
     keys.push(['E', 'Xem quầy']);
+  } else if (p.kind === 'packer') {
+    lines.push(p.good ? `Đang đóng thùng ${MATS[p.good].name.toLowerCase()}` : 'Chưa chọn món để đóng');
+    keys.push(['E', 'Chọn món']);
   }
   else if ((p.kind === 'rocket' || p.kind === 'firework') && p.used) use('Nạp lại');
   else if (p.kind === 'pulley' || p.kind === 'winch') {
@@ -56,7 +62,7 @@ export function aboutMachine(m: Mirror, c: ConView, p: Part, stressOn: number): 
     if (!roped) lines.push(p.kind === 'pulley' ? 'Lấy dây thừng (U) buộc vào hàng, rồi bấm vào đây để luồn dây qua' : 'Lấy dây thừng (U) buộc vào đây, đầu kia buộc vào hàng');
   } else if (p.kind === 'battery' || p.kind === 'saltcell') lines.push(`Cả máy còn ${Math.round(c.stored)} Wh`);
   // Any other part of a vehicle leads to its seat, which is often boxed in by batteries and fans.
-  if (!cmd && !sits && p.kind !== 'furnace' && p.kind !== 'stove' && p.kind !== 'stall' && !c.anchored) {
+  if (!cmd && !sits && p.kind !== 'furnace' && p.kind !== 'stove' && p.kind !== 'stall' && p.kind !== 'packer' && !c.anchored) {
     if (driver) lines.push(`${driver.name} đang lái`);
     else if (wheel) {
       keys.push(['E', 'Lên ghế lái']);

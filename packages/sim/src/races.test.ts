@@ -102,7 +102,7 @@ test('a second run pays only for a better medal, and leaving the town ends the r
   expect(g.runs.size).toBe(0);
 }, 30000);
 
-test('a race does not start while goods of an order are on the way', async () => {
+test('a race does not start for somebody who brings goods, nor when they put them down in the ring', async () => {
   await makeWorld();
   const g = new Game(RAPIER);
   g.done.push('first');
@@ -110,16 +110,28 @@ test('a race does not start while goods of an order are on the way', async () =>
   expect(g.command(1, { c: 'accept', id: 'bridge' })).toBeUndefined();
   const id = g.active[0].items[0];
   const [ring] = RACES[0].rings;
-  const pass = (): number => {
-    p.body.setTranslation(v3(ring.x, ring.y + 0.4, ring.z), true);
-    g.tick();
+  const pass = (x = ring.x): number => {
+    for (let i = 0; i < 8; i++) {
+      p.body.setTranslation(v3(x, ring.y + 0.4, ring.z), true);
+      g.world.itemBody(p.carry)?.setTranslation(v3(x, ring.y + 1.5, ring.z), true);
+      g.tick();
+    }
     return g.runs.size;
   };
-  p.carry = id;
-  g.world.items.get(id)!.held = 1;
+  g.world.hold(p, id);
   expect(pass()).toBe(0);
-  p.carry = 0;
-  g.world.items.get(id)!.held = 0;
+  expect(p.carry).toBe(id);
+  g.world.letGo(p);
+  expect(pass()).toBe(0);
+  // A crate for a customer is work as well.
+  expect(pass(ring.x + 20)).toBe(0);
+  const crate = g.world.spawnItem('pack', v3(ring.x, ring.y + 1, ring.z));
+  crate.load = { mat: 'riceball', n: 10 };
+  g.world.hold(p, crate.id);
+  expect(pass()).toBe(0);
+  g.world.removeItem(crate.id);
+  expect(pass(ring.x + 20)).toBe(0);
+  // Who comes back with empty hands races.
   expect(pass()).toBe(1);
 });
 

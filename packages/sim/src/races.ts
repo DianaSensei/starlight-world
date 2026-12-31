@@ -89,17 +89,26 @@ export function stepRaces(g: Game): void {
       }
     }
     RACES.forEach((race, i) => {
-      if ((run?.race === i && run.next === 1) || !inside(race.rings[0], race.r) || laden(g, p, at)) return;
+      if (!inside(race.rings[0], race.r)) {
+        if (passes.get(p) === i) passes.delete(p);
+        return;
+      }
+      if (laden(g, p, at)) passes.set(p, i);
+      // Whoever has just put the goods down in the ring did not come to race either: only after they have been out of it.
+      if ((run?.race === i && run.next === 1) || passes.get(p) === i) return;
       g.runs.set(p.id, { race: i, next: 1, t0: w.time });
       w.emit({ t: 'ring', at: race.rings[0], who: p.id, k: 1 });
     });
   }
 }
-/** On the way with goods somebody waits for: that is work, so the rings let it pass. */
+/** The first ring that a bean came into with goods, as long as it stays in there. */
+const passes = new WeakMap<Player, number>();
+/** On the way with goods somebody waits for, or a crate for sale: that is work, so the rings let it pass. */
 function laden(g: Game, p: Player, at: Vec): boolean {
-  const ids = g.active.flatMap((a) => a.items);
+  const { items } = g.world;
+  const ids = [...g.active.flatMap((a) => a.items).filter((id) => items.has(id)), ...[...items.values()].filter((i) => i.load).map((i) => i.id)];
   if (p.carry && ids.includes(p.carry)) return true;
-  return !!p.seat && ids.some((id) => g.world.items.has(id) && dist(g.world.itemPos(id), at) < 5);
+  return !!p.seat && ids.some((id) => dist(g.world.itemPos(id), at) < 5);
 }
 function finish(g: Game, id: number, name: string, race: Race, t: number): void {
   const best = g.best[race.id];
