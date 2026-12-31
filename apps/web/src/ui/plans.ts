@@ -1,16 +1,25 @@
 import {
   bagText, blueprintCost, blueprintLevel, checkBlueprint, decodeBlueprint, encodeBlueprint, has, lack, MATS, plansFor, PRESETS, presetPlan, toBlueprint,
-  type Blueprint, type Construct, type MatId, type PresetId,
+  type Blueprint, type Construct, type MatId, type PresetId, type TownState,
 } from '@starlight/sim';
 import { loadPlans, savePlans } from '../play/store';
 import { copy, el, fill, icon } from './dom';
-import { buyRest, frame, type PanelHost } from './panels';
+import { buyRest, frame } from './frame';
+import type { PanelHost } from './panels';
+import { inHand } from './thumbs';
 
 const READY = (Object.keys(PRESETS) as PresetId[]).map((id) => ({ id, text: PRESETS[id].text, plan: presetPlan(id) }));
 const size = (b: Blueprint): string => ` ${b.parts.length} linh kiện${b.ropes ? `, ${b.ropes.length} dây` : ''}`;
 let tab: 'ready' | 'mine' = 'ready';
-/** Orders whose drawing it has opened on. */
+/** Orders, and customers who are to be served by machines alone, whose drawing it has opened on. */
 const shown = new Set<string>();
+/** The drawings that suit what is asked for now, the first one first, each with what it is for. */
+function suited(t: TownState): Map<PresetId, string> {
+  const all = new Map<PresetId, string>();
+  if (Object.values(t.regulars).some((r) => r.on && r.auto)) for (const id of ['works', 'ferry'] as const) all.set(id, 'Để máy tự chở');
+  for (const o of t.orders) for (const id of plansFor(o)) if (!all.has(id)) all.set(id, `Hợp đơn ${o.title}`);
+  return all;
+}
 
 /** Ready-made drawings and those of the player, each with a picture of the machine. */
 export function plansPanel(h: PanelHost): HTMLElement {
@@ -18,10 +27,11 @@ export function plansPanel(h: PanelHost): HTMLElement {
   const tabs = el('div.tabs');
   const aimed = h.aimed();
   // Whoever looks at nothing of their own wants a drawing, and a new order has one that suits it. After that they know the way.
-  const news = h.m.town!.orders.filter((o) => !shown.has(o.id) && plansFor(o).length);
+  const { orders, regulars } = h.m.town!;
+  const news = [...orders.filter((o) => plansFor(o).length).map((o) => o.id), ...Object.keys(regulars).filter((k) => regulars[k].auto).map((k) => `auto ${k}`)].filter((k) => !shown.has(k));
   if (!aimed && news.length) {
     tab = 'ready';
-    for (const o of news) shown.add(o.id);
+    for (const k of news) shown.add(k);
   }
   /** The machine looked at, with the ropes that belong to it. */
   const drawn = (as: string): Blueprint => toBlueprint(aimed as unknown as Construct, as, [...h.m.ropes.values()].map((r) => ({ ...r, via: r.via?.map(([c, id, s]) => ({ c, id, s })) })));
@@ -39,15 +49,14 @@ export function plansPanel(h: PanelHost): HTMLElement {
     const locked = !t.sandbox && lvl > t.level;
     const short = t.sandbox ? {} : lack(t.bag, cost);
     const kinds = Object.keys(short) as MatId[];
-    return el(`div.card.plan${locked ? '.off' : ''}${fits ? '.fits' : ''}`, el('div.shot', h.picture(b), fits && el('span.rule', `Hợp đơn ${fits}`), locked && el('span.lock', `Mở ở phố cấp ${lvl}`), extra.length > 0 && el('div.tools', ...extra)),
-      el('h3', b.name, el('span.soft.num', size(b))), text && el('p.soft', text),
+    return el(`div.card.plan${locked ? '.off' : ''}${fits ? '.fits' : ''}`, el('div.shot', h.picture(b), fits && el('span.rule', fits), locked && el('span.lock', `Mở ở phố cấp ${lvl}`), extra.length > 0 && el('div.tools', ...extra)),
+      el('h3', b.name, el('span.soft.num', size(b))), text && el('p.soft', inHand(h.touch, text)),
       el('div.foot', !locked && (kinds.length ? el('div.kinds', { title: bagText(cost) }, 'Thiếu', ...kinds.map((k) => el('span', { title: MATS[k].name }, icon(`m_${k}`, 'mini'), `${short[k]}`))) : el('div.ready', { title: bagText(cost) }, 'Đủ nguyên liệu'))),
       el('div.foot', el('div', !locked && buyRest(h, cost)), el('button.go', { disabled: locked, onclick: () => { if (!t.sandbox && !has(t.bag, cost)) h.toast('info', h.touch ? 'Chưa đủ nguyên liệu, chạm Mua đủ là có.' : 'Chưa đủ nguyên liệu, bấm M để mua phần còn thiếu.'); h.pickPlan(b); h.close(); } }, 'Dựng')));
   };
   const ready = (): Node[] => {
     const t = h.m.town!;
-    const fits = new Map<PresetId, string>();
-    for (const o of t.orders) for (const id of plansFor(o)) if (!fits.has(id)) fits.set(id, o.title);
+    const fits = suited(t);
     const rank = (x: (typeof READY)[number]): number => (fits.has(x.id) ? [...fits.keys()].indexOf(x.id) : t.sandbox || blueprintLevel(x.plan) <= t.level ? 90 : 99);
     return [...READY].sort((a, b) => rank(a) - rank(b)).map((x) => card(x.plan, x.text, [], fits.get(x.id)));
   };

@@ -12,7 +12,7 @@ import { ZONES } from './town';
 
 const bring = (g: Game, place: string, mat: MatId, n = 1): void => {
   const z = ZONES[place];
-  for (let i = 0; i < n; i++) g.world.spawnItem('pack', v3(z.x + (i - (n - 1) / 2) * 0.6, z.y + 0.6, z.z)).load = { mat, n: 10 };
+  for (let i = 0; i < n; i++) g.world.spawnItem('pack', v3(z.x + (i - (n - 1) / 2) * 0.6, z.y + 0.6, z.z)).load = { mat, n: 10, moved: 1 };
 };
 const lying = (g: Game): number => [...g.world.items.values()].filter((i) => i.load).length;
 const nextDay = (g: Game): void => {
@@ -130,4 +130,39 @@ test('several share the work: each half has one bean, and the crates tell who di
   expect(g.regulars.hill.jobs).toEqual({ make: 2, bring: 2 });
   job(2, 'make', false);
   expect(g.regulars.hill.jobs!.make).toBeUndefined();
+});
+
+test('goods that nobody has carried are a find, and the signs that led there are done with', async () => {
+  const g = await start();
+  g.notes = [];
+  g.command(1, { c: 'auto', place: 'village', on: true });
+  expect(g.notes[0].text).toBe('Chưa nhận mối này.');
+  for (const place of ['village', 'hill']) {
+    g.command(1, { c: 'deal', place, on: true });
+    g.command(1, { c: 'auto', place, on: true });
+  }
+  // One at a time.
+  expect([g.regulars.village.auto, g.regulars.hill.auto]).toEqual([undefined, true]);
+  g.command(1, { c: 'auto', place: 'hill', on: false });
+  expect(g.regulars.hill.auto).toBeUndefined();
+  g.command(1, { c: 'auto', place: 'village', on: true });
+  bring(g, 'village', 'riceball');
+  wait(g, 3);
+  expect(g.regulars.village).toMatchObject({ got: 1, auto: true });
+  expect(g.found).not.toContain('auto');
+  nextDay(g);
+  bring(g, 'village', 'riceball');
+  for (const i of g.world.items.values()) delete i.load?.moved;
+  g.notes = [];
+  wait(g, 3);
+  expect(g.found).toContain('auto');
+  expect(g.regulars.village.auto).toBeUndefined();
+  expect(g.notes.some((n) => /tự tới tay Ông Năm/.test(n.text))).toBe(true);
+  // After that it is nothing new, unless somebody has asked to be led to the next customer.
+  g.regulars.village.days = 0;
+  nextDay(g);
+  g.world.spawnItem('pack', v3(ZONES.village.x, ZONES.village.y + 0.6, ZONES.village.z)).load = { mat: 'icetea', n: 10 };
+  g.notes = [];
+  wait(g, 3);
+  expect(g.notes.some((n) => /tự tới tay/.test(n.text))).toBe(false);
 });

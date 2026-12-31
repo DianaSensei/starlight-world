@@ -3,7 +3,7 @@ import { defaultPaint, hourAt, LANES, MAP, MAP_D, MAP_W, MATS, PAINTS, rotate, s
 import { partPose } from '../view/machines';
 import { el, fill, icon, show } from './dom';
 import { farOf, legible, marksOf, onChart, turnOf, whereabouts, type Flag, type Mark, type MarkKind } from './marks';
-import { frame } from './panels';
+import { frame } from './frame';
 
 export interface ChartHost {
   readonly touch: boolean;

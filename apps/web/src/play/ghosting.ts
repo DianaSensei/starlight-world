@@ -1,15 +1,15 @@
 import type { Mirror } from '@starlight/net';
 import { DEPOTS, dist, laneOf, SHY, v3, ZONES, type Part, type Terrain, type Vec } from '@starlight/sim';
 import { partPose } from '../view/machines';
-import { HIGH, signAt, take, type Aid, type Asked } from './bridge';
+import { signAt, type Aid, type Asked } from './bridge';
 import { GRIPS, Carting, mouths, type Cart, type Hold } from './carting';
+import { flagsOf, type Flag } from './flags';
 import { friends, sitter } from './friends';
+import { flagIn, flat, planting, tune } from './planting';
 import { landward, Soar } from './soar';
 import { homeward, onward, swims, type Trip } from './trips';
 
 const RING = ZONES.frost;
-/** A flag this near to the middle of the ring brings the machine down inside it, m. */
-const FLAGGED = 1.3;
 /** Whoever is on foot this near to the ring is on the frozen island, m: the cove where boats land is on its far side. */
 const ISLE = 62;
 /** On the island, but out of the way: from there one sees it come down. */
@@ -20,7 +20,6 @@ const OFF = 6;
 const LASTS = 60;
 /** Whoever sits in a machine that has landed is no higher above the ground, m. */
 const DOWN = 1.9;
-const flat = (a: Vec, b: Vec): number => Math.hypot(a.x - b.x, a.z - b.z);
 const flies = (parts: readonly Part[]): boolean => ['fan', 'gyro'].every((k) => parts.some((p) => p.kind === k));
 
 /** Beside the ring, not in it: that has to stay free. */
@@ -40,10 +39,6 @@ const POST: Trip = {
 /** The same way by boat, for whoever would rather sail. */
 const LANE = { road: laneOf('frost').road, past: 11, afloat: true, yard: v3(52.2, 0, 49.2), stock: DEPOTS.market };
 
-interface Flag {
-  at: Vec;
-  cfg: number;
-}
 /** The order that nobody goes along with: a flag where it is to arrive, and a machine that finds its way there alone. */
 export class Ghosting {
   private readonly out: Carting;
@@ -61,12 +56,12 @@ export class Ghosting {
   next(m: Mirror, goods: readonly number[], time: number, asked: Asked, hold: Hold): Aid | null {
     const { me } = asked;
     if (!me) return null;
-    const flags = this.flags(m);
-    const flag = flags.find((f) => flat(f.at, RING) < FLAGGED);
+    const flags = flagsOf(m);
+    const flag = flagIn(flags, RING);
     const isle = flat(me, RING) < ISLE && me.y > 1;
     const up = !!hold.ride && this.air(me) > DOWN;
     if (!flag) {
-      if (isle && !up) return this.plant(m, me, asked, hold, flags);
+      if (isle && !up) return planting(m, RING, flags, asked, hold);
       // One of two is enough for the flag: the other one gets the machine ready.
       const friend = friends(m).some((p) => flat(p.track.p, RING) < ISLE) || this.flown(m);
       if (!friend || hold.ride) return this.travel(m, time, asked, hold, true);
@@ -93,17 +88,6 @@ export class Ghosting {
       const p = m.items.get(id)?.track.p;
       return p && (this.air(p) > OFF || flat(p, RING) < RING.r + 1);
     });
-  }
-  private flags(m: Mirror): Flag[] {
-    return [...m.cons.values()].flatMap((c) => c.parts.filter((p) => p.kind === 'beacon').map((p) => ({ at: partPose(c, p).p, cfg: p.cfg })));
-  }
-  private plant(m: Mirror, me: Vec, asked: Asked, hold: Hold, flags: readonly Flag[]): Aid {
-    if (hold.ride) return { line: ['Hạ xong rồi. Bấm ', ['E'], ' xuống máy, đi bộ tới vòng sáng cắm cờ hiệu.'] };
-    const sign = signAt('Cắm cờ hiệu ở đây', RING.x, RING.y + HIGH, RING.z);
-    const off = flags.some((f) => flat(f.at, RING) < RING.r + 3) ? 'Cờ hiệu cắm lệch rồi, máy sẽ đáp ra ngoài. ' : '';
-    if (flat(me, RING) > 9) return { sign, line: [off || 'Máy sẽ tự bay tới chỗ có cờ hiệu. ', 'Đi tới vòng sáng, chỗ có nhãn vàng.'] };
-    const short = m.town && !m.town.sandbox && !(m.town.bag.chip && m.town.bag.bamboo) ? [' Thiếu gì thì bấm ', ['M'], ' mua.'] as Aid['line'] : [];
-    return { sign, foot: { ...v3(RING.x, RING.y, RING.z), part: 'beacon' }, line: [off, ...take(asked, 'beacon'), 'Nhìn xuống giữa vòng sáng rồi ', asked.touch ? 'chạm Đặt.' : 'bấm chuột trái.', ...short] };
   }
 
   /** Out to the frozen island, or back from there. */
@@ -138,11 +122,11 @@ export class Ghosting {
     if (!held) return this.load(m, goods, got, mouth, asked);
     if (!flag) return { line: ['Máy có hàng rồi. Đợi bạn trong phố cắm xong cờ hiệu ở Đảo Băng.'] };
     const { cfg } = got.seat!;
-    const tune = (asked.touch ? ['chạm nút Kênh'] : ['bấm ', ['G']]) as Aid['line'];
-    if (cfg !== flag.cfg) return { sign: here('Đổi kênh ở đây', pilot), line: [`Cờ hiệu ở kênh ${flag.cfg}, máy đang nghe kênh ${cfg}. Nhìn vào bộ lái tự động, `, ...tune, ` cho tới kênh ${flag.cfg}.`] };
+    const turn = tune(asked.touch);
+    if (cfg !== flag.cfg) return { sign: here('Đổi kênh ở đây', pilot), knob: { con: con.id, part: got.seat!.id }, line: [`Cờ hiệu ở kênh ${flag.cfg}, máy đang nghe kênh ${cfg}. Nhìn vào bộ lái tự động, `, ...turn, ` cho tới kênh ${flag.cfg}.`] };
     // It takes the nearest one that it hears.
     const wrong = flags.filter((f) => f.cfg === cfg && f !== flag && flat(f.at, RING) > RING.r).find((f) => dist(f.at, pilot) < dist(flag.at, pilot));
-    if (wrong) return { sign: here('Cờ này gần hơn', wrong.at), line: ['Máy bay tới cờ hiệu gần nhất cùng kênh, là lá này. Tháo nó ra, hoặc nhìn vào nó rồi ', ...tune, ' cho sang kênh khác.'] };
+    if (wrong) return { sign: here('Cờ này gần hơn', wrong.at), line: ['Máy bay tới cờ hiệu gần nhất cùng kênh, là lá này. Tháo nó ra, hoặc nhìn vào nó rồi ', ...turn, ' cho sang kênh khác.'] };
     if (!con.live) return { sign: here('Cho máy bay', pilot), line: ['Đủ cả rồi. Nhìn vào máy, ', ...(asked.touch ? ['chạm Thả cho chạy'] : ['bấm ', ['F']]) as Aid['line'], ' là nó tự bay.'] };
     const near = friends(m).find((p) => flat(p.track.p, RING) < SHY);
     if (near) return { line: [`${near.name} đang đứng gần vòng sáng ở Đảo Băng. Phải cách ${SHY} m thì khách mới nhận.`] };

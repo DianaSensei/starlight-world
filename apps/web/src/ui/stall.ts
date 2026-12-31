@@ -1,7 +1,8 @@
 import { airTemp, hourAt, marketAt, MARKETS, MAT_IDS, MATS, PACK, partDef, PLACE_NAMES, priceAt, sells, STALL_ROOM, wanted, type MatId, type TownState } from '@starlight/sim';
 import { partPose } from '../view/machines';
 import { el, fill, num } from './dom';
-import { frame, type PanelHost } from './panels';
+import { frame } from './frame';
+import type { PanelHost } from './panels';
 
 const mood = (w: number): [string, string] => (w >= 1.1 ? ['hot', 'Đang rất cần'] : w >= 0.45 ? ['ok', 'Có người mua'] : ['cold', 'Ít ai mua']);
 

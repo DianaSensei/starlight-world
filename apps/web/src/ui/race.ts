@@ -43,10 +43,11 @@ export class RaceBox {
   }
 }
 /** The race this bean is in, or else the brief of the day whose goods left the depot last. */
-function clock(m: Mirror): { name: string; count: string; t: number; times: readonly number[]; last: string } | null {
+export function clock(m: Mirror): { name: string; count: string; t: number; times: readonly number[]; last: string } | null {
   const { run } = m;
   // Somebody at work may only have come through the first ring on their way.
-  if (run && (run.next > 1 || !m.town?.orders.length)) {
+  const work = !!m.town && (m.town.orders.length > 0 || Object.values(m.town.regulars).some((r) => r.on));
+  if (run && (run.next > 1 || !work)) {
     const race = RACES[run.race];
     // The clock starts when the bean leaves the first ring.
     return { name: race.name, count: `${run.next}/${race.rings.length}`, t: run.next <= 1 && m.shown - run.t0 < 0.15 ? 0 : Math.max(0, m.shown - run.t0), times: race.times, last: 'Cứ về đích đã' };

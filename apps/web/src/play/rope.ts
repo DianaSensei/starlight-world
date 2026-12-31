@@ -1,7 +1,8 @@
 import type { Mirror, PlayerView, RopeRow } from '@starlight/net';
-import { add, bagText, cargoDef, dist, dot, gripAt, has, isCritter, isFish, len, LIFT_LIMIT, LIFT_STRONG, meets, mouthOf, partDef, qConj, ROPE_BREAK, ROPE_COST, ROPE_MAX, ROPE_THROW, rotate, sameEnd, scale, sizeOf, sub, v3, type CargoKind, type Command, type End, type Terrain, type Vec } from '@starlight/sim';
+import { add, bagText, cargoDef, dist, dot, gripAt, has, isCritter, isFish, len, meets, mouthOf, partDef, qConj, ROPE_BREAK, ROPE_COST, ROPE_MAX, ROPE_THROW, rotate, sameEnd, scale, sizeOf, sub, v3, type CargoKind, type Command, type End, type Terrain, type Vec } from '@starlight/sim';
 import { partPose } from '../view/machines';
 import { endPoint, viaPoint, type RopeSpot, type RopeView } from '../view/ropes';
+import { lifts } from './arms';
 import type { Tip } from './tool';
 import { pick, type Hit } from './pick';
 import { handy, markOf, seatOf } from './reach';
@@ -106,7 +107,7 @@ function firm(m: Mirror, e: End): boolean {
   return e.k === 'still' || (!!c && (!c.live || c.parts.some((p) => p.kind === 'foundation')));
 }
 /** More than this is too much for the arms of one bean, kg. */
-const armful = (m: Mirror): number => (m.me.fx.some(([k]) => k === 'strong') ? LIFT_STRONG : LIFT_LIMIT) * 1.3;
+const armful = (m: Mirror): number => lifts(m) * 1.3;
 const strain = (r: RopeRow): string | undefined => (r.load ? `Dây đang chịu ${r.load} kg, đứt ở ${Math.round(ROPE_BREAK / 9.81 / 10) * 10} kg.` : undefined);
 
 /** From here a rope goes on to its loose end: its last pulley, or its first end. How far along it that is, too. */
