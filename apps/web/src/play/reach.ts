@@ -127,7 +127,9 @@ export class Reach {
     // Its goods are where they belong: whoever looks over them, or over the box they are in, at the seat means the seat.
     const { board } = this;
     const lies = (h?: Hit | null): boolean => !!board && ((h?.t === 'item' && board.load.has(h.id)) || (h?.t === 'part' && h.part.kind === 'icebox' && h.con.id === board.con));
-    if (want === 'use' && (lies(direct) || lies(list[0]?.hit))) {
+    // Its clamp or its switches only bar the way to it for whoever has the reticle right on them.
+    const bars = (h?: Hit): boolean => sure < 2 && h?.t === 'part' && h.con.id === board?.con;
+    if (want === 'use' && (lies(direct) || lies(list[0]?.hit) || bars(list[0]?.hit))) {
       const seat = list.find((n) => n.hit.t === 'part' && n.hit.con.id === board!.con && n.hit.part.kind === 'seat')?.hit ?? this.side;
       if (seat) return this.keep(seat);
     }

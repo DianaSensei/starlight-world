@@ -123,7 +123,7 @@ export class Ghosting {
     const { con, p, seat } = got;
     if (hold.ride === con) return (out ? this.there : this.home).next(p, this.air(p), time, asked.touch, tea, '');
     const at = partPose(con, seat!).p;
-    return { sign: signAt('Lên lái', at.x, at.y + 1.3, at.z), line: [...(hold.ride ? ['Bấm ', ['E'], ' xuống máy này. '] as Aid['line'] : []), ...(tea.length ? tea : [why]), 'Tới ghế lái máy bay bấm ', ['E'], '.'] };
+    return { sign: signAt('Lên lái', at.x, at.y + 1.3, at.z), board: { con: con.id, load: new Set() }, line: [...(hold.ride ? ['Bấm ', ['E'], ' xuống máy này. '] as Aid['line'] : []), ...(tea.length ? tea : [why]), 'Tới ghế lái máy bay bấm ', ['E'], '.'] };
   }
 
   /** The machine that goes alone: its goods, its channel, and off. */

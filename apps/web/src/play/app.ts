@@ -503,7 +503,8 @@ export class App {
       else h.setTool({ t: 'part', kind: k });
       return;
     }
-    if (code !== 'KeyM' || !h.tip?.short) this.hud.learned(code);
+    const buys = code === 'KeyM' ? h.buys(this.time) : null;
+    if (!buys) this.hud.learned(code);
     this.hud.did(`${e.shiftKey ? 'Shift ' : ''}${code.replace('Key', '')}`, this.offers);
     switch (code) {
       case 'KeyQ': return this.open('parts');
@@ -530,8 +531,10 @@ export class App {
         h.setTool({ t: 'none' });
         return this.rod.toggle();
       case 'KeyU': return h.setTool(h.tool.t === 'rope' || this.roped ? { t: 'none' } : { t: 'rope' });
+      case 'Chart': return this.open('chart');
       case 'KeyM':
-        return h.tip?.short ? this.cmd({ c: 'shop', goods: h.tip.short }) : this.open('chart');
+        if (buys === 'dear') return this.hud.note({ kind: 'bad', text: 'Chưa đủ Xu để mua hết.' });
+        return !buys ? this.open('chart') : buys === 'late' ? undefined : this.cmd({ c: 'shop', goods: buys });
       case 'KeyN': return this.lastFood ? this.eat(this.lastFood) : this.hud.note({ kind: 'info', text: 'Mở túi (Tab) để ăn hoặc uống một món trước đã.' });
       case 'KeyZ': return this.cmd({ c: 'undo' });
       case 'KeyG': {

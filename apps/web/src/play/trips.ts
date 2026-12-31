@@ -83,7 +83,7 @@ export const TRIPS: readonly Trip[] = [
   {
     order: 'eggs', plan: 'drone', name: 'Máy bay 8 quạt', short: 'máy bay', needs: 'tám quạt đẩy quay lên trời, con quay, ghế lái, pin và thùng giữ nhiệt',
     could: (parts) => some(parts, 'fan') && some(parts, 'gyro') && some(parts, 'icebox'), afloat: false, holds: 'box', piece: 'giỏ trứng', keeps: 'cho khỏi văng, khỏi vỡ',
-    yard: v3(24, 24, -57), spare: v3(17, 24, -60), stock: DEPOTS.hill, road: [], rows: 0, past: 0,
+    yard: v3(26.75, 24, -60.75), spare: v3(17, 24, -60), stock: DEPOTS.hill, road: [], rows: 0, past: 0,
     drive: '', arrive: 'Đáp trong vòng sáng rồi. Buông tay, sư thầy tự dỡ trứng xuống.', aloft: skyward(ZONES.sky, SKY),
   },
 ];

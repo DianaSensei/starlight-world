@@ -337,7 +337,7 @@ export class Carting {
     if (!left && this.held.size) return { line: [friends(m).some((p) => goods.includes(p.carry)) ? `Bạn trong phố đang mang ${piece} tới ${short}.` : `Đợi ${piece} nằm yên đã.`] };
     if (!left) return { line: [`${piece === 'thùng' ? 'Thùng hàng' : 'Hàng'} rơi mất rồi. Bấm `, ['J'], ' mở sổ đơn để xin lại hàng.'] };
     const back = homeward(trip, cart.p);
-    return hold.ride ? { sign: signAt(back.end ? 'Bãi hàng' : 'Đi tới đây', back.to.x, Math.max(back.to.y, this.terrain.ground(back.to.x, 60, back.to.z)) + 1.6, back.to.z), line: [`Còn ${left} ${piece} ở bãi. Lái ${short} lại gần rồi xếp hàng lên.`] } : { sign: board, line: [`Còn ${left} ${piece} ở bãi. Tới ghế lái bấm `, ['E'], `, lái ${short} lại gần hàng.`] };
+    return hold.ride ? { sign: signAt(back.end ? 'Bãi hàng' : 'Đi tới đây', back.to.x, Math.max(back.to.y, this.terrain.ground(back.to.x, 60, back.to.z)) + 1.6, back.to.z), line: [`Còn ${left} ${piece} ở bãi. Lái ${short} lại gần rồi xếp hàng lên.`] } : { sign: board, board: { con: cart.con.id, load: cart.load }, line: [`Còn ${left} ${piece} ở bãi. Tới ghế lái bấm `, ['E'], `, lái ${short} lại gần hàng.`] };
   }
   /** A truck with clamps: nobody lifts a thing, its driver rolls up to the goods until they have hold of them. */
   private bite(m: Mirror, cart: Cart, goods: readonly number[], hold: Hold): Aid {

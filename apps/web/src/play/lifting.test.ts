@@ -1,8 +1,11 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { MAT_IDS, presetPlan, type PresetId } from '@starlight/sim';
+import { MAT_IDS, norm, presetPlan, sub, v3, type PresetId } from '@starlight/sim';
 import { beforeAll, expect, test } from 'vitest';
+import { partPose } from '../view/machines';
 import { town, words } from './follower';
 import { Lifting } from './lifting';
+import { pick } from './pick';
+import { Reach } from './reach';
 
 beforeAll(() => RAPIER.init());
 
@@ -34,6 +37,59 @@ test('great: whoever only follows the signs brings up all three cores, one after
   expect(t.game.done).toContain('great');
   // What a phone says names only buttons that are there.
   expect([...t.all[0].keys].filter((k) => !['E', 'B', 'Q', 'J', 'M'].includes(k))).toEqual([]);
+  t.h.game.world.dispose();
+}, 60000);
+
+test('great: from any side the way to the seat is not barred by the clamp', () => {
+  const t = town('great', (terrain) => new Lifting(terrain));
+  const [an] = t.all;
+  t.go(an, -70, 32);
+  t.cmd(an, { c: 'accept', id: 'great' });
+  t.wait(60);
+  const { x, y, z } = an.next()!.sign!.p;
+  t.cmd(an, { c: 'stamp', plan: presetPlan('lifter'), x: Math.floor(x * 2), y: Math.round((y - 1.1) * 2), z: Math.floor(z * 2), yaw: 0 });
+  t.wait(60);
+  const { m } = an;
+  const aid = an.next()!;
+  expect(aid.sign!.text).toBe('Lên lái');
+  const con = [...m.cons.values()].find((c) => c.parts.some((p) => p.kind === 'clamp'))!;
+  const at = (kind: string): ReturnType<typeof v3> => partPose(con, con.parts.find((p) => p.kind === kind)!).p;
+  const [seat, claw] = [at('seat'), at('clamp')];
+  /** What E is for with the reticle there, and what it is for after R. */
+  const meant = (to: ReturnType<typeof v3>, a: number, asked: typeof aid.board | null = aid.board, next = false): string => {
+    const reach = new Reach(m, t.w.terrain, () => []);
+    reach.board = asked ?? null;
+    const me = m.players.get(m.you)!;
+    me.faceNow = a + Math.PI;
+    const pos = v3(me.track.p.x + Math.sin(a) * 3.4, me.track.p.y + 1.4, me.track.p.z + Math.cos(a) * 3.4);
+    const dir = norm(sub(to, pos));
+    const find = (): ReturnType<Reach['find']> => reach.find(pick(m, t.w.terrain, [], pos, dir, { from: 3, max: 12, things: true }), 'use', { pos, dir, yaw: a + Math.PI });
+    let hit = find();
+    if (next) {
+      reach.next(a + Math.PI);
+      hit = find();
+    }
+    return hit?.t !== 'part' ? hit?.t ?? 'nothing' : hit.part.kind === 'clamp' ? 'clamp' : 'seat';
+  };
+  const missed: string[] = [];
+  let [barred, held, turned] = [0, 0, 0];
+  for (let k = 0; k < 24; k++) for (const far of [0.8, 1.2, 1.6, 2]) {
+    const a = (k / 24) * 2 * Math.PI;
+    t.go(an, seat.x + Math.sin(a) * far, seat.z + Math.cos(a) * far);
+    for (const up of [-0.5, 0, 0.5, 1]) {
+      const to = v3(seat.x, seat.y + up, seat.z);
+      if (meant(to, a, null) === 'clamp') barred++;
+      if (meant(to, a, aid.board, true) === 'clamp') turned++;
+      const what = meant(to, a);
+      if (what !== 'seat') missed.push(`${what}, side ${k}, ${far} m, ${up} up`);
+    }
+    if (meant(claw, a) === 'clamp') held++;
+  }
+  expect(missed).toEqual([]);
+  // It bars a good many of them for whoever has not been sent to the seat. R still gets at it, and so does the reticle right on it.
+  expect(barred).toBeGreaterThan(60);
+  expect(turned).toBeGreaterThan(250);
+  expect(held).toBeGreaterThan(0);
   t.h.game.world.dispose();
 }, 60000);
 
@@ -94,7 +150,7 @@ test('great: without the money for it the sign points at the old machine that pa
     t.go(who, x + 5, z);
     expect(t.cmd(who, { c: 'stamp', plan: presetPlan(plan), x: Math.floor(x * 2), y: Math.round(t.w.terrain.ground(x, 9, z) * 2), z: Math.floor(z * 2), yaw: 0 })).toEqual([]);
   };
-  // This one pays for it as well, but lies across the sea.
+  // This one pays for it as well, but stands across the sea.
   stamp('drone', -92, -78);
   stamp('cart', -58, 48);
   stamp('drone', -50, 30);
@@ -124,6 +180,13 @@ test('great: without the money for it the sign points at the old machine that pa
   const drone = [...who.m.cons.values()].filter((c) => c.parts.some((p) => p.kind === 'fan'))[1];
   t.cmd(who, { c: 'scrap', con: drone.id });
   t.wait(30);
+  expect(who.next(1)!.sign!.text).toBe('Ráp máy bay ở đây');
+  // With nothing left on this side, nobody is sent across the sea for the one over there.
+  for (const c of [...who.m.cons.values()].filter((c) => c.parts.some((p) => p.kind === 'seat') && c.parts.every((p) => p.kind !== 'fan'))) t.cmd(who, { c: 'scrap', con: c.id });
+  for (const k of MAT_IDS) t.game.bag[k] = 0;
+  [t.game.xu, t.game.changed] = [1037, true];
+  t.wait(30);
+  expect([...who.m.cons.values()].filter((c) => c.parts.some((p) => p.kind === 'seat'))).toHaveLength(1);
   expect(who.next(1)!.sign!.text).toBe('Ráp máy bay ở đây');
   t.h.game.world.dispose();
 }, 60000);

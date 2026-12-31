@@ -242,6 +242,8 @@ export class TownView {
     }
   }
 
+  /** Hearts of the great lantern that have come up to it, 0..3. */
+  hearts = 0;
   draw(b: Batches, done: readonly string[], dt: number, time: number, night: number, eye: Vec, me: Vec | undefined, spots: LampSpot[], wake: Ripples | null, cheer: (at: Vec) => boolean, wet: boolean, cold: boolean): void {
     if (done.includes('great') && night > 0.02) this.skyLanterns(b, time, night);
     this.boats(b, time, night, wake, spots);
@@ -265,7 +267,8 @@ export class TownView {
       if (s > 0.02) b.lay(SHAPES[h.shape ?? 0], h.at, q, s, s, s, h.paint, lit);
       if (on > 0.05) spots.push({ x: h.at.x, y: h.at.y - 0.3, z: h.at.z, k: on * h.size * h.size * (1 + drum * 0.8), c: lampColor(h.paint), r: 6 + 6 * h.size, halo: 0.9 * h.size * on, up: 0.3 });
     }
-    const great = done.includes('great') ? 1 : 0.02;
+    // Each heart that has come up warms it a little.
+    const great = done.includes('great') ? 1 : 0.02 + 0.1 * this.hearts;
     b.lay('t_greatlamp.paper', v3(SKY.x, SKY.h, SKY.z - 6), qAxis(Y, great > 0.5 ? time * 0.12 : 0), 1, 1, 1, 3, great * (1.35 + night * 0.9));
     if (great > 0.5) spots.push({ x: SKY.x, y: SKY.h + 4, z: SKY.z - 6, k: 2 + night * 2, r: 26, halo: 4.6 });
     for (const z of ZOETROPES) {
