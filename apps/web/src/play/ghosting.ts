@@ -40,10 +40,12 @@ const POST: Trip = {
 /** The same way by boat, for whoever would rather sail. */
 const LANE = { road: laneOf('frost').road, past: 11, afloat: true, yard: v3(52.2, 0, 49.2), stock: DEPOTS.market };
 
-interface Flag {
+export interface Flag {
   at: Vec;
   cfg: number;
 }
+/** Every beacon of the town. */
+export const flagsOf = (m: Mirror): Flag[] => [...m.cons.values()].flatMap((c) => c.parts.filter((p) => p.kind === 'beacon').map((p) => ({ at: partPose(c, p).p, cfg: p.cfg })));
 /** The order that nobody goes along with: a flag where it is to arrive, and a machine that finds its way there alone. */
 export class Ghosting {
   private readonly out: Carting;
@@ -61,7 +63,7 @@ export class Ghosting {
   next(m: Mirror, goods: readonly number[], time: number, asked: Asked, hold: Hold): Aid | null {
     const { me } = asked;
     if (!me) return null;
-    const flags = this.flags(m);
+    const flags = flagsOf(m);
     const flag = flags.find((f) => flat(f.at, RING) < FLAGGED);
     const isle = flat(me, RING) < ISLE && me.y > 1;
     const up = !!hold.ride && this.air(me) > DOWN;
@@ -93,9 +95,6 @@ export class Ghosting {
       const p = m.items.get(id)?.track.p;
       return p && (this.air(p) > OFF || flat(p, RING) < RING.r + 1);
     });
-  }
-  private flags(m: Mirror): Flag[] {
-    return [...m.cons.values()].flatMap((c) => c.parts.filter((p) => p.kind === 'beacon').map((p) => ({ at: partPose(c, p).p, cfg: p.cfg })));
   }
   private plant(m: Mirror, me: Vec, asked: Asked, hold: Hold, flags: readonly Flag[]): Aid {
     if (hold.ride) return { line: ['Hạ xong rồi. Bấm ', ['E'], ' xuống máy, đi bộ tới vòng sáng cắm cờ hiệu.'] };

@@ -1,12 +1,24 @@
 import type { ConView, Mirror } from '@starlight/net';
-import { cargoDef, heatById, isPlank, kgOf, MATS, partDef, react, type CargoKind, type Command, type MatId, type Part } from '@starlight/sim';
+import { cargoDef, dist, heatById, isPlank, kgOf, MATS, partDef, PLACE_NAMES, react, type CargoKind, type Command, type MatId, type Part } from '@starlight/sim';
 import { partPose } from '../view/machines';
 import { sitter } from './friends';
+import { flagsOf } from './ghosting';
+import { placeAt } from './music';
 import type { Tip } from './tool';
 import { still } from './pick';
 
 /** Two run to the same seat, and one is quicker: what the other one presses E for so soon after it is still the seat, s. */
 const BEATEN = 1.5;
+
+/** Where an autopilot would go now, or what else calls machines on the channel of a beacon: they take the nearest one, and that may stand on another island than one thinks. */
+function bound(m: Mirror, c: ConView, p: Part): string {
+  const { p: at } = partPose(c, p);
+  const others = flagsOf(m).filter((f) => f.cfg === p.cfg && dist(f.at, at) > 0.1).sort((a, b) => dist(a.at, at) - dist(b.at, at));
+  const isle = others[0] && placeAt(others[0].at);
+  const where = isle === 'sea' ? 'ngoài khơi' : isle && `ở ${PLACE_NAMES[isle]}`;
+  if (p.kind === 'beacon') return where ? `Kênh ${p.cfg} còn cờ khác ${where}. Máy tới lá nào gần nó nhất` : `Máy nghe kênh ${p.cfg} sẽ tới đây`;
+  return where ? `Sẽ tới cờ ${where}, cách ${Math.round(dist(others[0].at, at))} m` : `Chưa có cờ hiệu nào ở kênh ${p.cfg}`;
+}
 
 /** What the label on a block says, and what E does with it. */
 export function aboutMachine(m: Mirror, c: ConView, p: Part, stressOn: number): { tip: Tip; cmd: Command | null } {
@@ -56,6 +68,7 @@ export function aboutMachine(m: Mirror, c: ConView, p: Part, stressOn: number): 
     lines.push(p.good ? `Đang đóng thùng ${MATS[p.good].name.toLowerCase()}` : 'Chưa chọn món để đóng');
     keys.push(['E', 'Chọn món']);
   }
+  else if (p.kind === 'autopilot' || p.kind === 'beacon') lines.push(bound(m, c, p));
   else if ((p.kind === 'rocket' || p.kind === 'firework') && p.used) use('Nạp lại');
   else if (p.kind === 'pulley' || p.kind === 'winch') {
     const roped = [...m.ropes.values()].some((r) => r.via?.some(([, id]) => id === p.id) || [r.a, r.b].some((e) => e?.k === 'part' && e.id === p.id));
